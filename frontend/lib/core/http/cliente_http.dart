@@ -30,10 +30,14 @@ class ErrorDeApi implements Exception {
   String toString() => 'ErrorDeApi($codigo): $mensaje';
 }
 
-/// El adaptador de la API de verdad. Todavía no se usa: entra cuando la API
-/// exista (MP-4).
+/// El adaptador de la API de verdad. El Bearer y la renovación del token
+/// entran con MP-4.
 class ClienteHttpDio implements ClienteHttp {
-  ClienteHttpDio(String urlBase) : _dio = Dio(BaseOptions(baseUrl: urlBase));
+  ClienteHttpDio(String urlBase)
+    : this.conDio(Dio(BaseOptions(baseUrl: urlBase)));
+
+  /// Recibe el `Dio` ya armado: los tests le ponen un adaptador sin red.
+  ClienteHttpDio.conDio(this._dio);
 
   final Dio _dio;
 
@@ -41,29 +45,33 @@ class ClienteHttpDio implements ClienteHttp {
   Future<Object?> obtener(
     String ruta, {
     Map<String, String> parametros = const {},
-  }) async {
-    final respuesta = await _dio.get<Object?>(
-      ruta,
-      queryParameters: parametros,
-    );
-    return respuesta.data;
-  }
+  }) => _pedir(() => _dio.get<Object?>(ruta, queryParameters: parametros));
 
   @override
-  Future<Object?> enviar(String ruta, {Object? cuerpo}) async {
-    final respuesta = await _dio.post<Object?>(ruta, data: cuerpo);
-    return respuesta.data;
-  }
+  Future<Object?> enviar(String ruta, {Object? cuerpo}) =>
+      _pedir(() => _dio.post<Object?>(ruta, data: cuerpo));
 
   @override
-  Future<Object?> actualizar(String ruta, {Object? cuerpo}) async {
-    final respuesta = await _dio.patch<Object?>(ruta, data: cuerpo);
-    return respuesta.data;
-  }
+  Future<Object?> actualizar(String ruta, {Object? cuerpo}) =>
+      _pedir(() => _dio.patch<Object?>(ruta, data: cuerpo));
 
   @override
-  Future<Object?> reemplazar(String ruta, {Object? cuerpo}) async {
-    final respuesta = await _dio.put<Object?>(ruta, data: cuerpo);
-    return respuesta.data;
+  Future<Object?> reemplazar(String ruta, {Object? cuerpo}) =>
+      _pedir(() => _dio.put<Object?>(ruta, data: cuerpo));
+
+  /// Un error que trae `{mensaje}` sale como `ErrorDeApi`, para que la
+  /// pantalla lo muestre tal cual. Uno sin mensaje no se disfraza.
+  Future<Object?> _pedir(Future<Response<Object?>> Function() pedido) async {
+    try {
+      return (await pedido()).data;
+    } on DioException catch (error) {
+      if (error.response case Response(
+        statusCode: final int codigo,
+        data: {'mensaje': final String mensaje},
+      )) {
+        throw ErrorDeApi(codigo, mensaje);
+      }
+      rethrow;
+    }
   }
 }
