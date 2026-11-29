@@ -24,7 +24,8 @@ ProviderContainer _contenedor(Map<String, Object?> respuestas) {
 
 void main() {
   test(
-    'iniciar con credenciales buenas guarda la sesión y devuelve true',
+    'iniciar con credenciales buenas guarda el token y el correo escrito, y '
+    'devuelve true',
     () async {
       // Arrange
       final contenedor = _contenedor(ejemplosAcceso);
@@ -32,13 +33,13 @@ void main() {
       // Act
       final entro = await contenedor
           .read(loginProvider.notifier)
-          .iniciar(correo: 'analista@ejemplo.edu', contrasena: 'secreta');
+          .iniciar(correo: 'responsable@ejemplo.edu', contrasena: 'secreta');
 
-      // Assert
+      // Assert: la respuesta del login no trae el correo (D51).
       final sesion = contenedor.read(sesionProvider)!;
       expect(entro, isTrue);
       expect(sesion.token, 'tk-demo');
-      expect(sesion.correo, 'analista@ejemplo.edu');
+      expect(sesion.correo, 'responsable@ejemplo.edu');
       expect(contenedor.read(loginProvider), isNull);
     },
   );
@@ -48,7 +49,7 @@ void main() {
     () async {
       // Arrange
       final contenedor = _contenedor({
-        '/auth/sesion': const ErrorDeApi(401, _mensajeDeError),
+        '/auth/login': const ErrorDeApi(401, _mensajeDeError),
       });
 
       // Act
