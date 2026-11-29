@@ -3,11 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/app/barra_lateral.dart';
 import 'package:maat_presupuesto/app/destinos.dart';
+import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/app/router.dart';
+import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 
+/// El cliente real lee `Uri.base.origin`, que en un test no es una página.
 Widget _app(String inicio) => ProviderScope(
+  overrides: [
+    clienteHttpProvider.overrideWithValue(ClienteHttpFalso(const {})),
+  ],
   child: MaterialApp.router(
     theme: temaMaat(TokensMaat.claro, Brightness.light),
     routerConfig: crearRouter(inicio: inicio),

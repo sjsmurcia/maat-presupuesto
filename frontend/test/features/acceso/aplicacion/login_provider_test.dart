@@ -5,7 +5,14 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/aplicacion/login_provider.dart';
-import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
+
+const _sesionBuena = <String, Object?>{
+  '/auth/login': {
+    'access_token': 'tk-demo',
+    'token_type': 'bearer',
+    'expires_in': 900,
+  },
+};
 
 const _mensajeDeError =
     'El correo o la contraseña no coinciden. Revisa los dos y vuelve a '
@@ -28,7 +35,7 @@ void main() {
     'devuelve true',
     () async {
       // Arrange
-      final contenedor = _contenedor(ejemplosAcceso);
+      final contenedor = _contenedor(_sesionBuena);
 
       // Act
       final entro = await contenedor
