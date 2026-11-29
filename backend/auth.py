@@ -1,11 +1,12 @@
-"""Login, refresh y logout como los de Maat (decisión 51): JWT de acceso y refresh revocable."""
+"""Login, refresh y logout como los de Maat (decisión 51), con el refresh en una cookie (54)."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Annotated
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
@@ -34,7 +35,13 @@ CREDENCIALES_INVALIDAS = (
     "El correo o la contraseña no coinciden. Revisa los dos y vuelve a intentarlo."
 )
 SESION_VENCIDA = "La sesión venció. Vuelve a entrar."
+ORIGEN_AJENO = "El pedido no viene del sitio de Maat Presupuesto."
 BEARER = {"WWW-Authenticate": "Bearer"}
+COOKIE_REFRESH = "mp_refresh"
+# El JavaScript no la lee y otro sitio no la manda; la ruta es donde se monta rutas_de_auth.
+ATRIBUTOS_DE_LA_COOKIE = {
+    "path": "/api/auth", "secure": True, "httponly": True, "samesite": "strict"
+}
 
 SesionApi = Annotated[Session, Depends(sesion_de_la_api)]
 Config = Annotated[Configuracion, Depends(configuracion_de_la_api)]
@@ -42,6 +49,7 @@ Hasher = Annotated[PasswordHash, Depends(hasher_de_la_api)]
 Credenciales = Annotated[
     HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
 ]
+CookieDelRefresh = Annotated[str | None, Cookie(alias=COOKIE_REFRESH, max_length=512)]
 
 rutas_de_auth = APIRouter(prefix="/auth")
 
@@ -51,15 +59,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
-class RefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=1, max_length=512)
-
-
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int  # segundos de vida del access token
-    refresh_token: str
 
 
 def usuario_actual(config: Config, credenciales: Credenciales) -> uuid.UUID:
@@ -76,42 +79,57 @@ def usuario_actual(config: Config, credenciales: Credenciales) -> uuid.UUID:
 UsuarioActual = Annotated[uuid.UUID, Depends(usuario_actual)]
 
 
+def revisar_origen(peticion: Request) -> None:
+    """Rechaza lo que un navegador manda desde otro sitio (CSRF). Sin Origin no es un navegador."""
+    origen = peticion.headers.get("origin")
+    if origen is not None and urlsplit(origen).netloc != peticion.headers.get("host"):
+        raise ErrorDeLaApi(403, ORIGEN_AJENO)
+
+
+DelSitio = Depends(revisar_origen)
+
+
 @rutas_de_auth.post("/login")
 def iniciar_sesion(
-    datos: LoginRequest, sesion: SesionApi, config: Config, hasher: Hasher
+    datos: LoginRequest, respuesta: Response, sesion: SesionApi, config: Config, hasher: Hasher
 ) -> TokenResponse:
     usuario = sesion.scalar(select(Usuario).where(Usuario.email == datos.email.strip().lower()))
     if not _credenciales_validas(hasher, usuario, datos.password):
         raise ErrorDeLaApi(401, CREDENCIALES_INVALIDAS)
-    respuesta = _emitir_tokens(sesion, config, usuario.id)
+    tokens = _emitir_tokens(sesion, config, usuario.id, respuesta)
     sesion.commit()
-    return respuesta
+    return tokens
 
 
-@rutas_de_auth.post("/refresh")
-def refrescar(datos: RefreshRequest, sesion: SesionApi, config: Config) -> TokenResponse:
+@rutas_de_auth.post("/refresh", dependencies=[DelSitio])
+def refrescar(
+    respuesta: Response, sesion: SesionApi, config: Config, refresh: CookieDelRefresh = None
+) -> TokenResponse:
     """Rota el refresh: el viejo deja de valer, y si alguien lo vuelve a usar se presume
     robado y se cierran todas las sesiones de ese usuario."""
-    fila = _sesion_del_refresh(sesion, datos.refresh_token, bloquear=True)
+    fila = _sesion_del_refresh(sesion, refresh, bloquear=True)
     if fila is None:
-        raise ErrorDeLaApi(401, SESION_VENCIDA)
+        raise _sesion_vencida()
     if fila.revocado_en is not None:
         _revocar_todas(sesion, fila.usuario_id)
         sesion.commit()
-        raise ErrorDeLaApi(401, SESION_VENCIDA)
+        raise _sesion_vencida()
     activo = sesion.scalar(select(Usuario.activo).where(Usuario.id == fila.usuario_id))
     if fila.expira_en <= datetime.now(UTC) or not activo:
-        raise ErrorDeLaApi(401, SESION_VENCIDA)
+        raise _sesion_vencida()
     fila.revocado_en = datetime.now(UTC)
-    respuesta = _emitir_tokens(sesion, config, fila.usuario_id)
+    tokens = _emitir_tokens(sesion, config, fila.usuario_id, respuesta)
     sesion.commit()
-    return respuesta
+    return tokens
 
 
-@rutas_de_auth.post("/logout", status_code=204)
-def cerrar_sesion(datos: RefreshRequest, sesion: SesionApi, usuario: UsuarioActual) -> None:
+@rutas_de_auth.post("/logout", status_code=204, dependencies=[DelSitio])
+def cerrar_sesion(
+    respuesta: Response, sesion: SesionApi, usuario: UsuarioActual, refresh: CookieDelRefresh = None
+) -> None:
     """Si el refresh no es de este usuario o ya no vale, no pasa nada: no se revela."""
-    fila = _sesion_del_refresh(sesion, datos.refresh_token, bloquear=False)
+    respuesta.delete_cookie(COOKIE_REFRESH, **ATRIBUTOS_DE_LA_COOKIE)
+    fila = _sesion_del_refresh(sesion, refresh, bloquear=False)
     if fila is not None and fila.usuario_id == usuario and fila.revocado_en is None:
         fila.revocado_en = datetime.now(UTC)
         sesion.commit()
@@ -131,22 +149,35 @@ def _credenciales_validas(hasher: PasswordHash, usuario: Usuario | None, passwor
     return valida and usuario.activo
 
 
-def _emitir_tokens(sesion: Session, config: Configuracion, usuario_id: uuid.UUID) -> TokenResponse:
+def _emitir_tokens(
+    sesion: Session, config: Configuracion, usuario_id: uuid.UUID, respuesta: Response
+) -> TokenResponse:
+    """El refresh nuevo va en la cookie; el cuerpo lleva solo el acceso."""
     sesion_id = uuid.uuid4()
     refresh, refresh_hash = generar_refresh(sesion_id)
-    vence = datetime.now(UTC) + timedelta(days=config.refresh_ttl_dias)
+    duracion = timedelta(days=config.refresh_ttl_dias)
+    vence = datetime.now(UTC) + duracion
     sesion.add(
         Sesion(id=sesion_id, usuario_id=usuario_id, refresh_token_hash=refresh_hash, expira_en=vence)
     )
+    segundos = int(duracion.total_seconds())
+    respuesta.set_cookie(COOKIE_REFRESH, refresh, max_age=segundos, **ATRIBUTOS_DE_LA_COOKIE)
     ttl = timedelta(minutes=config.jwt_ttl_acceso_min)
     acceso = emitir_jwt(config.jwt_secreto, usuario_id=usuario_id, tipo="access", ttl=ttl)
-    return TokenResponse(
-        access_token=acceso, expires_in=int(ttl.total_seconds()), refresh_token=refresh
-    )
+    return TokenResponse(access_token=acceso, expires_in=int(ttl.total_seconds()))
 
 
-def _sesion_del_refresh(sesion: Session, token: str, *, bloquear: bool) -> Sesion | None:
+def _sesion_vencida() -> ErrorDeLaApi:
+    """El 401 del refresh: también le pide al navegador borrar la cookie, que ya no sirve."""
+    borrar = Response()
+    borrar.delete_cookie(COOKIE_REFRESH, **ATRIBUTOS_DE_LA_COOKIE)
+    return ErrorDeLaApi(401, SESION_VENCIDA, {"set-cookie": borrar.headers["set-cookie"]})
+
+
+def _sesion_del_refresh(sesion: Session, token: str | None, *, bloquear: bool) -> Sesion | None:
     """La fila del refresh si el token está bien formado y su secreto coincide."""
+    if token is None:
+        return None
     partes = partir_refresh(token)
     if partes is None:
         return None
