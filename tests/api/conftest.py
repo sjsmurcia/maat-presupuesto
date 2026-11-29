@@ -125,7 +125,8 @@ def cliente(motor: Engine, url_de_pruebas: str) -> Iterator[TestClient]:
             yield sesion
 
     app.dependency_overrides[sesion_de_la_api] = sesion_del_rol
-    yield TestClient(app)
+    # La cookie del refresco es Secure: el cliente solo la guarda y la manda por https.
+    yield TestClient(app, base_url="https://testserver")
     motor_del_rol.dispose()
     with motor.begin() as conexion:
         _limpiar(conexion)
