@@ -1,11 +1,12 @@
 """Las tablas de la base como modelos de SQLAlchemy, igual que en Maat.
 
 El dominio (`presupuesto/`) no los conoce: un adaptador los traduce a sus datos.
-La migración 0001 crea estas mismas tablas, y un test revisa que no se separen.
+Las migraciones crean estas mismas tablas, y un test revisa que no se separen.
 """
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
@@ -13,6 +14,8 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -22,6 +25,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 NATURALEZAS = ("ACTIVO", "PASIVO", "PATRIMONIO", "INGRESO", "COSTO", "GASTO")
 TIPOS_DE_CENTRO = ("ESPECIFICO", "GENERICO", "INSTITUCIONAL", "CEBE")
+ESTADOS_DEL_EJERCICIO = ("BORRADOR", "APROBADO")
 UUID_NUEVO = text("gen_random_uuid()")
 
 
@@ -186,3 +190,99 @@ class Sesion(Base):
     )
     expira_en: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revocado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Ejercicio(Base):
+    """El año calendario del presupuesto de una empresa (decisión 55)."""
+
+    __tablename__ = "ejercicios"
+    # (empresa_id, id) es único para que sus líneas y sus períodos sean de su misma empresa
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "anio"),
+        UniqueConstraint("empresa_id", "id"),
+        CheckConstraint("anio BETWEEN 2000 AND 2100", name="ck_ejercicios_anio"),
+        CheckConstraint(
+            f"estado IN ({_valores_sql(ESTADOS_DEL_EJERCICIO)})", name="ck_ejercicios_estado"
+        ),
+        # desde que se aprueba, el original ya no se edita (decisión 31)
+        CheckConstraint(
+            "(estado = 'APROBADO') = (aprobado_en IS NOT NULL)", name="ck_ejercicios_aprobacion"
+        ),
+        CheckConstraint(
+            "ultimo_mes_cerrado BETWEEN 0 AND 12", name="ck_ejercicios_ultimo_mes_cerrado"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id"))
+    anio: Mapped[int] = mapped_column(SmallInteger)
+    estado: Mapped[str] = mapped_column(String(10), server_default=text("'BORRADOR'"))
+    aprobado_por: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprobado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # los meses se cierran en orden (decisión 46): el mes abierto es el siguiente
+    ultimo_mes_cerrado: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+
+
+class Linea(Base):
+    """Una línea de detalle del presupuesto de una cuenta (decisiones 6 y 29)."""
+
+    __tablename__ = "lineas"
+    __table_args__ = (
+        # una línea repetida es un error (decisión 35)
+        UniqueConstraint("ejercicio_id", "cuenta", "descripcion", "area_id"),
+        UniqueConstraint("empresa_id", "id"),
+        ForeignKeyConstraint(
+            ["empresa_id", "ejercicio_id"], ["ejercicios.empresa_id", "ejercicios.id"]
+        ),
+        ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
+        ForeignKeyConstraint(["empresa_id", "area_id"], ["areas.empresa_id", "areas.id"]),
+        ForeignKeyConstraint(
+            ["empresa_id", "generico"], ["centros.empresa_id", "centros.codigo"]
+        ),
+        CheckConstraint("length(trim(descripcion)) > 0", name="ck_lineas_descripcion"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    ejercicio_id: Mapped[uuid.UUID]
+    cuenta: Mapped[str] = mapped_column(String(30))
+    descripcion: Mapped[str] = mapped_column(String(200))
+    area_id: Mapped[uuid.UUID]  # el responsable
+    generico: Mapped[str | None] = mapped_column(String(30))  # solo en un gasto compartido
+
+
+class Monto(Base):
+    """Lo presupuestado de una línea en un mes (decisión 56)."""
+
+    __tablename__ = "montos"
+    __table_args__ = (
+        ForeignKeyConstraint(["empresa_id", "linea_id"], ["lineas.empresa_id", "lineas.id"]),
+        CheckConstraint("mes BETWEEN 1 AND 12", name="ck_montos_mes"),
+    )
+
+    linea_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    mes: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    empresa_id: Mapped[uuid.UUID]
+    monto: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class Periodo(Base):
+    """Un rango de meses seguidos con que la empresa agrupa su ejecución (decisiones 33 y 57)."""
+
+    __tablename__ = "periodos"
+    __table_args__ = (
+        UniqueConstraint("ejercicio_id", "mes_desde"),
+        ForeignKeyConstraint(
+            ["empresa_id", "ejercicio_id"], ["ejercicios.empresa_id", "ejercicios.id"]
+        ),
+        CheckConstraint(
+            "1 <= mes_desde AND mes_desde <= mes_hasta AND mes_hasta <= 12",
+            name="ck_periodos_meses",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    ejercicio_id: Mapped[uuid.UUID]
+    mes_desde: Mapped[int] = mapped_column(SmallInteger)
+    mes_hasta: Mapped[int] = mapped_column(SmallInteger)
