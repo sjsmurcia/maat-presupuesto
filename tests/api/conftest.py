@@ -112,6 +112,13 @@ def configuracion_de_prueba() -> Iterator[None]:
 
 
 @pytest.fixture
+def cliente_sin_base() -> Iterator[TestClient]:
+    """La API sin base, para lo que se rechaza antes de llegar a ella."""
+    app.dependency_overrides[sesion_de_la_api] = lambda: None
+    yield TestClient(app)
+
+
+@pytest.fixture
 def cliente(motor: Engine, url_de_pruebas: str) -> Iterator[TestClient]:
     """La API con datos de dos empresas; al final se borran el rol y los datos."""
     with motor.begin() as conexion:

@@ -1,14 +1,12 @@
 import uuid
-from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from backend.app import app
 from backend.cuentas import cuenta_a_json
 from backend.db.modelos import Cuenta
-from backend.db.sesion import sesion_de_la_api
+from backend.errores import DATOS_INVALIDOS
 from tests.api.datos_de_prueba import (
     ANALISTA,
     EMPRESA_C,
@@ -64,12 +62,6 @@ def test_cuenta_a_json_trae_los_campos_del_handoff() -> None:
     }
 
 
-@pytest.fixture
-def cliente_sin_base() -> Iterator[TestClient]:
-    app.dependency_overrides[sesion_de_la_api] = lambda: None
-    yield TestClient(app)
-
-
 def test_listar_cuentas_con_id_que_no_es_uuid_devuelve_422(cliente_sin_base: TestClient) -> None:
     # Act
     respuesta = cliente_sin_base.get(
@@ -77,6 +69,7 @@ def test_listar_cuentas_con_id_que_no_es_uuid_devuelve_422(cliente_sin_base: Tes
     )
     # Assert
     assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": DATOS_INVALIDOS}
 
 
 def test_listar_cuentas_sin_token_devuelve_401(cliente_sin_base: TestClient) -> None:
