@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
@@ -11,6 +12,21 @@ import 'package:maat_presupuesto/features/acceso/presentacion/pantalla_login.dar
 import 'package:material_symbols_icons/symbols.dart';
 
 const _correo = 'analista@ejemplo.edu';
+
+const _mensajeDeCredenciales =
+    'El correo o la contraseña no coinciden. Revisa los dos y vuelve a '
+    'intentarlo.';
+
+const _mensajeDeValidacion =
+    'Faltan datos o no tienen la forma correcta. Revisa lo que escribiste y '
+    'vuelve a intentarlo.';
+
+/// Los dos rechazos del login: credenciales malas (D51) y campos vacíos o
+/// con mala forma (todo 422 trae `mensaje`).
+const _rechazos = [
+  ErrorDeApi(401, _mensajeDeCredenciales),
+  ErrorDeApi(422, _mensajeDeValidacion),
+];
 
 const _sesionBuena = <String, Object?>{
   '/auth/login': {
@@ -59,6 +75,12 @@ Future<void> _entrar(WidgetTester tester, String contrasena) async {
 TextField _campoContrasena(WidgetTester tester) =>
     tester.widget<TextField>(find.byType(TextField).last);
 
+TextField _campoCorreo(WidgetTester tester) =>
+    tester.widget<TextField>(find.byType(TextField).first);
+
+Color _colorDelBorde(TextField campo) =>
+    (campo.decoration!.enabledBorder! as OutlineInputBorder).borderSide.color;
+
 void main() {
   testWidgets('el login al abrir muestra los textos del artboard', (
     tester,
@@ -79,6 +101,7 @@ void main() {
       find.text('¿No tienes acceso? Pídeselo al administrador de tu firma.'),
       findsOneWidget,
     );
+    expect(find.text(_mensajeDeCredenciales), findsNothing);
   });
 
   testWidgets(
@@ -100,6 +123,48 @@ void main() {
       expect(contenedor.read(sesionProvider)!.token, 'tk-demo');
       expect(contenedor.read(sesionProvider)!.correo, _correo);
       expect(find.text('empresa'), findsOneWidget);
+    },
+  );
+
+  for (final rechazo in _rechazos) {
+    testWidgets(
+      'el login con un ${rechazo.codigo} muestra el mensaje de la API, deja el '
+      'correo y borra la contraseña',
+      (tester) async {
+        // Arrange
+        final cliente = ClienteHttpFalso({'/auth/login': rechazo});
+        final contenedor = await _abrirLogin(tester, cliente);
+
+        // Act
+        await _entrar(tester, 'equivocada');
+
+        // Assert
+        expect(find.text(rechazo.mensaje), findsOneWidget);
+        expect(_campoCorreo(tester).controller!.text, _correo);
+        expect(_campoContrasena(tester).controller!.text, '');
+        expect(contenedor.read(sesionProvider), isNull);
+        expect(find.text('empresa'), findsNothing);
+      },
+    );
+  }
+
+  testWidgets(
+    'el login rechazado pone el borde de la contraseña en descuadre y deja el '
+    'del correo como estaba',
+    (tester) async {
+      // Arrange
+      final cliente = ClienteHttpFalso({'/auth/login': _rechazos.first});
+      await _abrirLogin(tester, cliente);
+
+      // Act
+      await _entrar(tester, 'equivocada');
+
+      // Assert
+      expect(
+        _colorDelBorde(_campoContrasena(tester)),
+        TokensMaat.claro.descuadre,
+      );
+      expect(_colorDelBorde(_campoCorreo(tester)), TokensMaat.claro.borde);
     },
   );
 
