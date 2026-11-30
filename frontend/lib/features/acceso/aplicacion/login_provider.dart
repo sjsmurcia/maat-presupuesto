@@ -19,12 +19,11 @@ class LoginNotifier extends Notifier<String?> {
     required String contrasena,
   }) async {
     try {
-      final usuario = await ref
+      final token = await ref
           .read(accesoApiProvider)
           .iniciarSesion(correo: correo, contrasena: contrasena);
-      ref
-          .read(sesionProvider.notifier)
-          .iniciar(token: usuario.token, correo: usuario.correo);
+      // La respuesta no trae el correo (D51): se guarda el que se escribió.
+      ref.read(sesionProvider.notifier).iniciar(token: token, correo: correo);
       state = null;
       return true;
     } on ErrorDeApi catch (error) {

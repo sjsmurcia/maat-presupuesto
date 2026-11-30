@@ -13,9 +13,10 @@ import 'package:material_symbols_icons/symbols.dart';
 const _correo = 'analista@ejemplo.edu';
 
 const _sesionBuena = <String, Object?>{
-  '/auth/sesion': {
-    'token': 'tk-demo',
-    'usuario': {'correo': _correo},
+  '/auth/login': {
+    'access_token': 'tk-demo',
+    'token_type': 'bearer',
+    'expires_in': 900,
   },
 };
 
@@ -94,8 +95,8 @@ void main() {
       // Assert
       final enviado = cliente.enviados.single;
       expect(enviado.metodo, 'POST');
-      expect(enviado.ruta, '/auth/sesion');
-      expect(enviado.cuerpo, {'correo': _correo, 'contrasena': 'secreta'});
+      expect(enviado.ruta, '/auth/login');
+      expect(enviado.cuerpo, {'email': _correo, 'password': 'secreta'});
       expect(contenedor.read(sesionProvider)!.token, 'tk-demo');
       expect(contenedor.read(sesionProvider)!.correo, _correo);
       expect(find.text('empresa'), findsOneWidget);

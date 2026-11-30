@@ -7,25 +7,24 @@ final accesoApiProvider = Provider<AccesoApi>(
 );
 
 /// Habla con la API de acceso. Un 401 sube como `ErrorDeApi`, sin tocarlo:
-/// su mensaje es el que la pantalla muestra tal cual.
+/// su mensaje es el que la pantalla muestra tal cual. Las rutas van sin
+/// `/api`, que es parte de la URL base.
 class AccesoApi {
   const AccesoApi(this._cliente);
 
   final ClienteHttp _cliente;
 
-  Future<({String token, String correo})> iniciarSesion({
+  /// Devuelve el token de acceso. El de refresco llega en una cookie
+  /// HttpOnly que solo maneja el navegador (D54).
+  Future<String> iniciarSesion({
     required String correo,
     required String contrasena,
   }) async {
     final respuesta = await _cliente.enviar(
-      '/auth/sesion',
-      cuerpo: {'correo': correo, 'contrasena': contrasena},
+      '/auth/login',
+      cuerpo: {'email': correo, 'password': contrasena},
     );
     final json = respuesta! as Map<String, Object?>;
-    final usuario = json['usuario']! as Map<String, Object?>;
-    return (
-      token: json['token']! as String,
-      correo: usuario['correo']! as String,
-    );
+    return json['access_token']! as String;
   }
 }
