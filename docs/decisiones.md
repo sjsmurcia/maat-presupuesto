@@ -5,6 +5,8 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 ## Vocabulario
 - **Partida**: el asiento contable. No se usa para nada más.
 - **Línea de detalle**: cada fila del presupuesto dentro de una cuenta.
+- **Ejercicio**: el año calendario del presupuesto de una empresa (decisión 55).
+- **Período**: un rango de meses seguidos del ejercicio con que la empresa agrupa su ejecución (decisiones 33 y 57).
 - **Responsable**: el área que presupuesta una línea de detalle y responde por ella.
 - **CeCo / CeBe**: centro de costo (gasto) y centro de beneficio (ingreso). Son una dimensión del asiento, no cuentas.
 - **Fotografía**: los porcentajes de una regla, fijos durante su vigencia.
@@ -24,6 +26,7 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 ## Presupuesto
 6. **Se presupuestan cuentas contables, no centros de costo.** La fila es cuenta × línea de detalle × responsable × mes. No lleva CeCo, salvo la línea de un gasto compartido, que dice de qué genérico es (decisión 29).
 7. **Los meses se agrupan en períodos que define cada empresa** (decisión 33); el tablero muestra mes, período y acumulado.
+56. **El presupuesto se guarda por mes, como en SAP, y se captura por año.** Se escribe el total del año de cada línea y el sistema lo reparte parejo en los 12 meses con `repartir_por_pesos`, sin perder centavos; quien quiera mueve meses, por ejemplo el décimo cuarto a junio y el aguinaldo a diciembre. Se guarda un monto por mes porque lo real llega por mes y el tablero compara mes, período y acumulado (decisión 7): con solo el total anual, un gasto de temporada saldría como sobregiro o subejecución sin serlo. Detalla la decisión 6.
 
 ## Centros
 8. **Los centros son un árbol aparte del catálogo de cuentas.** Cada centro apunta a su superior, todos pueden recibir movimiento y la unidad de negocio es el nivel superior del árbol. Los totales suben por el árbol.
@@ -66,9 +69,11 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 54. **La app guarda el token de acceso solo en memoria y el de refresco en una cookie HttpOnly, no en el `localStorage` como Maat.** El JavaScript de la página no puede leer esa cookie, así que un script malicioso no se lleva la sesión; la rotación con detección de reuso (decisión 51) queda como segunda barrera. La cookie es `Secure` y `SameSite=Strict`, va solo a `/api/auth` y dura 30 días; el login y el refresco la ponen sin devolver el refresco en el cuerpo, y el refresco y el logout la leen y rechazan un `Origin` que no sea el del sitio. Al arrancar, la app pide un refresco antes de mostrar nada; ante un 401 en una ruta de negocio rota una sola vez y reintenta, las llamadas que salen a la vez comparten esa renovación y las rutas `/auth/` nunca la disparan. Si la API rechaza el refresco, borra la cookie; si falla la red, la cookie se queda. Al salir, la API revoca la sesión y borra la cookie, y lo local siempre se limpia.
 
 ## Ciclo del presupuesto
+55. **El ejercicio es el año calendario, de enero a diciembre.** Es el año del presupuesto de una empresa, uno por año: agrupa sus líneas, su aprobación (decisión 31), sus períodos (decisión 33) y sus cierres de mes (decisión 46), y su mes 1 es enero. Es el período fiscal normal en Honduras; si un cliente tuviera un año fiscal especial, se agregan fechas de inicio y fin como las de Maat, y «Traer de Maat» igual ubica cada asiento por su fecha.
 31. **El presupuesto se aprueba completo, una vez al año, no por área.** El original ya no se edita, los ejercicios anteriores se consultan como histórico en solo lectura, y lo que cambie después de aprobar entra como ajuste presupuestario.
 32. **En la v1 entran los dos tipos de ajuste**: traslados (mueven un monto entre líneas o meses sin cambiar el total) y aumentos o rebajas (cambian el total del año). Llevan motivo y fecha, y solo tocan meses abiertos. El tablero compara contra el vigente, y el original se sigue viendo.
 33. **Los períodos los define cada empresa en cada ejercicio; el sistema no fija ninguna agrupación.** Hay opciones rápidas (mensual, bimestral, trimestral, cuatrimestral, semestral, anual) y rangos propios, siempre de meses seguidos, sin traslaparse y cubriendo los 12. Un ejercicio nuevo propone los del anterior, y al aprobar el presupuesto quedan fijos.
+57. **Un período no lleva nombre: se muestra por sus meses** («Ene – Abr»), como los rangos de períodos de SAP. Las opciones rápidas de la decisión 33 solo generan los rangos, así que no hay nada que escribir ni un nombre que deje de corresponder a sus meses.
 34. **La v1 presupuesta ingresos, costos y gastos**: toda cuenta de detalle de naturaleza INGRESO, COSTO o GASTO. En los ingresos la lectura va al revés (cobrar de más es bueno y cobrar de menos es lo que se explica); sale de una tabla por naturaleza, con los mismos umbrales. El resultado por CeBe sigue fuera (decisión 23).
 35. **El presupuesto también se importa, con una plantilla que se descarga del sistema**, solo mientras el ejercicio está en borrador: `cuenta, descripcion, responsable, generico` (solo en gasto compartido) y los 12 meses. Cada archivo agrega sus líneas al borrador, así cada área manda el suyo, con vista previa y todo o nada (decisión 40); una línea repetida (misma cuenta, descripción y responsable) es un error. La captura a mano queda para corregir o agregar.
 36. **La pantalla del presupuesto muestra, en solo lectura, el aprobado del año anterior**: por cuenta siempre y por línea cuando la línea ya existía (misma cuenta, descripción y responsable). La plantilla de importación lo trae lleno. Los reportes y exportaciones fuera del tablero no son parte de este proyecto.
