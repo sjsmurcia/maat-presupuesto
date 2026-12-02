@@ -30,6 +30,8 @@ IDS = {
     "analista": ANALISTA, "inactivo": INACTIVO, "responsable": RESPONSABLE,
 }
 DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable)"
+# Lo que crean los tests del presupuesto, de la hoja a la raíz para respetar las llaves.
+TABLAS_DEL_PRESUPUESTO = ("montos", "lineas", "periodos", "ejercicios", "centros")
 
 
 def _sembrar(conexion: Connection) -> None:
@@ -91,11 +93,13 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
 
 
 def _limpiar(conexion: Connection) -> None:
+    for tabla in TABLAS_DEL_PRESUPUESTO:
+        conexion.execute(text(f"DELETE FROM {tabla} WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM accesos_areas WHERE empresa_id = :d"), IDS)
     conexion.execute(text(f"DELETE FROM sesiones WHERE usuario_id {DE_LOS_USUARIOS}"), IDS)
     conexion.execute(text(f"DELETE FROM accesos WHERE usuario_id {DE_LOS_USUARIOS}"), IDS)
     conexion.execute(text(f"DELETE FROM usuarios WHERE id {DE_LOS_USUARIOS}"), IDS)
-    conexion.execute(text("DELETE FROM areas WHERE empresa_id = :d"), IDS)
+    conexion.execute(text("DELETE FROM areas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM cuentas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM empresas WHERE id IN (:c, :d)"), IDS)
     conexion.execute(text(f"DROP OWNED BY {ROL_DE_LA_API}"))

@@ -5,8 +5,10 @@ from fastapi.exceptions import RequestValidationError
 
 from backend.auth import rutas_de_auth
 from backend.cuentas import rutas_de_cuentas
+from backend.ejercicios import rutas_de_ejercicios
 from backend.empresas import rutas_de_empresas
 from backend.errores import ErrorDeLaApi, responder_datos_invalidos, responder_error
+from backend.lineas import rutas_de_lineas
 
 app = FastAPI(title="Maat Presupuesto")
 app.add_exception_handler(ErrorDeLaApi, responder_error)
@@ -23,4 +25,6 @@ def ver_salud() -> dict[str, str]:
 api.include_router(rutas_de_auth)
 api.include_router(rutas_de_empresas)
 api.include_router(rutas_de_cuentas)
+api.include_router(rutas_de_ejercicios)
+api.include_router(rutas_de_lineas)
 app.include_router(api)
