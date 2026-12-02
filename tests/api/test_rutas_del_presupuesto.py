@@ -6,7 +6,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from backend.errores import DATOS_INVALIDOS
 from tests.api.datos_de_prueba import (
@@ -313,3 +313,131 @@ def test_listar_lineas_del_responsable_solo_trae_sus_areas_y_sub_areas(
     # Assert
     assert sorted(linea["descripcion"] for linea in respuesta.json()) == ["Soporte", "TI"]
     assert respuesta.json()[0]["total"] == "120.00"
+
+
+def _reemplazar_montos(
+    cliente: TestClient, linea_id: str, montos: list[str], usuario: uuid.UUID = ANALISTA,
+    empresa: uuid.UUID = EMPRESA_C,
+) -> Response:
+    return cliente.put(
+        _ruta(f"/2027/lineas/{linea_id}/montos", empresa=empresa),
+        json={"montos": montos}, headers=encabezado_de(usuario),
+    )
+
+
+def _aprobar(
+    cliente: TestClient, usuario: uuid.UUID = ANALISTA, empresa: uuid.UUID = EMPRESA_C
+) -> Response:
+    return cliente.post(_ruta("/2027/aprobar", empresa=empresa), headers=encabezado_de(usuario))
+
+
+def test_reemplazar_montos_cambia_los_12_meses_de_la_linea(con_catalogo: TestClient) -> None:
+    # Arrange: se capturó el total y después se mueve el aguinaldo a diciembre
+    _crear_ejercicio(con_catalogo)
+    linea_id = _crear_linea(con_catalogo).json()["id"]
+    montos = ["100.00"] * 11 + ["1100.00"]
+    # Act
+    respuesta = _reemplazar_montos(con_catalogo, linea_id, montos)
+    # Assert
+    lineas = con_catalogo.get(_ruta("/2027/lineas"), headers=encabezado_de(ANALISTA)).json()
+    assert (respuesta.status_code, respuesta.json()["total"]) == (200, "2200.00")
+    assert lineas[0]["montos"] == montos
+
+
+def test_reemplazar_montos_en_un_ejercicio_aprobado_devuelve_409(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    linea_id = _crear_linea(con_catalogo).json()["id"]
+    _aprobar_a_mano(motor)
+    # Act
+    respuesta = _reemplazar_montos(con_catalogo, linea_id, ["1.00"] * 12)
+    # Assert
+    mensaje = "El ejercicio 2027 ya está aprobado: lo que cambie entra como ajuste"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_reemplazar_montos_de_una_linea_que_no_existe_devuelve_404(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    linea_id = uuid.uuid4()
+    # Act
+    respuesta = _reemplazar_montos(cliente, str(linea_id), ["1.00"] * 12)
+    # Assert
+    mensaje = f"No existe la línea {linea_id} en el ejercicio 2027"
+    assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
+def test_reemplazar_montos_que_no_son_12_devuelve_422(con_catalogo: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    linea_id = _crear_linea(con_catalogo).json()["id"]
+    # Act
+    respuesta = _reemplazar_montos(con_catalogo, linea_id, ["1.00"] * 13)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
+
+
+def test_reemplazar_montos_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
+    # Act
+    respuesta = _reemplazar_montos(
+        cliente, str(uuid.uuid4()), ["1.00"] * 12, usuario=RESPONSABLE, empresa=EMPRESA_D
+    )
+    # Assert
+    mensaje = "Te falta el permiso presupuesto.editar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def test_aprobar_ejercicio_lo_deja_aprobado_con_quien_y_cuando(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act
+    respuesta = _aprobar(cliente)
+    # Assert
+    with motor.connect() as conexion:
+        aprobado_por, aprobado_en = conexion.execute(
+            text("SELECT aprobado_por, aprobado_en FROM ejercicios WHERE empresa_id = :c"),
+            {"c": EMPRESA_C},
+        ).one()
+    assert (respuesta.status_code, respuesta.json()["estado"]) == (200, "APROBADO")
+    assert (aprobado_por, aprobado_en is not None) == (ANALISTA, True)
+
+
+def test_aprobar_un_ejercicio_ya_aprobado_devuelve_409(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    _aprobar(cliente)
+    # Act
+    respuesta = _aprobar(cliente)
+    # Assert
+    mensaje = "El ejercicio 2027 ya está aprobado: lo que cambie entra como ajuste"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_aprobar_un_ejercicio_que_no_existe_devuelve_404(cliente: TestClient) -> None:
+    # Act
+    respuesta = _aprobar(cliente)
+    # Assert
+    mensaje = "No existe el ejercicio 2027"
+    assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
+def test_aprobar_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
+    # Act: el responsable no aprueba (decisión 52)
+    respuesta = _aprobar(cliente, usuario=RESPONSABLE, empresa=EMPRESA_D)
+    # Assert
+    mensaje = "Te falta el permiso presupuesto.aprobar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def test_aprobar_y_despues_crear_una_linea_devuelve_409(con_catalogo: TestClient) -> None:
+    # Arrange: desde que se aprueba, el original ya no se edita (decisión 31)
+    _crear_ejercicio(con_catalogo)
+    _aprobar(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo)
+    # Assert
+    assert respuesta.status_code == 409
