@@ -1,6 +1,7 @@
 """Las rutas de los ejercicios: el año calendario del presupuesto de una empresa (55)."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
@@ -8,12 +9,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.auth import UsuarioActual
 from backend.db.modelos import Ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
 
 PresupuestoVer = Annotated[Session, Depends(requiere_permiso("presupuesto.ver"))]
 PresupuestoEditar = Annotated[Session, Depends(requiere_permiso("presupuesto.editar"))]
+PresupuestoAprobar = Annotated[Session, Depends(requiere_permiso("presupuesto.aprobar"))]
 
 rutas_de_ejercicios = APIRouter(prefix="/empresas/{empresa_id}/ejercicios")
 
@@ -67,4 +70,18 @@ def crear_ejercicio(
     sesion.add(ejercicio)
     sesion.flush()
     sesion.refresh(ejercicio)  # el estado y los meses cerrados salen de los valores de la base
+    return ejercicio_a_json(ejercicio)
+
+
+@rutas_de_ejercicios.post("/{anio}/aprobar")
+def aprobar_ejercicio(
+    empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: PresupuestoAprobar
+) -> dict[str, Any]:
+    """Se aprueba completo, una vez al año, y queda quién y cuándo (decisión 31)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    exigir_borrador(ejercicio)
+    ejercicio.estado = "APROBADO"
+    ejercicio.aprobado_por = usuario
+    ejercicio.aprobado_en = datetime.now(UTC)
+    sesion.flush()
     return ejercicio_a_json(ejercicio)

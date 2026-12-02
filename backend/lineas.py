@@ -44,6 +44,10 @@ class LineaNueva(BaseModel):
     montos: DoceMeses | None = None
 
 
+class MontosNuevos(BaseModel):
+    montos: DoceMeses
+
+
 def linea_a_json(linea: Linea, montos: Mapping[int, Decimal]) -> dict[str, Any]:
     por_mes = [montos.get(mes, CERO) for mes in range(1, MESES + 1)]
     return {
@@ -87,12 +91,38 @@ def crear_linea(
     sesion.add(linea)
     sesion.flush()
     por_mes = dict(enumerate(montos, start=1))
-    sesion.add_all(
-        Monto(linea_id=linea.id, mes=mes, empresa_id=empresa_id, monto=monto)
-        for mes, monto in por_mes.items()
-    )
-    sesion.flush()
+    _guardar_montos(sesion, linea, por_mes)
     return linea_a_json(linea, por_mes)
+
+
+@rutas_de_lineas.put("/{linea_id}/montos")
+def reemplazar_montos(
+    empresa_id: uuid.UUID, anio: int, linea_id: uuid.UUID, datos: MontosNuevos,
+    sesion: PresupuestoEditar,
+) -> dict[str, Any]:
+    """Para mover meses después de capturar el total, mientras el ejercicio es borrador."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    exigir_borrador(ejercicio)
+    linea = sesion.scalar(
+        select(Linea).where(Linea.id == linea_id, Linea.ejercicio_id == ejercicio.id)
+    )
+    if linea is None:
+        raise ErrorDeLaApi(404, f"No existe la línea {linea_id} en el ejercicio {anio}")
+    por_mes = dict(enumerate(datos.montos, start=1))
+    _guardar_montos(sesion, linea, por_mes)
+    return linea_a_json(linea, por_mes)
+
+
+def _guardar_montos(sesion: Session, linea: Linea, por_mes: Mapping[int, Decimal]) -> None:
+    """Actualiza los meses que ya tiene la línea y agrega los que le faltan."""
+    consulta = select(Monto).where(Monto.linea_id == linea.id)
+    existentes = {monto.mes: monto for monto in sesion.scalars(consulta)}
+    for mes, valor in por_mes.items():
+        if mes in existentes:
+            existentes[mes].monto = valor
+        else:
+            sesion.add(Monto(linea_id=linea.id, mes=mes, empresa_id=linea.empresa_id, monto=valor))
+    sesion.flush()
 
 
 def _montos_de(datos: LineaNueva) -> tuple[Decimal, ...]:
