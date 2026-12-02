@@ -1,0 +1,315 @@
+"""Las rutas del presupuesto: ejercicios y líneas de detalle con sus 12 meses (55 y 56)."""
+
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from httpx import Response
+from sqlalchemy import Engine
+
+from backend.errores import DATOS_INVALIDOS
+from tests.api.datos_de_prueba import (
+    ANALISTA,
+    AREA_D,
+    EMPRESA_C,
+    EMPRESA_D,
+    RESPONSABLE,
+    encabezado_de,
+    ejecutar_sql,
+)
+
+AREA_C = uuid.UUID("00000000-0000-0000-0000-0000000000c1")
+AREA_D_VENTAS = uuid.UUID("00000000-0000-0000-0000-0000000000d2")
+AREA_D_SOPORTE = uuid.UUID("00000000-0000-0000-0000-0000000000d3")  # sub-área de TI
+MIL_EN_12 = ["83.34"] * 4 + ["83.33"] * 8
+
+
+@pytest.fixture
+def con_catalogo(cliente: TestClient, motor: Engine) -> Iterator[TestClient]:
+    """Un área en C con un genérico y un específico, y dos áreas más en D."""
+    ejecutar_sql(
+        motor,
+        "INSERT INTO areas (id, empresa_id, codigo, nombre, area_superior_id) VALUES "
+        "(:c1, :c, 'TI', 'Tecnología', NULL), (:d2, :d, 'VTA', 'Ventas', NULL), "
+        "(:d3, :d, 'SOP', 'Soporte', :ti)",
+        c1=AREA_C, d2=AREA_D_VENTAS, d3=AREA_D_SOPORTE, ti=AREA_D, c=EMPRESA_C, d=EMPRESA_D,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO centros (empresa_id, codigo, nombre, tipo, area_id) VALUES "
+        "(:c, 'CC-1920', 'Nube compartida', 'GENERICO', :c1), "
+        "(:c, 'CC-1600', 'Tecnología', 'ESPECIFICO', :c1)",
+        c=EMPRESA_C, c1=AREA_C,
+    )
+    yield cliente
+
+
+def _ruta(resto: str = "", empresa: uuid.UUID = EMPRESA_C) -> str:
+    return f"/api/empresas/{empresa}/ejercicios{resto}"
+
+
+def _crear_ejercicio(
+    cliente: TestClient, anio: int = 2027, usuario: uuid.UUID = ANALISTA,
+    empresa: uuid.UUID = EMPRESA_C,
+) -> Response:
+    return cliente.post(_ruta(empresa=empresa), json={"anio": anio}, headers=encabezado_de(usuario))
+
+
+def _crear_linea(cliente: TestClient, **cambios: object) -> Response:
+    cuerpo = {"cuenta": "5204", "descripcion": "Licencias de diseño", "area_id": str(AREA_C)}
+    cuerpo["total"] = "1000.00"
+    cuerpo.update(cambios)
+    cuerpo = {clave: valor for clave, valor in cuerpo.items() if valor is not None}
+    return cliente.post(_ruta("/2027/lineas"), json=cuerpo, headers=encabezado_de(ANALISTA))
+
+
+def _aprobar_a_mano(motor: Engine) -> None:
+    ejecutar_sql(
+        motor, "UPDATE ejercicios SET estado = 'APROBADO', aprobado_en = now() WHERE anio = 2027"
+    )
+
+
+def test_crear_ejercicio_queda_en_borrador_sin_meses_cerrados(cliente: TestClient) -> None:
+    # Act
+    respuesta = _crear_ejercicio(cliente)
+    # Assert
+    cuerpo = respuesta.json()
+    assert respuesta.status_code == 201
+    assert uuid.UUID(cuerpo.pop("id"))
+    assert cuerpo == {"anio": 2027, "estado": "BORRADOR", "ultimo_mes_cerrado": 0}
+
+
+def test_crear_ejercicio_repetido_devuelve_409(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act
+    respuesta = _crear_ejercicio(cliente)
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": "Ya existe el ejercicio 2027"}
+
+
+@pytest.mark.parametrize("anio", [1999, 2101])
+def test_crear_ejercicio_con_un_anio_fuera_de_rango_devuelve_422(
+    cliente: TestClient, anio: int
+) -> None:
+    # Act
+    respuesta = _crear_ejercicio(cliente, anio=anio)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
+
+
+def test_crear_ejercicio_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
+    # Act: el responsable solo ve el presupuesto (decisión 52)
+    respuesta = _crear_ejercicio(cliente, usuario=RESPONSABLE, empresa=EMPRESA_D)
+    # Assert
+    assert respuesta.status_code == 403
+    assert respuesta.json() == {"mensaje": "Te falta el permiso presupuesto.editar en esta empresa"}
+
+
+def test_listar_ejercicios_los_ordena_por_anio(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente, anio=2028)
+    _crear_ejercicio(cliente, anio=2027)
+    # Act
+    respuesta = cliente.get(_ruta(), headers=encabezado_de(ANALISTA))
+    # Assert
+    assert [ejercicio["anio"] for ejercicio in respuesta.json()] == [2027, 2028]
+
+
+def test_crear_linea_con_el_total_lo_reparte_en_12_meses(con_catalogo: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo)
+    # Assert
+    cuerpo = respuesta.json()
+    assert respuesta.status_code == 201
+    assert uuid.UUID(cuerpo.pop("id"))
+    assert cuerpo == {
+        "cuenta": "5204", "descripcion": "Licencias de diseño", "area_id": str(AREA_C),
+        "generico": None, "montos": MIL_EN_12, "total": "1000.00",
+    }
+
+
+def test_crear_linea_con_los_12_meses_los_guarda_tal_cual(con_catalogo: TestClient) -> None:
+    # Arrange: el aguinaldo cae en diciembre
+    _crear_ejercicio(con_catalogo)
+    montos = ["100.00"] * 11 + ["1100.00"]
+    # Act
+    cuerpo = _crear_linea(con_catalogo, total=None, montos=montos).json()
+    # Assert
+    assert (cuerpo["montos"], cuerpo["total"]) == (montos, "2200.00")
+
+
+@pytest.mark.parametrize(
+    "cambios",
+    [{"total": None}, {"montos": ["10.00"] * 12}],
+)
+def test_crear_linea_sin_total_ni_meses_o_con_los_dos_devuelve_422(
+    con_catalogo: TestClient, cambios: dict[str, object]
+) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, **cambios)
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": "Manda el total del año o los 12 meses, uno de los dos"}
+
+
+@pytest.mark.parametrize(
+    "cambios",
+    [{"total": None, "montos": ["10.00"] * 11}, {"total": "10.001"}, {"descripcion": "   "}],
+)
+def test_crear_linea_con_meses_que_no_son_12_o_datos_mal_formados_devuelve_422(
+    con_catalogo: TestClient, cambios: dict[str, object]
+) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, **cambios)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
+
+
+def test_crear_linea_en_un_ejercicio_que_no_existe_devuelve_404(con_catalogo: TestClient) -> None:
+    # Act
+    respuesta = _crear_linea(con_catalogo)
+    # Assert
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"mensaje": "No existe el ejercicio 2027"}
+
+
+def test_crear_linea_en_un_ejercicio_aprobado_devuelve_409(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: el original ya no se edita (decisión 31)
+    _crear_ejercicio(con_catalogo)
+    _aprobar_a_mano(motor)
+    # Act
+    respuesta = _crear_linea(con_catalogo)
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {
+        "mensaje": "El ejercicio 2027 ya está aprobado: lo que cambie entra como ajuste"
+    }
+
+
+@pytest.mark.parametrize(
+    ("cuenta", "mensaje"),
+    [
+        ("9999", "La cuenta 9999 no está en el catálogo"),
+        ("5", "La cuenta 5 no recibe presupuesto"),  # de grupo
+        ("5299", "La cuenta 5299 no recibe presupuesto"),  # inactiva
+    ],
+)
+def test_crear_linea_con_una_cuenta_que_no_recibe_presupuesto_devuelve_422(
+    con_catalogo: TestClient, cuenta: str, mensaje: str
+) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, cuenta=cuenta)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_linea_con_el_area_de_otra_empresa_devuelve_422(con_catalogo: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, area_id=str(AREA_D))
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": f"El área {AREA_D} no es de esta empresa"}
+
+
+@pytest.mark.parametrize("generico", ["CC-1600", "CC-9999"])
+def test_crear_linea_con_un_centro_que_no_es_generico_devuelve_422(
+    con_catalogo: TestClient, generico: str
+) -> None:
+    # Arrange: CC-1600 es específico y CC-9999 no existe
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, generico=generico)
+    # Assert
+    mensaje = f"El centro {generico} no es un genérico de esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_linea_de_un_gasto_compartido_guarda_su_generico(con_catalogo: TestClient) -> None:
+    # Arrange: la regla del genérico la reparte (decisión 29)
+    _crear_ejercicio(con_catalogo)
+    # Act
+    cuerpo = _crear_linea(con_catalogo, generico="CC-1920").json()
+    # Assert
+    assert cuerpo["generico"] == "CC-1920"
+
+
+def test_crear_linea_repetida_devuelve_409(con_catalogo: TestClient) -> None:
+    # Arrange: misma cuenta, descripción y responsable (decisión 35)
+    _crear_ejercicio(con_catalogo)
+    _crear_linea(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, total="5.00")
+    # Assert
+    mensaje = "Ya hay una línea 5204 «Licencias de diseño» de esa área en el ejercicio 2027"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_crear_linea_sin_el_permiso_devuelve_403(con_catalogo: TestClient) -> None:
+    # Act
+    respuesta = con_catalogo.post(
+        _ruta("/2027/lineas", empresa=EMPRESA_D),
+        json={"cuenta": "4101", "descripcion": "Ventas", "area_id": str(AREA_D), "total": "1.00"},
+        headers=encabezado_de(RESPONSABLE),
+    )
+    # Assert
+    assert respuesta.status_code == 403
+    assert respuesta.json() == {"mensaje": "Te falta el permiso presupuesto.editar en esta empresa"}
+
+
+def test_listar_lineas_trae_sus_12_meses_y_el_total(con_catalogo: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    creada = _crear_linea(con_catalogo).json()
+    # Act
+    respuesta = con_catalogo.get(_ruta("/2027/lineas"), headers=encabezado_de(ANALISTA))
+    # Assert
+    assert respuesta.json() == [creada]
+
+
+def _sembrar_lineas_de_d(motor: Engine) -> None:
+    """Un ejercicio de D con una línea en TI, otra en su sub-área Soporte y otra en Ventas."""
+    ejecutar_sql(motor, "INSERT INTO ejercicios (empresa_id, anio) VALUES (:d, 2027)", d=EMPRESA_D)
+    ejecutar_sql(
+        motor,
+        "INSERT INTO lineas (empresa_id, ejercicio_id, cuenta, descripcion, area_id) "
+        "SELECT :d, id, '4101', nombre, area FROM ejercicios, "
+        "(VALUES ('TI', CAST(:ti AS uuid)), ('Soporte', CAST(:sop AS uuid)), "
+        "('Ventas', CAST(:vta AS uuid))) AS l(nombre, area) WHERE empresa_id = :d",
+        d=EMPRESA_D, ti=AREA_D, sop=AREA_D_SOPORTE, vta=AREA_D_VENTAS,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO montos (linea_id, mes, empresa_id, monto) "
+        "SELECT id, mes, empresa_id, 10.00 FROM lineas, generate_series(1, 12) AS mes "
+        "WHERE empresa_id = :d",
+        d=EMPRESA_D,
+    )
+
+
+def test_listar_lineas_del_responsable_solo_trae_sus_areas_y_sub_areas(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: el responsable es de TI (decisión 52)
+    _sembrar_lineas_de_d(motor)
+    # Act
+    respuesta = con_catalogo.get(
+        _ruta("/2027/lineas", empresa=EMPRESA_D), headers=encabezado_de(RESPONSABLE)
+    )
+    # Assert
+    assert sorted(linea["descripcion"] for linea in respuesta.json()) == ["Soporte", "TI"]
+    assert respuesta.json()[0]["total"] == "120.00"
