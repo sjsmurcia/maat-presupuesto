@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from backend.auth import UsuarioActual
@@ -103,14 +103,32 @@ def reemplazar_montos(
     """Para mover meses después de capturar el total, mientras el ejercicio es borrador."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     exigir_borrador(ejercicio)
+    linea = _buscar_linea(sesion, ejercicio, linea_id)
+    por_mes = dict(enumerate(datos.montos, start=1))
+    _guardar_montos(sesion, linea, por_mes)
+    return linea_a_json(linea, por_mes)
+
+
+@rutas_de_lineas.delete("/{linea_id}", status_code=204)
+def borrar_linea(
+    empresa_id: uuid.UUID, anio: int, linea_id: uuid.UUID, sesion: PresupuestoEditar
+) -> None:
+    """En borrador una línea se borra con sus montos (decisión 59); aprobado, ya no."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    exigir_borrador(ejercicio)
+    linea = _buscar_linea(sesion, ejercicio, linea_id)
+    sesion.execute(delete(Monto).where(Monto.linea_id == linea.id))
+    sesion.delete(linea)
+    sesion.flush()
+
+
+def _buscar_linea(sesion: Session, ejercicio: Ejercicio, linea_id: uuid.UUID) -> Linea:
     linea = sesion.scalar(
         select(Linea).where(Linea.id == linea_id, Linea.ejercicio_id == ejercicio.id)
     )
     if linea is None:
-        raise ErrorDeLaApi(404, f"No existe la línea {linea_id} en el ejercicio {anio}")
-    por_mes = dict(enumerate(datos.montos, start=1))
-    _guardar_montos(sesion, linea, por_mes)
-    return linea_a_json(linea, por_mes)
+        raise ErrorDeLaApi(404, f"No existe la línea {linea_id} en el ejercicio {ejercicio.anio}")
+    return linea
 
 
 def _guardar_montos(sesion: Session, linea: Linea, por_mes: Mapping[int, Decimal]) -> None:
@@ -156,6 +174,9 @@ def _validar_area(sesion: Session, empresa_id: uuid.UUID, area_id: uuid.UUID) ->
     area = sesion.get(Area, area_id)
     if area is None or area.empresa_id != empresa_id:
         raise ErrorDeLaApi(422, f"El área {area_id} no es de esta empresa")
+    if not area.activa:  # decisión 58
+        mensaje = f"El área {area.codigo} está inactiva: ya no recibe líneas nuevas"
+        raise ErrorDeLaApi(422, mensaje)
 
 
 def _validar_generico(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> None:

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.auth import UsuarioActual
-from backend.db.modelos import Ejercicio
+from backend.db.modelos import Ejercicio, Periodo
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
 
@@ -41,6 +41,16 @@ def buscar_ejercicio(sesion: Session, empresa_id: uuid.UUID, anio: int) -> Ejerc
     if ejercicio is None:
         raise ErrorDeLaApi(404, f"No existe el ejercicio {anio}")
     return ejercicio
+
+
+def periodos_del_ejercicio(sesion: Session, ejercicio: Ejercicio) -> list[tuple[int, int]]:
+    """Los períodos guardados, como rangos (mes_desde, mes_hasta) en orden."""
+    consulta = (
+        select(Periodo.mes_desde, Periodo.mes_hasta)
+        .where(Periodo.ejercicio_id == ejercicio.id)
+        .order_by(Periodo.mes_desde)
+    )
+    return [(fila.mes_desde, fila.mes_hasta) for fila in sesion.execute(consulta)]
 
 
 def exigir_borrador(ejercicio: Ejercicio) -> None:
