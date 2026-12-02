@@ -10,9 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.auth import UsuarioActual
-from backend.db.modelos import Ejercicio, Periodo
+from backend.db.modelos import Ejercicio, Linea, Periodo
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
+from presupuesto.meses import validar_periodos
 
 PresupuestoVer = Annotated[Session, Depends(requiere_permiso("presupuesto.ver"))]
 PresupuestoEditar = Annotated[Session, Depends(requiere_permiso("presupuesto.editar"))]
@@ -90,8 +91,21 @@ def aprobar_ejercicio(
     """Se aprueba completo, una vez al año, y queda quién y cuándo (decisión 31)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     exigir_borrador(ejercicio)
+    _validar_listo_para_aprobar(sesion, ejercicio)
     ejercicio.estado = "APROBADO"
     ejercicio.aprobado_por = usuario
     ejercicio.aprobado_en = datetime.now(UTC)
     sesion.flush()
     return ejercicio_a_json(ejercicio)
+
+
+def _validar_listo_para_aprobar(sesion: Session, ejercicio: Ejercicio) -> None:
+    """Hacen falta al menos una línea y los períodos bien definidos (decisión 60)."""
+    una_linea = select(Linea.id).where(Linea.ejercicio_id == ejercicio.id).limit(1)
+    if sesion.scalar(una_linea) is None:
+        raise ErrorDeLaApi(422, f"No se puede aprobar el ejercicio {ejercicio.anio} sin líneas")
+    try:
+        validar_periodos(periodos_del_ejercicio(sesion, ejercicio))
+    except ValueError as error:
+        mensaje = f"No se puede aprobar el ejercicio {ejercicio.anio}. {error}"
+        raise ErrorDeLaApi(422, mensaje) from error
