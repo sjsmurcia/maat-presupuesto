@@ -15,6 +15,7 @@ const _paddingTarjeta = 32.0;
 const _separacion = 16.0;
 const _separacionRotulo = 6.0;
 const _paddingCampo = EdgeInsets.symmetric(horizontal: 10);
+const _paddingFranja = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
 const _esquinas = BorderRadius.all(Radius.circular(MedidasMaat.radio));
 
 /// Entra con correo y contraseña; la empresa se elige después (D24).
@@ -36,18 +37,23 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
     super.dispose();
   }
 
+  /// Si falla, el correo se queda y la contraseña se borra, como el lienzo.
   Future<void> _iniciar() async {
     final entro = await ref
         .read(loginProvider.notifier)
         .iniciar(correo: _correo.text, contrasena: _contrasena.text);
     if (!mounted) return;
-    if (entro) context.go('/empresa');
+    if (entro) {
+      context.go('/empresa');
+    } else {
+      _contrasena.clear();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     // Escucharlo lo mantiene vivo mientras espera la respuesta: es autoDispose.
-    ref.watch(loginProvider);
+    final error = ref.watch(loginProvider);
     return Scaffold(
       backgroundColor: context.tokens.chrome,
       body: Center(
@@ -60,9 +66,11 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
                 rotulo: 'CONTRASEÑA',
                 child: _CampoContrasena(
                   controller: _contrasena,
+                  tieneError: error != null,
                   alEnviar: _iniciar,
                 ),
               ),
+              if (error != null) _FranjaError(mensaje: error),
               _BotonIniciar(alPresionar: _iniciar),
               const _Pie(),
             ],
@@ -73,8 +81,14 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
   }
 }
 
-InputDecoration _decoracion(BuildContext context, {Widget? sufijo}) {
+InputDecoration _decoracion(
+  BuildContext context, {
+  bool tieneError = false,
+  Widget? sufijo,
+}) {
   final tokens = context.tokens;
+  final colorBorde = tieneError ? tokens.descuadre : tokens.borde;
+  final colorFoco = tieneError ? tokens.descuadre : tokens.accion;
   return InputDecoration(
     isDense: true,
     filled: true,
@@ -83,11 +97,11 @@ InputDecoration _decoracion(BuildContext context, {Widget? sufijo}) {
     contentPadding: _paddingCampo,
     enabledBorder: OutlineInputBorder(
       borderRadius: _esquinas,
-      borderSide: BorderSide(color: tokens.borde),
+      borderSide: BorderSide(color: colorBorde),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: _esquinas,
-      borderSide: BorderSide(color: tokens.accion, width: MedidasMaat.marca),
+      borderSide: BorderSide(color: colorFoco, width: MedidasMaat.marca),
     ),
     suffixIcon: sufijo,
     suffixIconConstraints: const BoxConstraints.tightFor(
@@ -184,9 +198,14 @@ class _CampoCorreo extends StatelessWidget {
 }
 
 class _CampoContrasena extends StatefulWidget {
-  const _CampoContrasena({required this.controller, required this.alEnviar});
+  const _CampoContrasena({
+    required this.controller,
+    required this.tieneError,
+    required this.alEnviar,
+  });
 
   final TextEditingController controller;
+  final bool tieneError;
   final AsyncCallback alEnviar;
 
   @override
@@ -204,11 +223,34 @@ class _EstadoCampoContrasena extends State<_CampoContrasena> {
       onSubmitted: (_) => unawaited(widget.alEnviar()),
       decoration: _decoracion(
         context,
+        tieneError: widget.tieneError,
         sufijo: IconButton(
           padding: EdgeInsets.zero,
           icon: const Icon(Symbols.visibility),
           onPressed: () => setState(() => _estaOculta = !_estaOculta),
         ),
+      ),
+    );
+  }
+}
+
+/// El mensaje es el de la API, tal cual: no dice cuál de los dos datos falló.
+class _FranjaError extends StatelessWidget {
+  const _FranjaError({required this.mensaje});
+
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: _paddingFranja,
+      decoration: BoxDecoration(
+        color: context.tokens.descuadreFondo,
+        borderRadius: _esquinas,
+      ),
+      child: Text(
+        mensaje,
+        style: TipografiaMaat.celda.copyWith(color: context.tokens.descuadre),
       ),
     );
   }
