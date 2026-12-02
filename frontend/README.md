@@ -20,6 +20,18 @@ flutter run -d chrome
 
 `flutter analyze` tiene que salir sin problemas y `flutter test`, en verde, antes de abrir un PR. Para dar formato al código: `dart format .`.
 
+## Correr sin la API
+
+Sin bandera, la app habla con la API en `/api` del mismo dominio. En local no hay API ahí, así que el login no funciona. Para trabajar sin la API:
+
+```
+flutter run -d chrome --dart-define=MP_CLIENTE=falso
+```
+
+Con `MP_CLIENTE=falso` la app usa `ClienteHttpFalso` con los ejemplos de cada funcionalidad: el login entra con cualquier correo y contraseña. El build de Vercel nunca pasa la bandera, así que el sitio publicado siempre usa la API real.
+
+Cada funcionalidad guarda sus ejemplos en `features/<funcionalidad>/datos/` y los suma al mapa de `elegirClienteHttp`, en `app/proveedores.dart`. Una ruta sin ejemplo responde un 404.
+
 ## Dónde va cada cosa
 
 ```
