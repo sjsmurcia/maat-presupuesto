@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
 
 /// El modo del cliente, que se pasa con `--dart-define=MP_CLIENTE=falso`.
 /// El build de Vercel nunca lo pasa, así que el sitio siempre usa la API.
@@ -17,5 +18,5 @@ final clienteHttpProvider = Provider<ClienteHttp>(
 /// para correr la app sin la API; con cualquier otro modo, la API real
 /// (D48).
 ClienteHttp elegirClienteHttp(String modo, String urlBase) => modo == 'falso'
-    ? ClienteHttpFalso({...ejemplosAcceso})
+    ? ClienteHttpFalso({...ejemplosAcceso, ...ejemplosPresupuesto})
     : ClienteHttpDio(urlBase);
