@@ -5,9 +5,10 @@
 // activarse, el worker nuevo borra las cachés con otro nombre.
 const NOMBRE_CACHE = 'maat-presupuesto-v1';
 
-// El cascarón de la app: lo mínimo para que abra sin red. Lo demás (CanvasKit,
-// fuentes, assets) se guarda la primera vez que pasa por aquí.
-const CASCARON = [
+// Lo mínimo para que la app abra sin red, y que existe en cualquier build:
+// addAll es todo o nada. Lo demás (CanvasKit, fuentes, assets) se guarda la
+// primera vez que pasa por aquí.
+const ARCHIVOS_AL_INSTALAR = [
   '.',
   'flutter_bootstrap.js',
   'main.dart.js',
@@ -18,7 +19,7 @@ const CASCARON = [
 ];
 
 self.addEventListener('install', (evento) => {
-  evento.waitUntil(guardarCascaron());
+  evento.waitUntil(guardarArchivosAlInstalar());
 });
 
 self.addEventListener('activate', (evento) => {
@@ -30,9 +31,9 @@ self.addEventListener('fetch', (evento) => {
   evento.respondWith(redPrimero(evento));
 });
 
-async function guardarCascaron() {
+async function guardarArchivosAlInstalar() {
   const cache = await caches.open(NOMBRE_CACHE);
-  await cache.addAll(CASCARON);
+  await cache.addAll(ARCHIVOS_AL_INSTALAR);
   await self.skipWaiting();
 }
 
@@ -75,15 +76,15 @@ async function guardarCopia(pedido, respuesta) {
   await cache.put(pedido, respuesta);
 }
 
-// Sin red, una navegación abre el cascarón: la app usa rutas con # y todas
-// sus pantallas salen de la misma página.
+// Sin red, una navegación abre la página de inicio: la app usa rutas con # y
+// todas sus pantallas salen de la misma página.
 async function responderSinRed(pedido) {
   const cache = await caches.open(NOMBRE_CACHE);
   const guardada = await cache.match(pedido);
   if (guardada) return guardada;
   if (pedido.mode === 'navigate') {
-    const cascaron = await cache.match('.');
-    if (cascaron) return cascaron;
+    const inicio = await cache.match('.');
+    if (inicio) return inicio;
   }
   return Response.error();
 }
