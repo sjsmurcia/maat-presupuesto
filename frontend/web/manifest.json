@@ -1,23 +1,29 @@
 {
+    "id": "/",
     "name": "Maat Presupuesto",
     "short_name": "Presupuesto",
-    "start_url": ".",
+    "description": "Presupuesto por cuenta contable y su ejecución por área.",
+    "lang": "es",
+    "dir": "ltr",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#EDE9E6",
     "theme_color": "#5C766D",
-    "description": "Frontend web de Maat Presupuesto: presupuesto por cuenta y su ejecución por área.",
-    "orientation": "portrait-primary",
+    "categories": ["business", "finance", "productivity"],
     "prefer_related_applications": false,
     "icons": [
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-maskable-192.png",
