@@ -3,6 +3,7 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.exceptions import RequestValidationError
 
+from backend.areas import rutas_de_areas
 from backend.auth import rutas_de_auth
 from backend.cuentas import rutas_de_cuentas
 from backend.ejercicios import rutas_de_ejercicios
@@ -26,6 +27,7 @@ def ver_salud() -> dict[str, str]:
 api.include_router(rutas_de_auth)
 api.include_router(rutas_de_empresas)
 api.include_router(rutas_de_cuentas)
+api.include_router(rutas_de_areas)
 api.include_router(rutas_de_ejercicios)
 api.include_router(rutas_de_lineas)
 api.include_router(rutas_de_periodos)
