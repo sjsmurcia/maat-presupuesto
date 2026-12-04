@@ -19,6 +19,7 @@ from presupuesto.real import ErrorDeFila, FilaDelReal
 OBLIGATORIAS = ("comprobante", "fecha", "descripcion", "cuenta", "centro_costo", "debe", "haber")
 OPCIONAL = "descripcion_linea"
 FORMATOS_DE_FECHA = ("%Y-%m-%d", "%d/%m/%Y")
+CODIFICACIONES = ("utf-8-sig", "cp1252")  # utf-8-sig quita la marca que deja Excel al inicio
 # Cómo se nombra cada texto en un mensaje, y su largo en la base.
 TEXTOS = {
     "comprobante": ("el comprobante", 30),
@@ -80,14 +81,21 @@ def _tabla(nombre: str, contenido: bytes) -> list[tuple[Celda, ...]]:
 
 
 def _filas_del_csv(contenido: bytes) -> list[tuple[Celda, ...]]:
-    try:
-        texto = contenido.decode("utf-8-sig")  # sin la marca que deja Excel al inicio
-    except UnicodeDecodeError as error:
-        raise ValueError("El archivo CSV tiene que estar en UTF-8") from error
+    texto = _decodificar(contenido)
     primera = texto.split("\n", 1)[0]
     # Excel en español separa con punto y coma; si no, con coma.
     separador = ";" if primera.count(";") > primera.count(",") else ","
     return [tuple(fila) for fila in csv.reader(io.StringIO(texto), delimiter=separador)]
+
+
+def _decodificar(contenido: bytes) -> str:
+    """Primero UTF-8, con o sin la marca de Excel; si no se puede, Windows-1252 (decisión 76)."""
+    for codificacion in CODIFICACIONES:
+        try:
+            return contenido.decode(codificacion)
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("El archivo CSV tiene que estar en UTF-8 o en Windows-1252")
 
 
 def _filas_del_xlsx(contenido: bytes) -> list[tuple[Celda, ...]]:

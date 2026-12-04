@@ -69,6 +69,31 @@ def test_leer_archivo_csv_con_punto_y_coma_bom_y_descripcion_de_linea() -> None:
     assert fila.descripcion_linea == "Turno de noche"
 
 
+def test_leer_archivo_csv_en_windows_1252_lee_las_tildes_y_la_enie() -> None:
+    # Arrange: como lo guarda Excel en Windows si no se elige UTF-8 (decisión 76)
+    contenido = _csv("P-001,2027-03-10,Peña y Tecnología,5201,CC-1910,10.00,0.00")
+    contenido = contenido.decode("utf-8").encode("cp1252")
+    # Act
+    fila = leer_archivo("real.csv", contenido).filas[0]
+    # Assert
+    assert fila.descripcion == "Peña y Tecnología"
+
+
+@pytest.mark.parametrize(
+    ("debe", "haber", "esperado"),
+    [("", "1000.00", ("0", "1000.00")), ("1000.00", "", ("1000.00", "0")), ("", "", ("0", "0"))],
+)
+def test_leer_archivo_un_debe_o_un_haber_vacio_vale_cero(
+    debe: str, haber: str, esperado: tuple[str, str]
+) -> None:
+    # Arrange: cada línea de la contabilidad trae solo uno de los dos (decisión 75)
+    contenido = _csv(f"P-001,2027-03-10,Pago,5201,CC-1910,{debe},{haber}")
+    # Act
+    fila = leer_archivo("real.csv", contenido).filas[0]
+    # Assert
+    assert (fila.real.debe, fila.real.haber) == (Decimal(esperado[0]), Decimal(esperado[1]))
+
+
 def test_leer_archivo_xlsx_lee_fechas_y_numeros_de_excel() -> None:
     # Arrange: Excel guarda la fecha como fecha y la cuenta y los montos como números
     contenido = _xlsx(("P-003", datetime(2027, 3, 20), "Alquiler", 5203, "CC-1000", 4500.75, 0))
@@ -143,7 +168,8 @@ def test_leer_archivo_sin_columnas_obligatorias_lanza_error() -> None:
     ("nombre", "contenido", "mensaje"),
     [
         ("real.pdf", b"%PDF", "El archivo tiene que ser CSV o XLSX"),
-        ("real.csv", "comprobante,fecha\nP-001,Peña".encode("latin-1"), "UTF-8"),
+        # 0x81 no es un carácter ni en UTF-8 ni en Windows-1252
+        ("real.csv", b"comprobante,fecha\nP-001,\x81", "en UTF-8 o en Windows-1252"),
         ("real.xlsx", b"no es un excel", "No se pudo abrir el archivo XLSX"),
         ("real.csv", b"", "El archivo está vacío"),
     ],
