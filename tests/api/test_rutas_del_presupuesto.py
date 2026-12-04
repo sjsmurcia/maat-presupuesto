@@ -390,12 +390,12 @@ def test_reemplazar_montos_sin_el_permiso_devuelve_403(cliente: TestClient) -> N
 
 
 def test_aprobar_ejercicio_lo_deja_aprobado_con_quien_y_cuando(
-    cliente: TestClient, motor: Engine
+    con_catalogo: TestClient, motor: Engine
 ) -> None:
     # Arrange
-    _crear_ejercicio(cliente)
+    _listo_para_aprobar(con_catalogo)
     # Act
-    respuesta = _aprobar(cliente)
+    respuesta = _aprobar(con_catalogo)
     # Assert
     with motor.connect() as conexion:
         aprobado_por, aprobado_en = conexion.execute(
@@ -406,12 +406,12 @@ def test_aprobar_ejercicio_lo_deja_aprobado_con_quien_y_cuando(
     assert (aprobado_por, aprobado_en is not None) == (ANALISTA, True)
 
 
-def test_aprobar_un_ejercicio_ya_aprobado_devuelve_409(cliente: TestClient) -> None:
+def test_aprobar_un_ejercicio_ya_aprobado_devuelve_409(con_catalogo: TestClient) -> None:
     # Arrange
-    _crear_ejercicio(cliente)
-    _aprobar(cliente)
+    _listo_para_aprobar(con_catalogo)
+    _aprobar(con_catalogo)
     # Act
-    respuesta = _aprobar(cliente)
+    respuesta = _aprobar(con_catalogo)
     # Assert
     mensaje = "El ejercicio 2027 ya está aprobado: lo que cambie entra como ajuste"
     assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
@@ -435,12 +435,13 @@ def test_aprobar_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
 
 def test_aprobar_y_despues_crear_una_linea_devuelve_409(con_catalogo: TestClient) -> None:
     # Arrange: desde que se aprueba, el original ya no se edita (decisión 31)
-    _crear_ejercicio(con_catalogo)
+    _listo_para_aprobar(con_catalogo)
     _aprobar(con_catalogo)
     # Act
-    respuesta = _crear_linea(con_catalogo)
+    respuesta = _crear_linea(con_catalogo, descripcion="Otra línea")
     # Assert
-    assert respuesta.status_code == 409
+    mensaje = "El ejercicio 2027 ya está aprobado: lo que cambie entra como ajuste"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
 
 
 def test_crear_linea_con_un_area_inactiva_devuelve_422(
@@ -633,3 +634,51 @@ def test_definir_periodos_sin_el_permiso_devuelve_403(cliente: TestClient) -> No
     # Assert
     mensaje = "Te falta el permiso presupuesto.editar en esta empresa"
     assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def _listo_para_aprobar(cliente: TestClient) -> None:
+    """Un ejercicio con una línea y sus períodos: lo que pide aprobar (decisión 60)."""
+    _crear_ejercicio(cliente)
+    _crear_linea(cliente)
+    _definir_periodos(cliente, {"opcion": "ANUAL"})
+
+
+def test_aprobar_sin_lineas_devuelve_422(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    _definir_periodos(cliente, {"opcion": "ANUAL"})
+    # Act
+    respuesta = _aprobar(cliente)
+    # Assert
+    mensaje = "No se puede aprobar el ejercicio 2027 sin líneas"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_aprobar_sin_periodos_devuelve_422(con_catalogo: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    _crear_linea(con_catalogo)
+    # Act
+    respuesta = _aprobar(con_catalogo)
+    # Assert
+    mensaje = "No se puede aprobar el ejercicio 2027. Tiene que haber al menos un período"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_aprobar_con_periodos_que_no_cubren_los_12_meses_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: un período guardado sin pasar por la API
+    _crear_ejercicio(con_catalogo)
+    _crear_linea(con_catalogo)
+    ejecutar_sql(
+        motor,
+        "INSERT INTO periodos (empresa_id, ejercicio_id, mes_desde, mes_hasta) "
+        "SELECT empresa_id, id, 1, 6 FROM ejercicios WHERE empresa_id = :c",
+        c=EMPRESA_C,
+    )
+    # Act
+    respuesta = _aprobar(con_catalogo)
+    # Assert
+    mensaje = "No se puede aprobar el ejercicio 2027. Los períodos tienen que cubrir los 12 meses"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
