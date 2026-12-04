@@ -2,24 +2,28 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, UploadFile
-from sqlalchemy import select
+from fastapi.responses import JSONResponse
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.archivo_del_real import ArchivoLeido, leer_archivo
-from backend.db.modelos import Centro, Cuenta, Ejercicio
+from backend.archivo_del_real import ArchivoLeido, FilaDelArchivo, leer_archivo
+from backend.auth import UsuarioActual
+from backend.db.modelos import Carga, Centro, Cuenta, Ejercicio, MovimientoReal, Usuario
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.lineas import CERO, dinero_a_texto
 from backend.permisos import requiere_permiso
 from presupuesto.cuentas import Naturaleza
 from presupuesto.meses import MESES
-from presupuesto.real import CuentaDelCatalogo, ErrorDeFila, LecturaDelReal, leer_real
+from presupuesto.real import CuentaDelCatalogo, ErrorDeFila, LecturaDelReal, Movimiento, leer_real
 
 RealCargar = Annotated[Session, Depends(requiere_permiso("real.cargar"))]
+TableroVer = Annotated[Session, Depends(requiere_permiso("tablero.ver"))]
 
 rutas_del_real = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/real")
 
@@ -63,6 +67,101 @@ def ver_vista_previa(
         "errores": errores_a_json(real.errores),
         "total": dinero_a_texto(real.total),
     }
+
+
+@rutas_del_real.post("", status_code=201, response_model=None)
+def cargar_real(
+    empresa_id: uuid.UUID, anio: int, archivo: UploadFile, usuario: UsuarioActual,
+    sesion: RealCargar,
+) -> dict[str, Any] | JSONResponse:
+    """Entra entero o no entra (decisión 40); la carga vigente del mes queda reemplazada (41)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    mes = mes_abierto(ejercicio)
+    real = leer_real_del_archivo(sesion, empresa_id, ejercicio, mes, archivo)
+    if real.errores:
+        return _rechazo(real.errores)
+    _reemplazar_la_vigente(sesion, ejercicio, mes)
+    carga = Carga(
+        empresa_id=empresa_id, ejercicio_id=ejercicio.id, mes=mes,
+        archivo=(archivo.filename or "archivo")[:200], subido_por=usuario,
+        ignoradas=real.lectura.ignoradas,
+    )
+    sesion.add(carga)
+    sesion.flush()
+    sesion.add_all(_movimientos(carga, real))
+    sesion.flush()
+    sesion.refresh(carga)  # la fecha de subida sale de la base
+    email = sesion.scalar(select(Usuario.email).where(Usuario.id == usuario))
+    return carga_a_json(carga, email, len(real.lectura.movimientos))
+
+
+@rutas_del_real.get("")
+def listar_cargas(empresa_id: uuid.UUID, anio: int, sesion: TableroVer) -> list[dict[str, Any]]:
+    """Las cargas del ejercicio por mes, la más nueva primero: la vigente (decisión 41)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    consulta = (
+        select(Carga, Usuario.email, func.count(MovimientoReal.id))
+        .join(Usuario, Usuario.id == Carga.subido_por)
+        .outerjoin(MovimientoReal, MovimientoReal.carga_id == Carga.id)
+        .where(Carga.ejercicio_id == ejercicio.id)
+        .group_by(Carga.id, Usuario.email)
+        .order_by(Carga.mes, Carga.subido_en.desc())
+    )
+    return [carga_a_json(*fila) for fila in sesion.execute(consulta)]
+
+
+def carga_a_json(carga: Carga, subido_por: str | None, movimientos: int) -> dict[str, Any]:
+    reemplazada = carga.reemplazada_en
+    return {
+        "id": str(carga.id),
+        "mes": carga.mes,
+        "archivo": carga.archivo,
+        "subido_por": subido_por,
+        "subido_en": carga.subido_en.isoformat(),
+        "ignoradas": carga.ignoradas,
+        "movimientos": movimientos,
+        "reemplazada_en": reemplazada.isoformat() if reemplazada is not None else None,
+        "vigente": reemplazada is None,
+    }
+
+
+def _rechazo(errores: tuple[ErrorDeFila, ...]) -> JSONResponse:
+    filas = "fila" if len(errores) == 1 else "filas"
+    mensaje = f"El archivo tiene {len(errores)} {filas} con error: no se cargó nada"
+    return JSONResponse(
+        status_code=422, content={"mensaje": mensaje, "errores": errores_a_json(errores)}
+    )
+
+
+def _reemplazar_la_vigente(sesion: Session, ejercicio: Ejercicio, mes: int) -> None:
+    """La base deja una sola carga vigente por mes: la anterior se marca antes de crear la nueva."""
+    vigente = sesion.scalar(
+        select(Carga).where(
+            Carga.ejercicio_id == ejercicio.id, Carga.mes == mes, Carga.reemplazada_en.is_(None)
+        )
+    )
+    if vigente is not None:
+        vigente.reemplazada_en = datetime.now(UTC)
+        sesion.flush()
+
+
+def _movimientos(carga: Carga, real: RealDelArchivo) -> list[MovimientoReal]:
+    filas = {fila.real.numero: fila for fila in real.archivo.filas}
+    return [
+        _movimiento(carga, movimiento, filas[movimiento.fila])
+        for movimiento in real.lectura.movimientos
+    ]
+
+
+def _movimiento(carga: Carga, movimiento: Movimiento, fila: FilaDelArchivo) -> MovimientoReal:
+    """El debe y el haber como vinieron, y el monto con el signo del saldo natural (71)."""
+    return MovimientoReal(
+        empresa_id=carga.empresa_id, carga_id=carga.id, fila=movimiento.fila,
+        comprobante=fila.comprobante, fecha=fila.real.fecha, descripcion=fila.descripcion,
+        descripcion_linea=fila.descripcion_linea, cuenta=movimiento.cuenta,
+        centro=movimiento.centro, debe=fila.real.debe, haber=fila.real.haber,
+        monto=movimiento.monto,
+    )
 
 
 def leer_real_del_archivo(
