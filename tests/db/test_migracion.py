@@ -10,7 +10,7 @@ from tests.db.base_de_pruebas import EMPRESA_A, correr_alembic
 TABLAS = {
     "empresas", "areas", "cuentas", "centros",
     "usuarios", "roles", "permisos", "roles_permisos", "accesos", "accesos_areas", "sesiones",
-    "ejercicios", "lineas", "montos", "periodos",
+    "ejercicios", "lineas", "montos", "periodos", "cargas", "movimientos_reales",
 }
 
 
