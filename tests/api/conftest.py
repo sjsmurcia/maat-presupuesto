@@ -90,6 +90,8 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
     conexion.execute(
         text(f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO {ROL_DE_LA_API}")
     )
+    # Borrar solo se puede en el borrador del presupuesto (decisión 59); en Azure se da a mano.
+    conexion.execute(text(f"GRANT DELETE ON lineas, montos, periodos TO {ROL_DE_LA_API}"))
 
 
 def _limpiar(conexion: Connection) -> None:

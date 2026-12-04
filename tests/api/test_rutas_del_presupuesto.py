@@ -441,3 +441,195 @@ def test_aprobar_y_despues_crear_una_linea_devuelve_409(con_catalogo: TestClient
     respuesta = _crear_linea(con_catalogo)
     # Assert
     assert respuesta.status_code == 409
+
+
+def test_crear_linea_con_un_area_inactiva_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: el área se inactivó (decisión 58)
+    _crear_ejercicio(con_catalogo)
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE id = :a", a=AREA_C)
+    # Act
+    respuesta = _crear_linea(con_catalogo)
+    # Assert
+    mensaje = "El área TI está inactiva: ya no recibe líneas nuevas"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def _borrar_linea(
+    cliente: TestClient, linea_id: str, usuario: uuid.UUID = ANALISTA,
+    empresa: uuid.UUID = EMPRESA_C,
+) -> Response:
+    return cliente.delete(
+        _ruta(f"/2027/lineas/{linea_id}", empresa=empresa), headers=encabezado_de(usuario)
+    )
+
+
+def _contar(motor: Engine, tabla: str) -> int:
+    consulta = text(f"SELECT count(*) FROM {tabla} WHERE empresa_id = :c")
+    with motor.connect() as conexion:
+        return conexion.scalar(consulta, {"c": EMPRESA_C})
+
+
+def test_borrar_linea_en_borrador_la_quita_con_sus_montos(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange (decisión 59)
+    _crear_ejercicio(con_catalogo)
+    linea_id = _crear_linea(con_catalogo).json()["id"]
+    # Act
+    respuesta = _borrar_linea(con_catalogo, linea_id)
+    # Assert
+    assert respuesta.status_code == 204
+    assert (_contar(motor, "lineas"), _contar(motor, "montos")) == (0, 0)
+
+
+def test_borrar_linea_en_un_ejercicio_aprobado_devuelve_409(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _crear_ejercicio(con_catalogo)
+    linea_id = _crear_linea(con_catalogo).json()["id"]
+    _aprobar_a_mano(motor)
+    # Act
+    respuesta = _borrar_linea(con_catalogo, linea_id)
+    # Assert
+    mensaje = "El ejercicio 2027 ya está aprobado: lo que cambie entra como ajuste"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_borrar_una_linea_que_no_existe_devuelve_404(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    linea_id = uuid.uuid4()
+    # Act
+    respuesta = _borrar_linea(cliente, str(linea_id))
+    # Assert
+    mensaje = f"No existe la línea {linea_id} en el ejercicio 2027"
+    assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
+def test_borrar_linea_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
+    # Act
+    respuesta = _borrar_linea(cliente, str(uuid.uuid4()), usuario=RESPONSABLE, empresa=EMPRESA_D)
+    # Assert
+    mensaje = "Te falta el permiso presupuesto.editar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def _definir_periodos(
+    cliente: TestClient, cuerpo: dict[str, object], usuario: uuid.UUID = ANALISTA,
+    empresa: uuid.UUID = EMPRESA_C,
+) -> Response:
+    return cliente.put(
+        _ruta("/2027/periodos", empresa=empresa), json=cuerpo, headers=encabezado_de(usuario)
+    )
+
+
+def _listar_periodos(cliente: TestClient) -> list[dict[str, int]]:
+    return cliente.get(_ruta("/2027/periodos"), headers=encabezado_de(ANALISTA)).json()
+
+
+def test_definir_periodos_con_una_opcion_rapida_guarda_sus_rangos(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act
+    respuesta = _definir_periodos(cliente, {"opcion": "CUATRIMESTRAL"})
+    # Assert
+    esperado = [
+        {"mes_desde": 1, "mes_hasta": 4},
+        {"mes_desde": 5, "mes_hasta": 8},
+        {"mes_desde": 9, "mes_hasta": 12},
+    ]
+    assert (respuesta.status_code, respuesta.json()) == (200, esperado)
+    assert _listar_periodos(cliente) == esperado
+
+
+def test_definir_periodos_propios_los_guarda_ordenados(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act
+    _definir_periodos(cliente, {"periodos": [[7, 12], [1, 6]]})
+    # Assert
+    esperado = [{"mes_desde": 1, "mes_hasta": 6}, {"mes_desde": 7, "mes_hasta": 12}]
+    assert _listar_periodos(cliente) == esperado
+
+
+def test_definir_periodos_reemplaza_los_que_habia(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    _definir_periodos(cliente, {"opcion": "ANUAL"})
+    # Act
+    _definir_periodos(cliente, {"opcion": "MENSUAL"})
+    # Assert
+    assert [periodo["mes_desde"] for periodo in _listar_periodos(cliente)] == list(range(1, 13))
+
+
+def test_listar_periodos_sin_definir_devuelve_una_lista_vacia(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act / Assert
+    assert _listar_periodos(cliente) == []
+
+
+@pytest.mark.parametrize(
+    ("periodos", "mensaje"),
+    [
+        ([], "Tiene que haber al menos un período"),
+        ([[1, 6], [6, 12]], "Los períodos se traslapan"),
+        ([[1, 6]], "Los períodos tienen que cubrir los 12 meses"),
+    ],
+)
+def test_definir_periodos_que_no_agrupan_bien_los_12_meses_devuelve_422(
+    cliente: TestClient, periodos: list[list[int]], mensaje: str
+) -> None:
+    # Arrange: el mensaje es el de validar_periodos (decisión 33)
+    _crear_ejercicio(cliente)
+    # Act
+    respuesta = _definir_periodos(cliente, {"periodos": periodos})
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+@pytest.mark.parametrize("cuerpo", [{}, {"opcion": "ANUAL", "periodos": [[1, 12]]}])
+def test_definir_periodos_sin_opcion_ni_periodos_o_con_los_dos_devuelve_422(
+    cliente: TestClient, cuerpo: dict[str, object]
+) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act
+    respuesta = _definir_periodos(cliente, cuerpo)
+    # Assert
+    mensaje = "Manda una opción rápida o los períodos, uno de los dos"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_definir_periodos_con_una_opcion_que_no_existe_devuelve_422(cliente: TestClient) -> None:
+    # Arrange
+    _crear_ejercicio(cliente)
+    # Act
+    respuesta = _definir_periodos(cliente, {"opcion": "QUINCENAL"})
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
+
+
+def test_definir_periodos_en_un_ejercicio_aprobado_devuelve_409(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: al aprobar quedan fijos (decisión 33)
+    _crear_ejercicio(cliente)
+    _aprobar_a_mano(motor)
+    # Act
+    respuesta = _definir_periodos(cliente, {"opcion": "ANUAL"})
+    # Assert
+    assert respuesta.status_code == 409
+
+
+def test_definir_periodos_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
+    # Act
+    respuesta = _definir_periodos(
+        cliente, {"opcion": "ANUAL"}, usuario=RESPONSABLE, empresa=EMPRESA_D
+    )
+    # Assert
+    mensaje = "Te falta el permiso presupuesto.editar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
