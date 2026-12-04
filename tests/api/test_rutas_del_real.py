@@ -118,6 +118,37 @@ def test_vista_previa_no_guarda_nada(con_catalogo: TestClient, motor: Engine) ->
     assert (_contar(motor, "cargas"), _contar(motor, "movimientos_reales")) == (0, 0)
 
 
+def test_vista_previa_con_un_centro_inactivo_es_error_de_su_fila(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: un centro inactivo no recibe lo real (decisión 74)
+    ejecutar_sql(motor, "UPDATE centros SET activo = false WHERE codigo = 'CC-1600'")
+    # Act
+    vista = _vista_previa(con_catalogo, _csv(*ASIENTO)).json()
+    # Assert
+    mensaje = "El centro CC-1600 no existe o está inactivo"
+    assert vista["errores"] == [{"fila": 2, "mensaje": mensaje}]
+    assert (vista["movimientos"], vista["total"]) == (0, "0.00")
+
+
+@pytest.mark.parametrize(
+    ("peso", "codigo"),
+    # Con 4 MB justos se lee, y se rechaza por no ser CSV ni XLSX; con un byte más, ni se lee.
+    [(4 * 1024 * 1024, 422), (4 * 1024 * 1024 + 1, 413)],
+)
+def test_vista_previa_rechaza_un_archivo_de_mas_de_4_mb_sin_leerlo(
+    con_catalogo: TestClient, peso: int, codigo: int
+) -> None:
+    # Act: el límite es de la decisión 77
+    respuesta = _vista_previa(con_catalogo, b"x" * peso, nombre="real.pdf")
+    # Assert
+    mensajes = {
+        422: "El archivo tiene que ser CSV o XLSX",
+        413: "El archivo pesa más de 4 MB, que es lo máximo que se puede subir",
+    }
+    assert (respuesta.status_code, respuesta.json()) == (codigo, {"mensaje": mensajes[codigo]})
+
+
 def test_vista_previa_de_un_xlsx(con_catalogo: TestClient) -> None:
     # Arrange
     libro = Workbook()
