@@ -10,6 +10,8 @@ dependencies = [
     "fastapi>=0.115",
     "pwdlib[argon2]>=0.2",
     "pyjwt>=2.10",
+    # la 1.46 cambió get_logger y rompe la telemetría de FastAPI 0.165: cada petición da 500
+    "opentelemetry-api<1.46",
 ]
 
 [tool.pytest.ini_options]
