@@ -48,31 +48,48 @@ class MontosNuevos(BaseModel):
     montos: DoceMeses
 
 
+def doce_meses(montos: Mapping[int, Decimal]) -> list[Decimal]:
+    """Los montos de enero a diciembre; un mes que no está vale cero."""
+    return [montos.get(mes, CERO) for mes in range(1, MESES + 1)]
+
+
 def linea_a_json(linea: Linea, montos: Mapping[int, Decimal]) -> dict[str, Any]:
-    por_mes = [montos.get(mes, CERO) for mes in range(1, MESES + 1)]
+    por_mes = doce_meses(montos)
     return {
         "id": str(linea.id),
         "cuenta": linea.cuenta,
         "descripcion": linea.descripcion,
         "area_id": str(linea.area_id),
         "generico": linea.generico,
-        "montos": [_texto(monto) for monto in por_mes],
-        "total": _texto(sum(por_mes, CERO)),
+        "montos": [dinero_a_texto(monto) for monto in por_mes],
+        "total": dinero_a_texto(sum(por_mes, CERO)),
     }
+
+
+def areas_visibles(
+    sesion: Session, usuario_id: uuid.UUID, empresa_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Las áreas del acceso y sus sub-áreas; vacía si no tiene áreas y ve todas (52)."""
+    return list(sesion.scalars(SQL_AREAS_VISIBLES, {"u": usuario_id, "e": empresa_id}))
+
+
+def lineas_del_ejercicio(
+    sesion: Session, ejercicio: Ejercicio, areas: list[uuid.UUID]
+) -> list[Linea]:
+    """Las líneas que se ven del ejercicio, por cuenta y descripción."""
+    consulta = select(Linea).where(Linea.ejercicio_id == ejercicio.id)
+    if areas:
+        consulta = consulta.where(Linea.area_id.in_(areas))
+    return list(sesion.scalars(consulta.order_by(Linea.cuenta, Linea.descripcion)))
 
 
 @rutas_de_lineas.get("")
 def listar_lineas(
     empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: PresupuestoVer
 ) -> list[dict[str, Any]]:
-    """Un responsable con áreas asignadas ve solo las suyas; sin áreas ve todas (decisión 52)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
-    consulta = select(Linea).where(Linea.ejercicio_id == ejercicio.id)
-    areas = list(sesion.scalars(SQL_AREAS_VISIBLES, {"u": usuario, "e": empresa_id}))
-    if areas:
-        consulta = consulta.where(Linea.area_id.in_(areas))
-    lineas = list(sesion.scalars(consulta.order_by(Linea.cuenta, Linea.descripcion)))
-    montos = _montos_por_linea(sesion, [linea.id for linea in lineas])
+    lineas = lineas_del_ejercicio(sesion, ejercicio, areas_visibles(sesion, usuario, empresa_id))
+    montos = montos_por_linea(sesion, [linea.id for linea in lineas])
     return [linea_a_json(linea, montos[linea.id]) for linea in lineas]
 
 
@@ -202,7 +219,7 @@ def _validar_sin_repetir(sesion: Session, ejercicio: Ejercicio, datos: LineaNuev
         )
 
 
-def _montos_por_linea(
+def montos_por_linea(
     sesion: Session, ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, dict[int, Decimal]]:
     por_linea: dict[uuid.UUID, dict[int, Decimal]] = {linea_id: {} for linea_id in ids}
@@ -211,6 +228,6 @@ def _montos_por_linea(
     return por_linea
 
 
-def _texto(monto: Decimal) -> str:
+def dinero_a_texto(monto: Decimal) -> str:
     """El dinero viaja como texto con 2 decimales, para no pasar nunca por un float."""
     return f"{monto:.2f}"
