@@ -31,7 +31,9 @@ IDS = {
 }
 DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable)"
 # Lo que crean los tests del presupuesto, de la hoja a la raíz para respetar las llaves.
-TABLAS_DEL_PRESUPUESTO = ("montos", "lineas", "periodos", "ejercicios", "centros")
+TABLAS_DEL_PRESUPUESTO = (
+    "movimientos_reales", "cargas", "montos", "lineas", "periodos", "ejercicios", "centros",
+)
 
 
 def _sembrar(conexion: Connection) -> None:
