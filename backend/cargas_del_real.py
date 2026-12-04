@@ -24,6 +24,7 @@ from presupuesto.real import CuentaDelCatalogo, ErrorDeFila, LecturaDelReal, Mov
 
 RealCargar = Annotated[Session, Depends(requiere_permiso("real.cargar"))]
 TableroVer = Annotated[Session, Depends(requiere_permiso("tablero.ver"))]
+PESO_MAXIMO = 4 * 1024 * 1024  # 4 MB (decisión 77)
 
 rutas_del_real = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/real")
 
@@ -169,7 +170,7 @@ def leer_real_del_archivo(
 ) -> RealDelArchivo:
     """Lee las celdas y deja que el dominio clasifique cada fila con el catálogo de la empresa."""
     try:
-        leido = leer_archivo(archivo.filename or "", archivo.file.read())
+        leido = leer_archivo(archivo.filename or "", _contenido(archivo))
     except ValueError as error:
         raise ErrorDeLaApi(422, str(error)) from error
     filas = [fila.real for fila in leido.filas]
@@ -178,6 +179,15 @@ def leer_real_del_archivo(
     )
     errores = sorted((*leido.errores, *lectura.errores), key=lambda error: error.fila)
     return RealDelArchivo(leido, lectura, tuple(errores))
+
+
+def _contenido(archivo: UploadFile) -> bytes:
+    """Lee un byte más que el máximo: alcanza para saber que se pasa sin cargarlo entero."""
+    contenido = archivo.file.read(PESO_MAXIMO + 1)
+    if len(contenido) > PESO_MAXIMO:
+        mensaje = "El archivo pesa más de 4 MB, que es lo máximo que se puede subir"
+        raise ErrorDeLaApi(413, mensaje)
+    return contenido
 
 
 def errores_a_json(errores: tuple[ErrorDeFila, ...]) -> list[dict[str, Any]]:
@@ -195,4 +205,6 @@ def _cuentas(sesion: Session, empresa_id: uuid.UUID) -> dict[str, CuentaDelCatal
 
 
 def _centros(sesion: Session, empresa_id: uuid.UUID) -> frozenset[str]:
-    return frozenset(sesion.scalars(select(Centro.codigo).where(Centro.empresa_id == empresa_id)))
+    """Solo los activos: un centro inactivo no recibe lo real (decisión 74)."""
+    consulta = select(Centro.codigo).where(Centro.empresa_id == empresa_id, Centro.activo)
+    return frozenset(sesion.scalars(consulta))
