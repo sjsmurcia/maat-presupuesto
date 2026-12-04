@@ -11,6 +11,7 @@ from backend.empresas import rutas_de_empresas
 from backend.errores import ErrorDeLaApi, responder_datos_invalidos, responder_error
 from backend.lineas import rutas_de_lineas
 from backend.periodos import rutas_de_periodos
+from backend.vista_del_presupuesto import rutas_de_la_vista
 
 app = FastAPI(title="Maat Presupuesto")
 app.add_exception_handler(ErrorDeLaApi, responder_error)
@@ -31,4 +32,5 @@ api.include_router(rutas_de_areas)
 api.include_router(rutas_de_ejercicios)
 api.include_router(rutas_de_lineas)
 api.include_router(rutas_de_periodos)
+api.include_router(rutas_de_la_vista)
 app.include_router(api)

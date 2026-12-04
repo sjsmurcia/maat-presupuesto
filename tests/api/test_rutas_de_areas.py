@@ -29,7 +29,8 @@ def test_listar_areas_las_ordena_por_codigo_con_su_superior_y_si_esta_activa(
     ejecutar_sql(
         motor,
         "INSERT INTO areas (id, empresa_id, codigo, nombre, area_superior_id, activa) VALUES "
-        "(:adm, :d, 'ADM', 'Administración', NULL, false), (:sop, :d, 'SOP', 'Soporte', :ti, true)",
+        "(:adm, :d, 'ADM', 'Administración', NULL, false), "
+        "(:sop, :d, 'SOP', 'Soporte', :ti, true)",
         adm=AREA_ADMINISTRACION, sop=AREA_SOPORTE, ti=AREA_D, d=EMPRESA_D,
     )
     # Act: el responsable solo ve el presupuesto, y aun así lee el catálogo
