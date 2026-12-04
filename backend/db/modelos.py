@@ -5,15 +5,17 @@ Las migraciones crean estas mismas tablas, y un test revisa que no se separen.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     Numeric,
     SmallInteger,
     String,
@@ -286,3 +288,65 @@ class Periodo(Base):
     ejercicio_id: Mapped[uuid.UUID]
     mes_desde: Mapped[int] = mapped_column(SmallInteger)
     mes_hasta: Mapped[int] = mapped_column(SmallInteger)
+
+
+class Carga(Base):
+    """Un archivo del real de un mes; uno nuevo deja al anterior reemplazado (41 y 69)."""
+
+    __tablename__ = "cargas"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "id"),
+        ForeignKeyConstraint(
+            ["empresa_id", "ejercicio_id"], ["ejercicios.empresa_id", "ejercicios.id"]
+        ),
+        CheckConstraint("mes BETWEEN 1 AND 12", name="ck_cargas_mes"),
+        CheckConstraint("ignoradas >= 0", name="ck_cargas_ignoradas"),
+        Index(
+            "ux_cargas_vigente", "ejercicio_id", "mes", unique=True,
+            postgresql_where=text("reemplazada_en IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    ejercicio_id: Mapped[uuid.UUID]
+    mes: Mapped[int] = mapped_column(SmallInteger)
+    archivo: Mapped[str] = mapped_column(String(200))
+    subido_por: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuarios.id"))
+    subido_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    ignoradas: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # decisión 62
+    reemplazada_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MovimientoReal(Base):
+    """Una línea válida del archivo del real, tal como vino (decisiones 68, 70 y 71)."""
+
+    __tablename__ = "movimientos_reales"
+    __table_args__ = (
+        UniqueConstraint("carga_id", "fila"),
+        ForeignKeyConstraint(["empresa_id", "carga_id"], ["cargas.empresa_id", "cargas.id"]),
+        ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
+        ForeignKeyConstraint(["empresa_id", "centro"], ["centros.empresa_id", "centros.codigo"]),
+        CheckConstraint("fila >= 1", name="ck_movimientos_reales_fila"),
+        CheckConstraint("debe >= 0 AND haber >= 0", name="ck_movimientos_reales_debe_y_haber"),
+        # el monto lleva el signo del saldo natural, calculado al cargar (decisión 64)
+        CheckConstraint(
+            "monto IN (debe - haber, haber - debe)", name="ck_movimientos_reales_monto"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    carga_id: Mapped[uuid.UUID]
+    fila: Mapped[int] = mapped_column(Integer)
+    comprobante: Mapped[str] = mapped_column(String(30))
+    fecha: Mapped[date]
+    descripcion: Mapped[str] = mapped_column(String(200))
+    descripcion_linea: Mapped[str | None] = mapped_column(String(200))
+    cuenta: Mapped[str] = mapped_column(String(30))
+    centro: Mapped[str] = mapped_column(String(30))
+    debe: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    haber: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    monto: Mapped[Decimal] = mapped_column(Numeric(14, 2))
