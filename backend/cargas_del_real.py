@@ -23,7 +23,6 @@ from presupuesto.meses import MESES
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila, LecturaDelReal, Movimiento, leer_real
 
 RealCargar = Annotated[Session, Depends(requiere_permiso("real.cargar"))]
-TableroVer = Annotated[Session, Depends(requiere_permiso("tablero.ver"))]
 PESO_MAXIMO = 4 * 1024 * 1024  # 4 MB (decisión 77)
 
 rutas_del_real = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/real")
@@ -97,7 +96,7 @@ def cargar_real(
 
 
 @rutas_del_real.get("")
-def listar_cargas(empresa_id: uuid.UUID, anio: int, sesion: TableroVer) -> list[dict[str, Any]]:
+def listar_cargas(empresa_id: uuid.UUID, anio: int, sesion: RealCargar) -> list[dict[str, Any]]:
     """Las cargas del ejercicio por mes, la más nueva primero: la vigente (decisión 41)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     consulta = (

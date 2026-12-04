@@ -312,10 +312,24 @@ def test_cargar_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
     assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
 
 
-def test_historial_lo_ve_quien_ve_el_tablero(cliente: TestClient, motor: Engine) -> None:
-    # Arrange: el responsable tiene tablero.ver (decisión 52) y D todavía no tiene cargas
+def test_cargar_con_el_ejercicio_en_borrador_guarda_la_carga(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: lo real se carga aunque el presupuesto no esté aprobado (decisión 73)
+    ejecutar_sql(motor, "UPDATE ejercicios SET estado = 'BORRADOR', aprobado_en = NULL")
+    # Act
+    respuesta = _cargar(con_catalogo, _csv(*ASIENTO))
+    # Assert
+    assert (respuesta.status_code, _contar(motor, "cargas")) == (201, 1)
+
+
+def test_historial_sin_el_permiso_real_cargar_devuelve_403(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el responsable ve el tablero, pero no carga lo real (decisiones 52 y 72)
     ejecutar_sql(motor, "INSERT INTO ejercicios (empresa_id, anio) VALUES (:d, 2027)", d=EMPRESA_D)
     # Act
     respuesta = _historial(cliente, usuario=RESPONSABLE, empresa=EMPRESA_D)
     # Assert
-    assert (respuesta.status_code, respuesta.json()) == (200, [])
+    mensaje = "Te falta el permiso real.cargar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
