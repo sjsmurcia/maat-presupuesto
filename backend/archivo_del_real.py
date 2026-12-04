@@ -1,0 +1,183 @@
+"""El archivo del real (CSV o XLSX) leído como filas para el dominio (decisión 37).
+
+Es un adaptador del borde: sabe de formatos y de celdas, y las reglas las decide `leer_real`.
+"""
+
+import csv
+import io
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from zipfile import BadZipFile
+
+from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
+
+from presupuesto.real import ErrorDeFila, FilaDelReal
+
+OBLIGATORIAS = ("comprobante", "fecha", "descripcion", "cuenta", "centro_costo", "debe", "haber")
+OPCIONAL = "descripcion_linea"
+FORMATOS_DE_FECHA = ("%Y-%m-%d", "%d/%m/%Y")
+# Cómo se nombra cada texto en un mensaje, y su largo en la base.
+TEXTOS = {
+    "comprobante": ("el comprobante", 30),
+    "descripcion": ("la descripción", 200),
+    "cuenta": ("la cuenta", 30),
+    "centro_costo": ("el centro de costo", 30),
+    OPCIONAL: ("la descripción de la línea", 200),
+}
+
+Celda = object
+Celdas = Mapping[str, Celda]
+
+
+@dataclass(frozen=True)
+class FilaDelArchivo:
+    """Una fila leída: lo que el dominio clasifica y lo que se guarda tal cual (decisión 71)."""
+
+    real: FilaDelReal
+    comprobante: str
+    descripcion: str
+    descripcion_linea: str | None
+
+
+@dataclass(frozen=True)
+class ArchivoLeido:
+    filas: tuple[FilaDelArchivo, ...]
+    errores: tuple[ErrorDeFila, ...]
+
+
+def leer_archivo(nombre: str, contenido: bytes) -> ArchivoLeido:
+    """Lanza ValueError si no se puede leer el archivo entero; una celda mala es error de su fila.
+
+    La fila 1 es el encabezado, y cada fila lleva el número que tiene en el archivo.
+    """
+    encabezado, *filas = _tabla(nombre, contenido)
+    columnas = _columnas(encabezado)
+    leidas: list[FilaDelArchivo] = []
+    errores: list[ErrorDeFila] = []
+    for numero, valores in enumerate(filas, start=2):
+        if all(_texto(valor) == "" for valor in valores):
+            continue
+        celdas = {columna: _celda(valores, i) for columna, i in columnas.items()}
+        try:
+            leidas.append(_fila(numero, celdas))
+        except ValueError as error:
+            errores.append(ErrorDeFila(numero, str(error)))
+    return ArchivoLeido(tuple(leidas), tuple(errores))
+
+
+def _tabla(nombre: str, contenido: bytes) -> list[tuple[Celda, ...]]:
+    extension = nombre.lower().rsplit(".", 1)[-1] if "." in nombre else ""
+    lector = _LECTORES.get(extension)
+    if lector is None:
+        raise ValueError("El archivo tiene que ser CSV o XLSX")
+    filas = lector(contenido)
+    if not filas:
+        raise ValueError("El archivo está vacío")
+    return filas
+
+
+def _filas_del_csv(contenido: bytes) -> list[tuple[Celda, ...]]:
+    try:
+        texto = contenido.decode("utf-8-sig")  # sin la marca que deja Excel al inicio
+    except UnicodeDecodeError as error:
+        raise ValueError("El archivo CSV tiene que estar en UTF-8") from error
+    primera = texto.split("\n", 1)[0]
+    # Excel en español separa con punto y coma; si no, con coma.
+    separador = ";" if primera.count(";") > primera.count(",") else ","
+    return [tuple(fila) for fila in csv.reader(io.StringIO(texto), delimiter=separador)]
+
+
+def _filas_del_xlsx(contenido: bytes) -> list[tuple[Celda, ...]]:
+    try:
+        libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
+    except (BadZipFile, InvalidFileException, KeyError) as error:
+        raise ValueError("No se pudo abrir el archivo XLSX") from error
+    return [tuple(fila) for fila in libro.active.iter_rows(values_only=True)]
+
+
+_LECTORES: dict[str, Callable[[bytes], list[tuple[Celda, ...]]]] = {
+    "csv": _filas_del_csv,
+    "xlsx": _filas_del_xlsx,
+}
+
+
+def _columnas(encabezado: tuple[Celda, ...]) -> dict[str, int]:
+    indices = {_texto(nombre).lower(): i for i, nombre in enumerate(encabezado)}
+    faltan = [columna for columna in OBLIGATORIAS if columna not in indices]
+    if faltan:
+        raise ValueError(f"Al archivo le faltan las columnas: {', '.join(faltan)}")
+    todas = (*OBLIGATORIAS, OPCIONAL)
+    return {columna: indices[columna] for columna in todas if columna in indices}
+
+
+def _fila(numero: int, celdas: Celdas) -> FilaDelArchivo:
+    comprobante = _texto_de(celdas, "comprobante", obligatorio=True)
+    descripcion = _texto_de(celdas, "descripcion", obligatorio=True)
+    cuenta = _texto_de(celdas, "cuenta", obligatorio=True)
+    real = FilaDelReal(
+        numero=numero,
+        fecha=_fecha(celdas["fecha"]),
+        cuenta=cuenta,
+        centro=_texto_de(celdas, "centro_costo") or None,  # vacío en una contrapartida
+        debe=_monto(celdas["debe"], "debe"),
+        haber=_monto(celdas["haber"], "haber"),
+    )
+    linea = _texto_de(celdas, OPCIONAL) or None
+    return FilaDelArchivo(real, comprobante, descripcion, linea)
+
+
+def _texto_de(celdas: Celdas, columna: str, obligatorio: bool = False) -> str:
+    nombre, largo = TEXTOS[columna]
+    texto = _texto(celdas.get(columna))
+    if obligatorio and not texto:
+        raise ValueError(f"Falta {nombre}")
+    if len(texto) > largo:
+        raise ValueError(f"{nombre.capitalize()} tiene más de {largo} caracteres")
+    return texto
+
+
+def _fecha(valor: Celda) -> date:
+    if isinstance(valor, datetime):  # Excel guarda las fechas como fechas
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    texto = _texto(valor)
+    if not texto:
+        raise ValueError("Falta la fecha")
+    for formato in FORMATOS_DE_FECHA:
+        try:
+            return datetime.strptime(texto, formato).date()
+        except ValueError:
+            continue
+    raise ValueError(f"La fecha «{texto}» no se entiende: va como AAAA-MM-DD o DD/MM/AAAA")
+
+
+def _monto(valor: Celda, columna: str) -> Decimal:
+    """Un monto vacío vale cero; con punto decimal, y las comas de miles se quitan."""
+    if type(valor) in (int, float):  # Excel guarda los montos como números
+        return Decimal(str(valor))
+    texto = _texto(valor)
+    if not texto:
+        return Decimal("0")
+    try:
+        monto = Decimal(texto.replace(",", ""))
+    except InvalidOperation:
+        monto = None
+    if monto is None or not monto.is_finite():
+        raise ValueError(f"El {columna} «{texto}» no es un monto")
+    return monto
+
+
+def _texto(valor: Celda) -> str:
+    if valor is None:
+        return ""
+    if isinstance(valor, float) and valor.is_integer():  # una cuenta que Excel guardó como número
+        return str(int(valor))
+    return str(valor).strip()
+
+
+def _celda(valores: tuple[Celda, ...], indice: int) -> Celda:
+    return valores[indice] if indice < len(valores) else None
