@@ -98,6 +98,12 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 69. **Lo real no se edita ni se borra.** Un archivo nuevo del mes deja al anterior como reemplazado con todas sus líneas, que se pueden consultar (decisión 41). La base garantiza una sola carga vigente por mes de cada ejercicio, y la API no tiene permiso de borrar en lo real.
 70. **La cuenta y el centro de cada movimiento se amarran con llave foránea a `(empresa_id, codigo)`**, como en las líneas del presupuesto: la base garantiza que existen y que son de la misma empresa, y una cuenta o un centro con movimientos ya no se borra, solo se inactiva. La API sigue validando cada fila para dar el mensaje (decisión 65).
 71. **Cada movimiento guarda el `debe` y el `haber` como vinieron y el `monto` con el signo del saldo natural** (decisión 64), calculado al cargar. Si después cambia la naturaleza de una cuenta, lo real ya cargado no cambia de signo.
+72. **El historial de las cargas del real lo ve quien tiene `real.cargar`.** Cuenta los movimientos de todas las áreas, así que no es para el responsable, que ve lo real de sus áreas en el tablero (decisión 52).
+73. **Lo real se carga aunque el presupuesto esté en borrador.** Lo real es lo que ya pasó, y el presupuesto controla, no bloquea.
+74. **Un centro inactivo no recibe lo real**: es error, igual que una cuenta inactiva (decisión 65), y el catálogo se corrige antes de cargar.
+75. **En el archivo del real, un debe o un haber vacío vale cero**, porque la contabilidad exporta vacío el lado que no se usa.
+76. **El CSV del real se acepta en UTF-8 o en Windows-1252**, que es como Excel en español lo guarda; así las tildes y la ñ llegan bien.
+77. **El archivo del real pesa como máximo 4 MB**, y si pasa de ahí la API lo dice con un mensaje claro: Vercel no recibe más de 4.5 MB en una petición.
 
 ## Reglas y bases
 42. **Una regla por gasto.** Un genérico tiene una regla por cada gasto que recibe (energía, vigilancia, teléfono…): cada regla es de un genérico y una cuenta, con su fotografía y sus tramos, y sus montos fijos salen solo de ese gasto. Un gasto de un genérico sin regla queda centralizado (decisión 12, leída por gasto).
