@@ -220,6 +220,21 @@ def test_ver_presupuesto_una_cuenta_sin_lineas_en_el_anio_anterior_trae_cero(
     ]
 
 
+def test_ver_presupuesto_una_cuenta_sin_lineas_este_anio_sale_en_cero_con_su_anterior(
+    con_presupuestos: TestClient, motor: Engine
+) -> None:
+    # Arrange: en 2027 nadie presupuestó Antivirus, que en 2026 sumó 120
+    ejecutar_sql(motor, "DELETE FROM montos WHERE linea_id = :anti", anti=ANTIVIRUS)
+    ejecutar_sql(motor, "DELETE FROM lineas WHERE id = :anti", anti=ANTIVIRUS)
+    # Act
+    cuentas = _ver(con_presupuestos)["cuentas"]
+    # Assert: la cuenta sale igual, para que se note que falta (decisión 36)
+    assert cuentas[1] == {
+        "cuenta": "5205", "montos": _dinero(*[0] * 12),
+        "por_periodo": _dinero(0, 0), "total": "0.00", "anterior": "120.00",
+    }
+
+
 def test_ver_presupuesto_sin_periodos_trae_por_periodo_vacio(
     con_presupuestos: TestClient, motor: Engine
 ) -> None:

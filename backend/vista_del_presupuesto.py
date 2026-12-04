@@ -77,17 +77,20 @@ def _cuentas(
     lineas: list[Linea], meses: Mapping[uuid.UUID, list[Decimal]], periodos: Periodos,
     anterior: Mapping[Clave, Decimal] | None,
 ) -> list[dict[str, Any]]:
-    """Un subtotal por cuenta; su anterior es la suma de esa cuenta en el año anterior."""
-    por_cuenta: dict[str, list[list[Decimal]]] = {}
+    """Un subtotal por cuenta; su anterior es la suma de esa cuenta en el año anterior.
+
+    Una cuenta del año anterior sin líneas este año sale en cero, para que se note que falta.
+    """
+    por_cuenta: dict[str, list[list[Decimal]]] = {clave[0]: [] for clave in anterior or {}}
     for linea in lineas:
         por_cuenta.setdefault(linea.cuenta, []).append(meses[linea.id])
     return [
         {
             "cuenta": cuenta,
-            **_bloque(_sumar_meses(listas), periodos),
+            **_bloque(_sumar_meses(por_cuenta[cuenta]), periodos),
             "anterior": _texto_o_null(_anterior_de_la_cuenta(anterior, cuenta)),
         }
-        for cuenta, listas in por_cuenta.items()
+        for cuenta in sorted(por_cuenta)
     ]
 
 
