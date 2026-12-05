@@ -1,5 +1,5 @@
 """El tablero de cada área: lo ejecutado contra lo presupuestado por cuenta, en el mes, el período
-y el acumulado (decisiones 7, 12, 19 a 21, 47, 99 a 101, 105 a 108 y 110)."""
+y el acumulado (decisiones 7, 12, 19 a 21, 25, 28, 47, 99 a 101 y 105 a 110)."""
 
 import uuid
 from collections.abc import Iterator
@@ -22,6 +22,7 @@ from tests.api.datos_de_prueba import (
 
 TI = uuid.UUID("00000000-0000-0000-0000-0000000000c1")
 VENTAS = uuid.UUID("00000000-0000-0000-0000-0000000000c4")
+DIRECCION = uuid.UUID("00000000-0000-0000-0000-0000000000c5")
 CENTROS = (("CC-1600", "ESPECIFICO", TI), ("CC-2100", "ESPECIFICO", VENTAS),
            ("CC-1920", "GENERICO", TI))  # CC-1920 no tiene regla: queda centralizado
 EMPRESA = f"/api/empresas/{EMPRESA_C}"
@@ -254,6 +255,49 @@ def test_tablero_trae_el_aviso_de_otro_mes_del_acumulado_en_cero_en_el_mes(
     ]
 
 
+def _armar_el_arbol(motor: Engine) -> None:
+    """Dirección, sin nada propio, agrupa a TI, que agrupa a Ventas (decisión 25)."""
+    ejecutar_sql(
+        motor,
+        "INSERT INTO areas (id, empresa_id, codigo, nombre) VALUES (:d, :c, 'DIR', 'Dirección')",
+        d=DIRECCION, c=EMPRESA_C,
+    )
+    for area, superior in ((TI, DIRECCION), (VENTAS, TI)):
+        ejecutar_sql(
+            motor, "UPDATE areas SET area_superior_id = :s WHERE id = :a", a=area, s=superior
+        )
+
+
+def test_tablero_de_un_area_superior_suma_lo_propio_con_todo_lo_de_abajo(
+    con_el_tablero: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _armar_el_arbol(motor)
+    # Act
+    ti = _area(_ver_tablero(con_el_tablero).json(), TI)
+    # Assert: lo propio no cambia, y el total con las sub-áreas lleva lo de Ventas (109)
+    assert [total["naturaleza"] for total in ti["totales"]] == ["GASTO"]
+    assert [(total["naturaleza"], total["mes"]) for total in ti["totales_con_sub_areas"]] == [
+        ("INGRESO", _celda("1000.00", "900.00", "-100.00", "90.00", "DENTRO")),
+        ("GASTO", _celda("300.00", "325.00", "25.00", "108.33", "SOBREGIRO")),
+    ]
+
+
+def test_tablero_muestra_el_area_superior_sin_nada_propio_y_la_sub_area_sin_total_de_abajo(
+    con_el_tablero: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _armar_el_arbol(motor)
+    # Act
+    tablero = _ver_tablero(con_el_tablero).json()
+    # Assert: cada sub-área sale además como su propia área (109)
+    direccion, ti, ventas = (_area(tablero, area) for area in (DIRECCION, TI, VENTAS))
+    assert [area["codigo"] for area in tablero["areas"]] == ["DIR", "TI", "VEN"]
+    assert (direccion["cuentas"], direccion["totales"]) == ([], [])
+    assert direccion["totales_con_sub_areas"] == ti["totales_con_sub_areas"]
+    assert ventas["totales_con_sub_areas"] is None
+
+
 def test_tablero_lee_con_los_umbrales_de_la_empresa(
     con_el_tablero: TestClient, motor: Engine
 ) -> None:
@@ -265,10 +309,14 @@ def test_tablero_lee_con_los_umbrales_de_la_empresa(
     assert _cuenta(ti, "5204")["mes"]["lectura"] == "DENTRO"
 
 
+@pytest.mark.parametrize("con_el_arbol", [False, True])
 def test_tablero_muestra_solo_las_areas_del_usuario(
-    con_el_tablero: TestClient, motor: Engine
+    con_el_tablero: TestClient, motor: Engine, con_el_arbol: bool
 ) -> None:
-    # Arrange: el responsable tiene Administración y Nómina, sin nada, y ahora también Ventas
+    # Arrange: el responsable tiene Administración y Nómina, sin nada, y ahora también Ventas;
+    # con el árbol, no ve a TI ni a Dirección, que están arriba de Ventas (109)
+    if con_el_arbol:
+        _armar_el_arbol(motor)
     sembrar_un_responsable_en_c(motor)
     ejecutar_sql(
         motor,
