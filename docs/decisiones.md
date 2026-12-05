@@ -115,6 +115,10 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 81. **De una regla reciben los centros específicos y los institucionales.** Un genérico no recibe, para que el reparto no dé vueltas (de A a B y de B a A) y el cierre sea de una sola pasada; SAP lo resuelve repartiendo varias vueltas (ciclos iterativos), que quedan fuera de la v1. Un CeBe tampoco, porque es de ingresos.
 82. **Los valores de una base son de cada ejercicio.** Si un mes no tiene valores, el cierre lo avisa y ese gasto queda en el genérico, como uno sin regla (decisión 12).
 83. **Las reglas y las bases las edita quien tiene `reglas.editar`** (decisión 52): todo es por permisos (decisión 30), sin un permiso nuevo.
+84. **Cada versión de una regla o de una base vale desde su mes hasta la siguiente.** Una versión nueva desde julio no toca la que ya había desde septiembre: vale de julio a agosto, como en SAP cada ciclo vale en su rango de períodos.
+85. **Una regla es de una cuenta de gasto o de costo, de detalle y activa.** Los ingresos no se reparten: van a los CeBe (decisión 10).
+86. **Una versión nueva solo acepta centros activos**, el genérico y los que reciben, como lo real (decisión 74).
+87. **Las reglas y las bases las ve quien tiene `reglas.editar` o `tablero.ver`**, para que el responsable vea con qué regla le tocó su parte de un gasto compartido, aunque no la pueda cambiar.
 
 ## Cierre y tablero
 45. **Un monto que no alcanza para los fijos (decisión 17) se avisa, pero no bloquea el cierre.** Antes de cerrar se puede repartir a mano, con motivo; si se cierra sin repartir, queda centralizado en el genérico, como uno sin regla (decisión 12), y lo explica su dueño.
