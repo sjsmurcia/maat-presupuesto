@@ -24,6 +24,9 @@ EMPRESA_DE_LA_SESION = "NULLIF(current_setting('app.empresa_id', true), '')::uui
 DESTINOS = "'DIRECTO', 'DISTRIBUIDO', 'CENTRALIZADO'"
 # Por qué un genérico se quedó con su monto (decisiones 12, 45 y 82).
 MOTIVOS = "'SIN_REGLA', 'NO_ALCANZA_PARA_LOS_FIJOS', 'BASE_SIN_VALORES'"
+# Una fila por cuenta, área, centro, origen y motivo: un centro recibe la misma cuenta de dos
+# genéricos. Con COALESCE, una fila sin centro choca con otra igual (los códigos no son '').
+SIN_NULOS = ("COALESCE(centro, '')", "COALESCE(origen, '')", "COALESCE(motivo, '')")
 # Sin centro solo va el presupuesto directo, que es del área; lo real siempre cae en un centro.
 CENTRO_Y_ORIGEN = (
     "(centro IS NOT NULL AND origen IS NOT NULL) OR "
@@ -77,10 +80,6 @@ def _crear_cierres_foto() -> None:
         sa.Column("motivo", sa.String(30), nullable=True),
         sa.Column("presupuesto", sa.Numeric(14, 2), nullable=False, server_default="0"),
         sa.Column("real", sa.Numeric(14, 2), nullable=False, server_default="0"),
-        sa.UniqueConstraint(
-            "cierre_id", "cuenta", "area_id", "centro", "origen", "motivo",
-            name="uq_cierres_foto_fila", postgresql_nulls_not_distinct=True,
-        ),
         sa.ForeignKeyConstraint(["empresa_id", "cierre_id"], ["cierres.empresa_id", "cierres.id"]),
         sa.ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
         sa.ForeignKeyConstraint(["empresa_id", "area_id"], ["areas.empresa_id", "areas.id"]),
@@ -92,6 +91,10 @@ def _crear_cierres_foto() -> None:
             name="ck_cierres_foto_motivo",
         ),
         sa.CheckConstraint(CENTRO_Y_ORIGEN, name="ck_cierres_foto_centro"),
+    )
+    op.create_index(
+        "ux_cierres_foto_fila", "cierres_foto",
+        ["cierre_id", "cuenta", "area_id", *[sa.text(sql) for sql in SIN_NULOS]], unique=True,
     )
 
 

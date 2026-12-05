@@ -119,7 +119,7 @@ def test_fila_repetida_en_la_foto_lanza_error(
     con_cierres: Connection, fila: dict[str, Any]
 ) -> None:
     # Act / Assert: sin centro también es la misma fila, para no sumar dos veces
-    with pytest.raises(IntegrityError, match="uq_cierres_foto_fila"):
+    with pytest.raises(IntegrityError, match="ux_cierres_foto_fila"):
         con_cierres.execute(text(INSERTAR_FILA), _fila(IDS_A, **fila, real=0))
 
 

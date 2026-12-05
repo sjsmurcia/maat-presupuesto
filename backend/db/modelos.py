@@ -540,10 +540,12 @@ class FotoDelCierre(Base):
 
     __tablename__ = "cierres_foto"
     __table_args__ = (
-        # un centro recibe la misma cuenta de dos genéricos: cada origen es su fila
-        UniqueConstraint(
-            "cierre_id", "cuenta", "area_id", "centro", "origen", "motivo",
-            name="uq_cierres_foto_fila", postgresql_nulls_not_distinct=True,
+        # un centro recibe la misma cuenta de dos genéricos: cada origen es su fila, y con
+        # COALESCE una fila sin centro choca con otra igual
+        Index(
+            "ux_cierres_foto_fila", "cierre_id", "cuenta", "area_id",
+            text("COALESCE(centro, '')"), text("COALESCE(origen, '')"),
+            text("COALESCE(motivo, '')"), unique=True,
         ),
         ForeignKeyConstraint(["empresa_id", "cierre_id"], ["cierres.empresa_id", "cierres.id"]),
         ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
