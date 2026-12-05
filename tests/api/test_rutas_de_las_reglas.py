@@ -15,6 +15,7 @@ from tests.api.datos_de_prueba import (
     EMPRESA_C,
     EMPRESA_D,
     RESPONSABLE,
+    cerrar_hasta,
     encabezado_de,
     ejecutar_sql,
     sembrar_un_responsable_en_c,
@@ -27,6 +28,7 @@ CENTROS = (
     ("CC-1800", "ESPECIFICO", False),
     ("CC-1900", "GENERICO", True),
     ("CC-1950", "GENERICO", False),
+    ("CC-4100", "CEBE", True),
 )
 NO_SE_REPARTE = "no se reparte: tiene que ser de gasto o de costo, de detalle y activa"
 
@@ -131,6 +133,12 @@ def test_crear_regla_de_un_mes_anterior_no_toca_las_siguientes(
         ({"cuenta": "5"}, f"La cuenta 5 {NO_SE_REPARTE}"),
         ({"cuenta": "5299"}, f"La cuenta 5299 {NO_SE_REPARTE}"),
         ({"fijos": [{"centro": "CC-1900", "monto": "1.00"}]}, f"El centro CC-1900 {NO_RECIBE}"),
+        # un CeBe es de ingresos y no recibe, ni en un fijo ni en un pedazo (decisión 91)
+        ({"fijos": [{"centro": "CC-4100", "monto": "1.00"}]}, f"El centro CC-4100 {NO_RECIBE}"),
+        (
+            {"pedazos": [{"porcentaje": "100", "centro": "CC-4100"}]},
+            f"El centro CC-4100 {NO_RECIBE}",
+        ),
         (
             {"pedazos": [{"porcentaje": "100", "centro": "CC-1800"}]},
             "El centro CC-1800 no existe o está inactivo",
@@ -170,6 +178,18 @@ def test_crear_regla_con_la_estructura_mal_devuelve_422_con_el_mensaje_del_domin
     # Act: la estructura la valida validar_regla, la misma del cierre
     respuesta = _crear_regla(con_catalogo, _regla(**cambios))
     # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_regla_desde_un_mes_cerrado_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: la regla vale desde marzo, que ya tiene su foto (decisiones 21 y 46)
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = _crear_regla(con_catalogo, _regla())
+    # Assert: una versión vale desde un mes abierto (decisión 79)
+    mensaje = "El mes 3 ya está cerrado: una versión nueva vale desde el mes abierto (4)"
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 

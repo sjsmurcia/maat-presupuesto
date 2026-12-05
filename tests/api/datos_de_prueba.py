@@ -38,6 +38,16 @@ def ejecutar_sql(motor: Engine, sql: str, **valores: object) -> None:
         conexion.execute(text(sql), valores)
 
 
+def cerrar_hasta(motor: Engine, mes: int) -> None:
+    """Cierra hasta ese mes el ejercicio 2027 de la empresa C, que ya está aprobado (95)."""
+    ejecutar_sql(
+        motor,
+        "UPDATE ejercicios SET ultimo_mes_cerrado = :mes, estado = 'APROBADO', aprobado_en = now()"
+        " WHERE empresa_id = :c AND anio = 2027",
+        mes=mes, c=EMPRESA_C,
+    )
+
+
 def sembrar_un_responsable_en_c(motor: Engine) -> None:
     """El responsable de Administración en la empresa C; su centro CC-2600 es de una sub-área."""
     ejecutar_sql(
