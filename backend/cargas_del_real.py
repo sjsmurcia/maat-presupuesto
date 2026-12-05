@@ -79,7 +79,7 @@ def cargar_real(
     mes = mes_abierto(ejercicio)
     real = leer_real_del_archivo(sesion, empresa_id, ejercicio, mes, archivo)
     if real.errores:
-        return _rechazo(real.errores)
+        return rechazo_del_archivo(real.errores)
     _reemplazar_la_vigente(sesion, ejercicio, mes)
     carga = Carga(
         empresa_id=empresa_id, ejercicio_id=ejercicio.id, mes=mes,
@@ -125,7 +125,7 @@ def carga_a_json(carga: Carga, subido_por: str | None, movimientos: int) -> dict
     }
 
 
-def _rechazo(errores: tuple[ErrorDeFila, ...]) -> JSONResponse:
+def rechazo_del_archivo(errores: tuple[ErrorDeFila, ...]) -> JSONResponse:
     filas = "fila" if len(errores) == 1 else "filas"
     mensaje = f"El archivo tiene {len(errores)} {filas} con error: no se cargó nada"
     return JSONResponse(
@@ -169,7 +169,7 @@ def leer_real_del_archivo(
 ) -> RealDelArchivo:
     """Lee las celdas y deja que el dominio clasifique cada fila con el catálogo de la empresa."""
     try:
-        leido = leer_archivo(archivo.filename or "", _contenido(archivo))
+        leido = leer_archivo(archivo.filename or "", contenido_del_archivo(archivo))
     except ValueError as error:
         raise ErrorDeLaApi(422, str(error)) from error
     filas = [fila.real for fila in leido.filas]
@@ -180,7 +180,7 @@ def leer_real_del_archivo(
     return RealDelArchivo(leido, lectura, tuple(errores))
 
 
-def _contenido(archivo: UploadFile) -> bytes:
+def contenido_del_archivo(archivo: UploadFile) -> bytes:
     """Lee un byte más que el máximo: alcanza para saber que se pasa sin cargarlo entero."""
     contenido = archivo.file.read(PESO_MAXIMO + 1)
     if len(contenido) > PESO_MAXIMO:
