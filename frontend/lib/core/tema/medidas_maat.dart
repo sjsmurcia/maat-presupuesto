@@ -50,6 +50,7 @@ abstract final class MedidasMaat {
   static const dialogoMinimo = 460.0;
   static const dialogoMaximo = 620.0;
   static const dialogoPadding = 20.0;
+  static const opacidadVelo = 0.32;
 
   /// Una acción que no se puede usar se ve atenuada, nunca se esconde.
   static const opacidadDeshabilitado = 0.45;
