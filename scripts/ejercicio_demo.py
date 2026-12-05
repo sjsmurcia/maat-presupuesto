@@ -1,11 +1,11 @@
 """El ejercicio 2026 de la Empresa Demo, armado por la API como lo arma el analista (decisión 53).
 
-Crear, aprobar y repartir pasan por las mismas rutas y reglas que en producción.
-Todo es ficticio y en lempiras.
+Crear, aprobar, cargar lo real y cerrar pasan por las mismas rutas y reglas que en producción:
+la semilla no escribe SQL que repita la foto del cierre. Todo es ficticio y en lempiras.
 """
 
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any
@@ -20,7 +20,10 @@ from backend.db.sesion import sesion_de_la_api
 from presupuesto.meses import MESES
 
 ANIO = 2026
+MESES_CERRADOS = (1, 2)
+MES_ABIERTO = 3
 MESES_CON_DECIMOS = (6, 12)  # el décimo cuarto mes en junio y el aguinaldo en diciembre
+CABECERA_DEL_REAL = "comprobante,fecha,descripcion,cuenta,centro_costo,debe,haber"
 
 
 def _agregar_decimos(sueldo_del_mes: str) -> list[str]:
@@ -54,6 +57,24 @@ REGLAS = (
     ("CC-1910", "5201", {}, (("100", "Metros cuadrados"),)),
     ("CC-1920", "5204", {}, (("100", "Usuarios de sistemas"),)),
 )
+BANCOS, PROVEEDORES = ("1101", ""), ("2101", "")
+# (descripción, (cuenta, centro) del debe, la del haber, enero a marzo): las contrapartidas son
+# de balance y la carga las ignora (decisión 62).
+REAL = (
+    ("Ventas del mes", BANCOS, ("4101", "CB-0100"), ("331245.60", "344870.15", "470315.80")),
+    ("Compras de mercadería", ("6101", "CB-0100"), PROVEEDORES,
+     ("198747.36", "206922.09", "266480.50")),
+    ("Planilla de administración", ("5101", "CC-1000"), BANCOS,
+     ("184250.00", "185900.00", "183600.00")),
+    ("Planilla de contabilidad", ("5101", "CC-1100"), BANCOS, ("96000.00", "96000.00", "95400.00")),
+    ("Planilla de tecnología", ("5101", "CC-1600"), BANCOS, ("98500.00", "98500.00", "98500.00")),
+    ("Factura de energía", ("5201", "CC-1910"), PROVEEDORES, ("36418.35", "34902.10", "41679.55")),
+    ("Servicio de vigilancia", ("5202", "CC-1910"), PROVEEDORES,
+     ("28000.00", "28000.00", "28000.00")),
+    ("Alarmas del centro de datos", ("5202", "CC-1600"), PROVEEDORES, (None, None, "4600.00")),
+    ("Alquiler de las oficinas", ("5203", "CC-1910"), BANCOS, ("85000.00", "85000.00", "85000.00")),
+    ("Nube y correo", ("5204", "CC-1920"), PROVEEDORES, ("44236.80", "46118.45", "58912.30")),
+)
 
 
 def sembrar_ejercicio(
@@ -65,6 +86,10 @@ def sembrar_ejercicio(
             return
         _presupuestar(cliente)
         _repartir(cliente)
+        for mes in MESES_CERRADOS:
+            _cargar_real(cliente, mes)
+            _pedir(cliente, "POST", f"ejercicios/{ANIO}/meses/{mes}/cierre")
+        _cargar_real(cliente, MES_ABIERTO)
 
 
 @contextmanager
@@ -143,3 +168,24 @@ def _armar_pedazo(porcentaje: str, destino: str, bases: Mapping[str, str]) -> di
     if destino in bases:
         return {"porcentaje": porcentaje, "base_id": bases[destino], "toda_la_base": True}
     return {"porcentaje": porcentaje, "centro": destino}
+
+
+def _cargar_real(cliente: TestClient, mes: int) -> None:
+    archivo = (f"real-{ANIO}-{mes:02}.csv", _armar_archivo_del_real(mes).encode(), "text/csv")
+    _pedir(cliente, "POST", f"ejercicios/{ANIO}/real", files={"archivo": archivo})
+
+
+def _armar_archivo_del_real(mes: int) -> str:
+    """El CSV del mes como sale de la contabilidad: cada asiento con su debe y su haber."""
+    filas = [CABECERA_DEL_REAL]
+    asientos = [(*asiento, montos[mes - 1]) for *asiento, montos in REAL if montos[mes - 1]]
+    for numero, (descripcion, debe, haber, monto) in enumerate(asientos, start=1):
+        inicio = f"{ANIO}{mes:02}-{numero:03},{ANIO}-{mes:02}-28,{descripcion}"
+        filas += [_escribir_fila(inicio, debe, monto, ""), _escribir_fila(inicio, haber, "", monto)]
+    return "\n".join(filas)
+
+
+def _escribir_fila(inicio: str, cuenta_y_centro: Sequence[str], debe: str, haber: str) -> str:
+    """Un lado vacío vale cero, como lo exporta la contabilidad (decisión 75)."""
+    cuenta, centro = cuenta_y_centro
+    return f"{inicio},{cuenta},{centro},{debe},{haber}"
