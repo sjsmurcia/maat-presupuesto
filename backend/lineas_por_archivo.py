@@ -8,13 +8,19 @@ from collections.abc import Sequence
 from typing import Any
 
 from fastapi import APIRouter, UploadFile
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.archivo_del_presupuesto import leer_archivo_del_presupuesto
 from backend.auth import UsuarioActual
-from backend.cargas_del_real import contenido_del_archivo, cuentas_del_catalogo, errores_a_json
-from backend.db.modelos import Area, Centro, Ejercicio, Linea
+from backend.cargas_del_real import (
+    contenido_del_archivo,
+    cuentas_del_catalogo,
+    errores_a_json,
+    rechazo_del_archivo,
+)
+from backend.db.modelos import Area, Centro, Ejercicio, Linea, Monto
 from backend.ejercicios import PresupuestoEditar, buscar_ejercicio, exigir_borrador
 from backend.errores import ErrorDeLaApi
 from backend.lineas import CERO, areas_visibles, dinero_a_texto
@@ -42,6 +48,21 @@ def ver_vista_previa_de_las_lineas(
     exigir_borrador(ejercicio)
     lectura = _leer_las_lineas(sesion, ejercicio, usuario, archivo)
     return {**_resumen(lectura.lineas), "errores": errores_a_json(lectura.errores)}
+
+
+@rutas_de_las_lineas_por_archivo.post("/archivo", status_code=201, response_model=None)
+def importar_lineas(
+    empresa_id: uuid.UUID, anio: int, archivo: UploadFile, usuario: UsuarioActual,
+    sesion: PresupuestoEditar,
+) -> dict[str, Any] | JSONResponse:
+    """Agrega las líneas al borrador: el archivo entra entero o no entra (decisión 40)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    exigir_borrador(ejercicio)
+    lectura = _leer_las_lineas(sesion, ejercicio, usuario, archivo)
+    if lectura.errores:
+        return rechazo_del_archivo(lectura.errores)
+    _guardar(sesion, ejercicio, lectura.lineas)
+    return _resumen(lectura.lineas)
 
 
 def _resumen(lineas: Sequence[FilaDelPresupuesto]) -> dict[str, Any]:
@@ -88,6 +109,26 @@ def _separar_las_ajenas(
         for fila in lineas if fila.responsable not in suyas
     ]
     return tuple(fila for fila in lineas if fila.responsable in suyas), ajenas
+
+
+def _guardar(sesion: Session, ejercicio: Ejercicio, lineas: Sequence[FilaDelPresupuesto]) -> None:
+    """Cada línea con sus 12 meses, como la captura a mano (decisión 56)."""
+    ids = {area.codigo: area.id for area in _areas_de_la_empresa(sesion, ejercicio.empresa_id)}
+    nuevas = [
+        (fila, Linea(
+            empresa_id=ejercicio.empresa_id, ejercicio_id=ejercicio.id, cuenta=fila.cuenta,
+            descripcion=fila.descripcion, area_id=ids[fila.responsable], generico=fila.generico,
+        ))
+        for fila in lineas
+    ]
+    sesion.add_all(linea for _, linea in nuevas)
+    sesion.flush()
+    sesion.add_all(
+        Monto(linea_id=linea.id, mes=mes, empresa_id=linea.empresa_id, monto=monto)
+        for fila, linea in nuevas
+        for mes, monto in enumerate(fila.montos, start=1)
+    )
+    sesion.flush()
 
 
 def _areas_de_la_empresa(sesion: Session, empresa_id: uuid.UUID) -> list[Area]:

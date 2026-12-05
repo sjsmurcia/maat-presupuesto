@@ -128,7 +128,53 @@ def test_vista_previa_de_las_lineas_de_un_area_que_no_es_del_usuario_es_error_de
     assert vista["lineas"] == 1
 
 
-@pytest.mark.parametrize("ruta", ["/vista-previa"])
+def test_importar_lineas_las_agrega_al_borrador_con_sus_12_meses(con_borrador: TestClient) -> None:
+    # Arrange: una línea a mano ya estaba, y el aguinaldo cae en diciembre
+    con_borrador.post(
+        f"/api/empresas/{EMPRESA_C}/ejercicios/2027/lineas", headers=encabezado_de(ANALISTA),
+        json={"cuenta": "5204", "descripcion": "A mano", "area_id": str(TI), "total": "12.00"},
+    )
+    montos = ("100.00",) * 11 + ("1100.00",)
+    # Act
+    respuesta = _subir(con_borrador, "/archivo", _csv(_fila("Aguinaldo", montos=montos)))
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (201, {"lineas": 1, "total": "2200.00"})
+    lineas = con_borrador.get(
+        f"/api/empresas/{EMPRESA_C}/ejercicios/2027/lineas", headers=encabezado_de(ANALISTA)
+    ).json()
+    assert [linea["descripcion"] for linea in lineas] == ["A mano", "Aguinaldo"]
+    assert (lineas[1]["area_id"], lineas[1]["montos"]) == (str(TI), list(montos))
+
+
+def test_importar_lineas_con_una_fila_con_error_no_guarda_ninguna(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange: la fila 3 es de un área que no existe
+    contenido = _csv(_fila(), _fila("Otra", responsable="MKT"))
+    # Act
+    respuesta = _subir(con_borrador, "/archivo", contenido)
+    # Assert: entra entero o no entra (decisión 40)
+    cuerpo = respuesta.json()
+    assert respuesta.status_code == 422
+    assert cuerpo["mensaje"] == "El archivo tiene 1 fila con error: no se cargó nada"
+    assert [error["fila"] for error in cuerpo["errores"]] == [3]
+    assert _contar_lineas(motor) == 0
+
+
+def test_importar_lineas_que_ya_estan_en_el_borrador_es_error_de_su_fila(
+    con_borrador: TestClient,
+) -> None:
+    # Arrange: el mismo archivo, subido dos veces (decisión 35)
+    _subir(con_borrador, "/archivo", _csv(_fila()))
+    # Act
+    respuesta = _subir(con_borrador, "/archivo", _csv(_fila()))
+    # Assert
+    errores = respuesta.json()["errores"]
+    assert (respuesta.status_code, [error["fila"] for error in errores]) == (422, [2])
+    assert "ya está en el borrador" in errores[0]["mensaje"]
+
+
+@pytest.mark.parametrize("ruta", ["/vista-previa", "/archivo"])
 def test_importar_lineas_en_un_ejercicio_aprobado_devuelve_409(
     con_borrador: TestClient, motor: Engine, ruta: str
 ) -> None:
@@ -145,7 +191,7 @@ def test_importar_lineas_en_un_ejercicio_aprobado_devuelve_409(
     assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
 
 
-@pytest.mark.parametrize("ruta", ["/vista-previa"])
+@pytest.mark.parametrize("ruta", ["/vista-previa", "/archivo"])
 def test_importar_lineas_sin_el_permiso_devuelve_403(cliente: TestClient, ruta: str) -> None:
     # Act: el responsable solo ve el presupuesto (decisión 52)
     respuesta = _subir(cliente, ruta, _csv(_fila()), usuario=RESPONSABLE, empresa=EMPRESA_D)
