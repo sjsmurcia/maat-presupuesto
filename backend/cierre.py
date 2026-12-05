@@ -14,10 +14,11 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 import presupuesto.distribucion as distribucion
+from backend.auth import UsuarioActual
 from backend.bases import valores_por_vigencia
 from backend.db.modelos import (
     Carga, Centro, Cierre, Ejercicio, FijoDeRegla, FotoDelCierre, Linea, Monto, MovimientoReal,
-    PedazoDeRegla, Regla, VigenciaDeBase,
+    PedazoDeRegla, Regla, Usuario, VigenciaDeBase,
 )
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
@@ -72,6 +73,48 @@ def ver_cierre(
             409, f"El mes {mes} todavía no está abierto: el mes abierto es el {abierto}"
         )
     return foto_a_json(mes, False, calcular_la_foto(sesion, ejercicio, mes))
+
+
+@rutas_del_cierre.post("", status_code=201)
+def cerrar_mes(
+    empresa_id: uuid.UUID, anio: int, mes: Mes, usuario: UsuarioActual, sesion: CierreEjecutar
+) -> dict[str, Any]:
+    """Guarda la foto del mes abierto, que ya no se modifica, y abre el siguiente (21 y 46).
+
+    Todo va en la transacción de la petición: se guarda entero o no se guarda nada.
+    """
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    sesion.refresh(ejercicio, with_for_update=True)  # dos cierres a la vez: el segundo espera
+    _validar_el_cierre(sesion, ejercicio, mes)
+    filas = calcular_la_foto(sesion, ejercicio, mes)
+    cierre = Cierre(empresa_id=empresa_id, ejercicio_id=ejercicio.id, mes=mes, cerrado_por=usuario)
+    sesion.add(cierre)
+    sesion.flush()
+    sesion.add_all(_fila_guardada(cierre, fila) for fila in filas)
+    ejercicio.ultimo_mes_cerrado = mes
+    sesion.flush()
+    sesion.refresh(cierre)  # la fecha del cierre sale de la base
+    email = sesion.scalar(select(Usuario.email).where(Usuario.id == usuario))
+    return _resumen(cierre, email, filas)
+
+
+def _validar_el_cierre(sesion: Session, ejercicio: Ejercicio, mes: int) -> None:
+    """Con el presupuesto aprobado (95), solo el mes abierto (46) y con lo real cargado (96)."""
+    anio = ejercicio.anio
+    if ejercicio.estado != "APROBADO":
+        mensaje = f"El presupuesto de {anio} no está aprobado: no se puede cerrar el mes"
+        raise ErrorDeLaApi(409, mensaje)
+    if ejercicio.ultimo_mes_cerrado >= MESES:
+        mensaje = f"El ejercicio {anio} tiene los 12 meses cerrados: ya no hay mes que cerrar"
+        raise ErrorDeLaApi(409, mensaje)
+    abierto = ejercicio.ultimo_mes_cerrado + 1
+    if mes != abierto:
+        raise ErrorDeLaApi(409, f"Solo se cierra el mes abierto ({abierto})")
+    vigente = select(Carga.id).where(
+        Carga.ejercicio_id == ejercicio.id, Carga.mes == mes, Carga.reemplazada_en.is_(None)
+    )
+    if sesion.scalar(vigente) is None:
+        raise ErrorDeLaApi(409, "Carga lo real del mes antes de cerrarlo")
 
 
 def calcular_la_foto(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[FilaDeLaFoto]:
@@ -272,6 +315,24 @@ def foto_guardada(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[FilaD
         for fila in sesion.scalars(consulta)
     ]
     return sorted(filas, key=_orden)
+
+
+def _fila_guardada(cierre: Cierre, fila: FilaDeLaFoto) -> FotoDelCierre:
+    return FotoDelCierre(
+        empresa_id=cierre.empresa_id, cierre_id=cierre.id, cuenta=fila.cuenta,
+        area_id=fila.area_id, centro=fila.centro, origen=fila.origen, destino=fila.destino,
+        motivo=fila.motivo, presupuesto=fila.presupuesto, real=fila.real,
+    )
+
+
+def _resumen(cierre: Cierre, cerrado_por: str | None, filas: list[FilaDeLaFoto]) -> dict[str, Any]:
+    """Cuántas filas guardó, con los avisos y los totales; la foto entera la da el GET."""
+    foto = foto_a_json(cierre.mes, True, filas)
+    return {
+        "mes": cierre.mes, "cerrado_por": cerrado_por,
+        "cerrado_en": cierre.cerrado_en.isoformat(), "filas": len(filas),
+        "avisos": foto["avisos"], "totales": foto["totales"],
+    }
 
 
 def foto_a_json(mes: int, cerrado: bool, filas: list[FilaDeLaFoto]) -> dict[str, Any]:
