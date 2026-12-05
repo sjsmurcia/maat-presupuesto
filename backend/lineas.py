@@ -1,7 +1,7 @@
 """Las líneas de detalle del presupuesto con sus 12 meses (decisiones 6, 29, 35 y 56)."""
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Annotated, Any
 
@@ -16,7 +16,7 @@ from backend.ejercicios import PresupuestoEditar, PresupuestoVer, buscar_ejercic
 from backend.errores import ErrorDeLaApi
 from presupuesto.clasificacion import TipoCeco
 from presupuesto.cuentas import Naturaleza, recibe_presupuesto
-from presupuesto.meses import MESES, repartir_en_meses
+from presupuesto.meses import MESES, repartir_en_meses, validar_montos
 
 CERO = Decimal("0.00")
 TOTAL_O_MESES = "Manda el total del año o los 12 meses, uno de los dos"
@@ -100,6 +100,7 @@ def crear_linea(
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     exigir_borrador(ejercicio)
     montos = _montos_de(datos)
+    _exigir_montos_validos(montos)
     _validar_linea(sesion, empresa_id, ejercicio, datos)
     linea = Linea(
         empresa_id=empresa_id, ejercicio_id=ejercicio.id, cuenta=datos.cuenta,
@@ -121,6 +122,7 @@ def reemplazar_montos(
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     exigir_borrador(ejercicio)
     linea = _buscar_linea(sesion, ejercicio, linea_id)
+    _exigir_montos_validos(datos.montos)
     por_mes = dict(enumerate(datos.montos, start=1))
     _guardar_montos(sesion, linea, por_mes)
     return linea_a_json(linea, por_mes)
@@ -167,6 +169,14 @@ def _montos_de(datos: LineaNueva) -> tuple[Decimal, ...]:
     if datos.total is not None:
         return repartir_en_meses(datos.total)
     return tuple(datos.montos or ())
+
+
+def _exigir_montos_validos(montos: Sequence[Decimal]) -> None:
+    """La misma regla que la importación (decisión 127): el dominio dice qué mes está mal."""
+    try:
+        validar_montos(montos)
+    except ValueError as error:
+        raise ErrorDeLaApi(422, str(error)) from error
 
 
 def _validar_linea(

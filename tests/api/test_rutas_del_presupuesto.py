@@ -174,6 +174,26 @@ def test_crear_linea_con_meses_que_no_son_12_o_datos_mal_formados_devuelve_422(
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
 
 
+@pytest.mark.parametrize(
+    ("cambios", "mensaje"),
+    [
+        ({"total": None, "montos": ["100.00"] * 2 + ["-0.01"] + ["100.00"] * 9},
+         "El monto de marzo no puede ser negativo"),
+        ({"total": "-1200.00"}, "no puede ser negativo"),
+    ],
+)
+def test_crear_linea_con_un_monto_negativo_devuelve_422(
+    con_catalogo: TestClient, cambios: dict[str, object], mensaje: str
+) -> None:
+    # Arrange: el signo lo pone la naturaleza de la cuenta (decisión 127)
+    _crear_ejercicio(con_catalogo)
+    # Act
+    respuesta = _crear_linea(con_catalogo, **cambios)
+    # Assert
+    assert respuesta.status_code == 422
+    assert mensaje in respuesta.json()["mensaje"]
+
+
 def test_crear_linea_en_un_ejercicio_que_no_existe_devuelve_404(con_catalogo: TestClient) -> None:
     # Act
     respuesta = _crear_linea(con_catalogo)
@@ -377,6 +397,17 @@ def test_reemplazar_montos_que_no_son_12_devuelve_422(con_catalogo: TestClient) 
     respuesta = _reemplazar_montos(con_catalogo, linea_id, ["1.00"] * 13)
     # Assert
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
+
+
+def test_reemplazar_montos_con_un_mes_negativo_devuelve_422(con_catalogo: TestClient) -> None:
+    # Arrange: la misma regla que la importación (decisión 127)
+    _crear_ejercicio(con_catalogo)
+    linea_id = _crear_linea(con_catalogo).json()["id"]
+    # Act
+    respuesta = _reemplazar_montos(con_catalogo, linea_id, ["100.00"] * 11 + ["-100.00"])
+    # Assert
+    assert respuesta.status_code == 422
+    assert "El monto de diciembre no puede ser negativo" in respuesta.json()["mensaje"]
 
 
 def test_reemplazar_montos_sin_el_permiso_devuelve_403(cliente: TestClient) -> None:
