@@ -171,6 +171,18 @@ def test_vista_previa_sin_las_columnas_del_archivo_devuelve_422(con_catalogo: Te
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 
+def test_vista_previa_con_una_celda_de_mas_de_128_kb_devuelve_422(
+    con_catalogo: TestClient,
+) -> None:
+    # Arrange: pesa menos de 4 MB (decisión 77), pero no es un archivo del real
+    contenido = _csv(f"P-001,2027-03-10,{'x' * 200_000},5204,CC-1600,10.00,0.00")
+    # Act
+    respuesta = _vista_previa(con_catalogo, contenido)
+    # Assert
+    mensaje = "Una celda del archivo pasa de 128 KB; revisa que sea el archivo del real"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
 def test_vista_previa_con_los_12_meses_cerrados_devuelve_409(
     con_catalogo: TestClient, motor: Engine
 ) -> None:

@@ -85,7 +85,14 @@ def _filas_del_csv(contenido: bytes) -> list[tuple[Celda, ...]]:
     primera = texto.split("\n", 1)[0]
     # Excel en español separa con punto y coma; si no, con coma.
     separador = ";" if primera.count(";") > primera.count(",") else ","
-    return [tuple(fila) for fila in csv.reader(io.StringIO(texto), delimiter=separador)]
+    try:
+        return [tuple(fila) for fila in csv.reader(io.StringIO(texto), delimiter=separador)]
+    except csv.Error as error:
+        # csv.Error no trae un código: el límite de la celda se reconoce por su texto.
+        if "field limit" not in str(error):
+            raise
+        mensaje = "Una celda del archivo pasa de 128 KB; revisa que sea el archivo del real"
+        raise ValueError(mensaje) from error
 
 
 def _decodificar(contenido: bytes) -> str:

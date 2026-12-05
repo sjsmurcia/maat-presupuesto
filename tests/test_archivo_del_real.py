@@ -170,6 +170,12 @@ def test_leer_archivo_sin_columnas_obligatorias_lanza_error() -> None:
         ("real.pdf", b"%PDF", "El archivo tiene que ser CSV o XLSX"),
         # 0x81 no es un carácter ni en UTF-8 ni en Windows-1252
         ("real.csv", b"comprobante,fecha\nP-001,\x81", "en UTF-8 o en Windows-1252"),
+        # El lector de CSV de Python no lee una celda de más de 128 KB (decisión 77)
+        (
+            "real.csv",
+            _csv(f"P-001,2027-03-10,{'x' * 200_000},5201,CC-1910,10.00,0.00"),
+            "Una celda del archivo pasa de 128 KB; revisa que sea el archivo del real",
+        ),
         ("real.xlsx", b"no es un excel", "No se pudo abrir el archivo XLSX"),
         ("real.csv", b"", "El archivo está vacío"),
     ],
