@@ -1,13 +1,15 @@
-"""Las bases de reparto y su lista por ejercicio (decisiones 44, 79, 83 y 87)."""
+"""Las bases de reparto y sus versiones (decisiones 44, 79, 81, 83, 84, 86, 87 y 89)."""
 
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import Engine
 
+from backend.errores import DATOS_INVALIDOS
 from tests.api.datos_de_prueba import (
     ANALISTA,
     EMPRESA_C,
@@ -50,6 +52,16 @@ def con_centros(cliente: TestClient, motor: Engine) -> Iterator[TestClient]:
 def _crear_base(cliente: TestClient, nombre: str, usuario: uuid.UUID = ANALISTA) -> Response:
     return cliente.post(
         f"/api/empresas/{EMPRESA_C}/bases", json={"nombre": nombre}, headers=encabezado_de(usuario)
+    )
+
+
+def _crear_vigencia(
+    cliente: TestClient, base_id: str, mes_desde: int, valores: list[dict[str, Any]],
+    anio: int = 2027,
+) -> Response:
+    return cliente.post(
+        f"/api/empresas/{EMPRESA_C}/ejercicios/{anio}/bases/{base_id}/vigencias",
+        json={"mes_desde": mes_desde, "valores": valores}, headers=encabezado_de(ANALISTA),
     )
 
 
@@ -97,6 +109,99 @@ def test_crear_base_con_un_nombre_repetido_devuelve_409(con_centros: TestClient)
     assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
 
 
+def test_crear_vigencia_guarda_sus_valores_con_quien_la_creo(con_centros: TestClient) -> None:
+    # Arrange: un específico y un institucional, que son los que reciben (decisión 81)
+    base_id = _empleados(con_centros)
+    valores = [{"destino": "CC-1600", "valor": "12"}, {"destino": "CC-1700", "valor": "3.5"}]
+    # Act
+    respuesta = _crear_vigencia(con_centros, base_id, 3, valores)
+    # Assert
+    vigencia = respuesta.json()
+    assert respuesta.status_code == 201
+    assert (vigencia["mes_desde"], vigencia["creada_por"], vigencia["reemplazada_en"]) == (
+        3, "analista@ejemplo.edu", None,
+    )
+    assert vigencia["valores"] == valores
+
+
+def test_crear_vigencia_del_mismo_mes_deja_la_anterior_como_reemplazada(
+    con_centros: TestClient,
+) -> None:
+    # Arrange
+    base_id = _empleados(con_centros)
+    _crear_vigencia(con_centros, base_id, 3, [{"destino": "CC-1600", "valor": "12"}])
+    # Act
+    _crear_vigencia(con_centros, base_id, 3, [{"destino": "CC-1600", "valor": "15"}])
+    # Assert: la nueva primero, y la anterior se sigue viendo con sus valores (decisión 79)
+    versiones = _bases(con_centros).json()[0]["versiones"]
+    assert [(v["valores"][0]["valor"], v["reemplazada_en"] is None) for v in versiones] == [
+        ("15", True), ("12", False),
+    ]
+
+
+def test_crear_vigencia_de_un_mes_anterior_no_toca_las_siguientes(
+    con_centros: TestClient,
+) -> None:
+    # Arrange
+    base_id = _empleados(con_centros)
+    _crear_vigencia(con_centros, base_id, 9, [{"destino": "CC-1600", "valor": "12"}])
+    # Act
+    _crear_vigencia(con_centros, base_id, 7, [{"destino": "CC-1600", "valor": "10"}])
+    # Assert: la de julio vale hasta agosto, y la de septiembre sigue (decisión 84)
+    versiones = _bases(con_centros).json()[0]["versiones"]
+    assert [(v["mes_desde"], v["reemplazada_en"]) for v in versiones] == [(7, None), (9, None)]
+
+
+@pytest.mark.parametrize(
+    ("valores", "mensaje"),
+    [
+        ([], "La base necesita al menos un valor"),
+        ([{"destino": "CC-9999", "valor": "1"}], "El centro CC-9999 no existe o está inactivo"),
+        ([{"destino": "CC-1800", "valor": "1"}], "El centro CC-1800 no existe o está inactivo"),
+        (
+            [{"destino": "CC-1900", "valor": "1"}],
+            "El centro CC-1900 no recibe: solo reciben los específicos y los institucionales",
+        ),
+        ([{"destino": "CC-1600", "valor": "-1"}], "El valor de CC-1600 no puede ser negativo"),
+        (
+            [{"destino": "CC-1600", "valor": "1"}, {"destino": "CC-1600", "valor": "2"}],
+            "El destino CC-1600 está repetido",
+        ),
+        # al cierre no habría con qué repartir (decisión 89)
+        (
+            [{"destino": "CC-1600", "valor": "0"}, {"destino": "CC-1700", "valor": "0.00"}],
+            "Los valores de la base no pueden ser todos cero",
+        ),
+    ],
+)
+def test_crear_vigencia_con_un_valor_que_no_entra_devuelve_422(
+    con_centros: TestClient, valores: list[dict[str, Any]], mensaje: str
+) -> None:
+    # Arrange
+    base_id = _empleados(con_centros)
+    # Act
+    respuesta = _crear_vigencia(con_centros, base_id, 1, valores)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_vigencia_de_un_mes_que_no_existe_devuelve_422(con_centros: TestClient) -> None:
+    # Act
+    respuesta = _crear_vigencia(con_centros, _empleados(con_centros), 13, [])
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": DATOS_INVALIDOS})
+
+
+def test_crear_vigencia_de_una_base_que_no_existe_devuelve_404(con_centros: TestClient) -> None:
+    # Arrange
+    base_id = uuid.UUID(int=1)
+    # Act
+    respuesta = _crear_vigencia(con_centros, str(base_id), 1, [])
+    # Assert
+    mensaje = f"No existe la base {base_id}"
+    assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
 def test_listar_bases_trae_las_versiones_del_ejercicio(
     con_centros: TestClient, motor: Engine
 ) -> None:
@@ -132,6 +237,17 @@ def test_crear_base_sin_reglas_editar_devuelve_403(cliente: TestClient) -> None:
     respuesta = cliente.post(
         f"/api/empresas/{EMPRESA_D}/bases", json={"nombre": "Empleados"},
         headers=encabezado_de(RESPONSABLE),
+    )
+    # Assert
+    mensaje = "Te falta el permiso reglas.editar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def test_crear_vigencia_sin_reglas_editar_devuelve_403(cliente: TestClient) -> None:
+    # Act
+    respuesta = cliente.post(
+        f"/api/empresas/{EMPRESA_D}/ejercicios/2027/bases/{uuid.UUID(int=1)}/vigencias",
+        json={"mes_desde": 1, "valores": []}, headers=encabezado_de(RESPONSABLE),
     )
     # Assert
     mensaje = "Te falta el permiso reglas.editar en esta empresa"
