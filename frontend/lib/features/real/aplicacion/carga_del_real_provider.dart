@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
+import 'package:maat_presupuesto/features/real/aplicacion/historial_del_real_provider.dart';
 import 'package:maat_presupuesto/features/real/datos/real_api.dart';
 import 'package:maat_presupuesto/features/real/datos/vista_previa.dart';
 
@@ -63,6 +64,8 @@ class CargaDelRealNotifier extends Notifier<PasoDeLaCarga> {
     try {
       await _api.cargar(_ruta, paso.archivo);
       state = Cargado(paso.archivo, paso.vista);
+      // La carga nueva es la vigente del mes, y la anterior, reemplazada.
+      ref.invalidate(historialDelRealProvider);
     } on ErrorDeApi catch (error) {
       state = SinArchivo(error.mensaje);
     }
