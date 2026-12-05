@@ -30,14 +30,20 @@ class ErrorDeApi implements Exception {
   String toString() => 'ErrorDeApi($codigo): $mensaje';
 }
 
-/// El adaptador de la API de verdad. El Bearer y la renovación del token
-/// entran con MP-4.
+/// Lee el token de acceso de la sesión en el momento de cada llamada: el
+/// token cambia al entrar y al salir, y el cliente se arma una sola vez.
+typedef LeerToken = String? Function();
+
+/// El adaptador de la API de verdad. Manda el token como Bearer; la
+/// renovación con el token de refresco (D54) todavía no está.
 class ClienteHttpDio implements ClienteHttp {
-  ClienteHttpDio(String urlBase)
-    : this.conDio(Dio(BaseOptions(baseUrl: urlBase)));
+  ClienteHttpDio(String urlBase, {LeerToken? token})
+    : this.conDio(Dio(BaseOptions(baseUrl: urlBase)), token: token);
 
   /// Recibe el `Dio` ya armado: los tests le ponen un adaptador sin red.
-  ClienteHttpDio.conDio(this._dio);
+  ClienteHttpDio.conDio(this._dio, {LeerToken? token}) {
+    if (token != null) _dio.interceptors.add(_ConToken(token));
+  }
 
   final Dio _dio;
 
@@ -73,5 +79,20 @@ class ClienteHttpDio implements ClienteHttp {
       }
       rethrow;
     }
+  }
+}
+
+/// Pone el `Authorization: Bearer` en cada llamada que sale con sesión; sin
+/// token, como en el login, la llamada sale sin él.
+class _ConToken extends Interceptor {
+  _ConToken(this._token);
+
+  final LeerToken _token;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final token = _token();
+    if (token != null) options.headers['Authorization'] = 'Bearer $token';
+    handler.next(options);
   }
 }

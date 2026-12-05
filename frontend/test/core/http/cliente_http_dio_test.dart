@@ -12,12 +12,17 @@ class _AdaptadorFalso implements HttpClientAdapter {
   final int _codigo;
   final Object _cuerpo;
 
+  /// La última petición que salió, para revisar su método, encabezados y
+  /// cuerpo.
+  RequestOptions? pedido;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    pedido = options;
     return ResponseBody.fromString(
       jsonEncode(_cuerpo),
       _codigo,
@@ -35,6 +40,19 @@ ClienteHttpDio _cliente(int codigo, Object cuerpo) {
   final dio = Dio(BaseOptions(baseUrl: 'https://ejemplo.test/api'))
     ..httpClientAdapter = _AdaptadorFalso(codigo, cuerpo);
   return ClienteHttpDio.conDio(dio);
+}
+
+/// Un cliente que responde 200 y deja ver la petición que salió.
+({ClienteHttpDio cliente, _AdaptadorFalso adaptador}) _clienteQueMira({
+  LeerToken? token,
+}) {
+  final adaptador = _AdaptadorFalso(200, <String, Object?>{});
+  final dio = Dio(BaseOptions(baseUrl: 'https://ejemplo.test/api'))
+    ..httpClientAdapter = adaptador;
+  return (
+    cliente: ClienteHttpDio.conDio(dio, token: token),
+    adaptador: adaptador,
+  );
 }
 
 void main() {
@@ -72,5 +90,27 @@ void main() {
       () => cliente.enviar('/auth/login'),
       throwsA(isA<DioException>()),
     );
+  });
+
+  test('con sesión, cada llamada lleva el token como Bearer', () async {
+    // Arrange
+    final (:cliente, :adaptador) = _clienteQueMira(token: () => 'tk-1');
+
+    // Act
+    await cliente.obtener('/empresas');
+
+    // Assert
+    expect(adaptador.pedido!.headers['Authorization'], 'Bearer tk-1');
+  });
+
+  test('sin token, la llamada sale sin Authorization', () async {
+    // Arrange
+    final (:cliente, :adaptador) = _clienteQueMira(token: () => null);
+
+    // Act
+    await cliente.enviar('/auth/login');
+
+    // Assert
+    expect(adaptador.pedido!.headers.containsKey('Authorization'), isFalse);
   });
 }
