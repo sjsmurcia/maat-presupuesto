@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/presupuesto_api.dart';
 
 const _ruta = '/empresas/emp-1/ejercicios/2026/lineas';
@@ -53,5 +54,16 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('verPresupuesto pide la vista del ejercicio y la lee', () async {
+    // Arrange
+    final api = PresupuestoApi(ClienteHttpFalso(ejemplosPresupuesto));
+
+    // Act
+    final vista = await api.verPresupuesto(empresaId: 'emp-demo', anio: 2026);
+
+    // Assert
+    expect(vista.lineas.map((l) => l.linea.id), ['lin-1', 'lin-2', 'lin-3']);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/linea_de_detalle.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
 
 final presupuestoApiProvider = Provider<PresupuestoApi>(
   (ref) => PresupuestoApi(ref.watch(clienteHttpProvider)),
@@ -26,5 +27,17 @@ class PresupuestoApi {
     return (respuesta! as List<Object?>)
         .map((json) => LineaDeDetalle.desdeJson(json! as Map<String, Object?>))
         .toList();
+  }
+
+  /// La vista con las líneas, los subtotales y el año anterior, ya
+  /// filtrados por las áreas del usuario (D52 y D67).
+  Future<VistaDelPresupuesto> verPresupuesto({
+    required String empresaId,
+    required int anio,
+  }) async {
+    final respuesta = await _cliente.obtener(
+      '/empresas/$empresaId/ejercicios/$anio/presupuesto',
+    );
+    return VistaDelPresupuesto.desdeJson(respuesta! as Map<String, Object?>);
   }
 }
