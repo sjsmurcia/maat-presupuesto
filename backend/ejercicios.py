@@ -44,6 +44,18 @@ def buscar_ejercicio(sesion: Session, empresa_id: uuid.UUID, anio: int) -> Ejerc
     return ejercicio
 
 
+def ejercicio_anterior_aprobado(
+    sesion: Session, empresa_id: uuid.UUID, anio: int
+) -> Ejercicio | None:
+    """El año anterior cuenta solo si su presupuesto está aprobado (decisión 36)."""
+    return sesion.scalar(
+        select(Ejercicio).where(
+            Ejercicio.empresa_id == empresa_id, Ejercicio.anio == anio - 1,
+            Ejercicio.estado == "APROBADO",
+        )
+    )
+
+
 def periodos_del_ejercicio(sesion: Session, ejercicio: Ejercicio) -> list[tuple[int, int]]:
     """Los períodos guardados, como rangos (mes_desde, mes_hasta) en orden."""
     consulta = (

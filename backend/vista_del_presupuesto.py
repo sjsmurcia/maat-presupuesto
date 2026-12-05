@@ -13,8 +13,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.auth import UsuarioActual
-from backend.db.modelos import Ejercicio, Linea, Monto
-from backend.ejercicios import PresupuestoVer, buscar_ejercicio, periodos_del_ejercicio
+from backend.db.modelos import Linea, Monto
+from backend.ejercicios import (
+    PresupuestoVer,
+    buscar_ejercicio,
+    ejercicio_anterior_aprobado,
+    periodos_del_ejercicio,
+)
 from backend.lineas import (
     CERO,
     areas_visibles,
@@ -111,19 +116,14 @@ def _totales_del_anio_anterior(
     sesion: Session, empresa_id: uuid.UUID, anio: int, areas: list[uuid.UUID]
 ) -> dict[Clave, Decimal] | None:
     """El total de cada línea del año anterior, solo si ese ejercicio está aprobado (36)."""
-    anterior = sesion.scalar(
-        select(Ejercicio.id).where(
-            Ejercicio.empresa_id == empresa_id, Ejercicio.anio == anio - 1,
-            Ejercicio.estado == "APROBADO",
-        )
-    )
+    anterior = ejercicio_anterior_aprobado(sesion, empresa_id, anio)
     if anterior is None:
         return None
     total = func.coalesce(func.sum(Monto.monto), CERO)
     consulta = (
         select(Linea.cuenta, Linea.descripcion, Linea.area_id, total)
         .outerjoin(Monto, Monto.linea_id == Linea.id)
-        .where(Linea.ejercicio_id == anterior)
+        .where(Linea.ejercicio_id == anterior.id)
         .group_by(Linea.id)
     )
     if areas:
