@@ -31,7 +31,7 @@ def leer_presupuesto(
     filas: Sequence[FilaDelPresupuesto],
     cuentas: Mapping[str, CuentaDelCatalogo],
     areas: Mapping[str, bool],  # código → está activa (decisión 58)
-    centros: Mapping[str, TipoCeco],
+    centros: Mapping[str, TipoCeco],  # solo los activos (decisiones 74 y 86)
     existentes: frozenset[Clave],  # las líneas que ya tiene el borrador
 ) -> LecturaDelPresupuesto:
     """Valida cada fila contra el catálogo y el borrador, con las reglas de la captura a mano.
