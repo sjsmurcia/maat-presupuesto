@@ -16,6 +16,8 @@ ANALISTA = uuid.UUID("00000000-0000-0000-0000-0000000000a1")  # analista en la e
 INACTIVO = uuid.UUID("00000000-0000-0000-0000-0000000000a2")
 RESPONSABLE = uuid.UUID("00000000-0000-0000-0000-0000000000a3")  # responsable en D, de un área
 AREA_D = uuid.UUID("00000000-0000-0000-0000-0000000000d1")
+ADMINISTRACION = uuid.UUID("00000000-0000-0000-0000-0000000000c2")
+NOMINA = uuid.UUID("00000000-0000-0000-0000-0000000000c3")  # sub-área de Administración
 PASSWORD = "una-contraseña-de-prueba"  # noqa: S105
 CONFIGURACION = Configuracion(jwt_secreto="secreto-de-los-tests-de-la-api-0123456789")
 # Argon2 barato: los parámetros de verdad pagan 64 MiB por hash.
@@ -34,3 +36,31 @@ def ejecutar_sql(motor: Engine, sql: str, **valores: object) -> None:
     """Cambia datos como dueño de la base, para armar un caso que la API no puede armar."""
     with motor.begin() as conexion:
         conexion.execute(text(sql), valores)
+
+
+def sembrar_un_responsable_en_c(motor: Engine) -> None:
+    """El responsable de Administración en la empresa C; su centro CC-2600 es de una sub-área."""
+    ejecutar_sql(
+        motor,
+        "INSERT INTO areas (id, empresa_id, codigo, nombre, area_superior_id) VALUES"
+        " (:adm, :c, 'ADM', 'Administración', NULL), (:nom, :c, 'NOM', 'Nómina', :adm)",
+        adm=ADMINISTRACION, nom=NOMINA, c=EMPRESA_C,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO centros (empresa_id, codigo, nombre, tipo, area_id, activo)"
+        " VALUES (:c, 'CC-2600', 'CC-2600', 'ESPECIFICO', :nom, true)",
+        c=EMPRESA_C, nom=NOMINA,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO accesos (usuario_id, empresa_id, rol_id)"
+        " SELECT :r, :c, id FROM roles WHERE codigo = 'responsable'",
+        r=RESPONSABLE, c=EMPRESA_C,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO accesos_areas (acceso_id, empresa_id, area_id)"
+        " SELECT id, :c, :adm FROM accesos WHERE usuario_id = :r AND empresa_id = :c",
+        r=RESPONSABLE, c=EMPRESA_C, adm=ADMINISTRACION,
+    )

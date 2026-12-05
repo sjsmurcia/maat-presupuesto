@@ -1,7 +1,7 @@
 """Las bases de reparto y sus versiones por ejercicio (decisiones 44, 79, 84 y 87)."""
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
@@ -17,6 +17,7 @@ from backend.db.modelos import (
 )
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
+from backend.lineas import areas_visibles
 from backend.permisos import requiere_permiso
 from presupuesto.clasificacion import TipoCeco
 from presupuesto.meses import MESES
@@ -47,15 +48,56 @@ class VigenciaNueva(BaseModel):
 
 
 @rutas_de_las_bases.get("/bases")
-def listar_bases(empresa_id: uuid.UUID, anio: int, sesion: ReglasVer) -> list[dict[str, Any]]:
-    """Cada base con sus versiones del ejercicio, vigentes y reemplazadas (decisión 79)."""
+def listar_bases(
+    empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: ReglasVer
+) -> list[dict[str, Any]]:
+    """Cada base con sus versiones del ejercicio, vigentes y reemplazadas (decisión 79).
+
+    Cada uno ve las que tienen valor para sus centros, con los valores de todos (decisión 87).
+    """
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     versiones = _versiones_por_base(sesion, ejercicio)
+    visibles = centros_visibles(sesion, usuario, empresa_id)
+    centros = centros_por_base(sesion, ejercicio)
     consulta = select(BaseDeReparto).where(BaseDeReparto.empresa_id == empresa_id)
     return [
         {"id": str(base.id), "nombre": base.nombre, "versiones": versiones.get(base.id, [])}
         for base in sesion.scalars(consulta.order_by(BaseDeReparto.nombre))
+        if tiene_alguno_de(centros.get(base.id, set()), visibles)
     ]
+
+
+def centros_visibles(
+    sesion: Session, usuario: uuid.UUID, empresa_id: uuid.UUID
+) -> frozenset[str] | None:
+    """Los centros de las áreas del usuario y sus sub-áreas, como el año anterior (67).
+
+    None si no tiene áreas y las ve todas: un conjunto vacío sería no ver nada.
+    """
+    areas = areas_visibles(sesion, usuario, empresa_id)
+    if not areas:
+        return None
+    consulta = select(Centro.codigo).where(
+        Centro.empresa_id == empresa_id, Centro.area_id.in_(areas)
+    )
+    return frozenset(sesion.scalars(consulta))
+
+
+def tiene_alguno_de(centros: Iterable[str], visibles: frozenset[str] | None) -> bool:
+    return visibles is None or not visibles.isdisjoint(centros)
+
+
+def centros_por_base(sesion: Session, ejercicio: Ejercicio) -> dict[uuid.UUID, set[str]]:
+    """Los centros con valor en alguna versión de cada base en el ejercicio."""
+    consulta = (
+        select(VigenciaDeBase.base_id, ValorDeBase.centro)
+        .join(ValorDeBase, ValorDeBase.vigencia_id == VigenciaDeBase.id)
+        .where(VigenciaDeBase.ejercicio_id == ejercicio.id)
+    )
+    por_base: dict[uuid.UUID, set[str]] = {}
+    for base_id, centro in sesion.execute(consulta):
+        por_base.setdefault(base_id, set()).add(centro)
+    return por_base
 
 
 @rutas_de_las_bases.post("/bases", status_code=201)
