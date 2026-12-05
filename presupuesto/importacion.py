@@ -1,0 +1,41 @@
+"""Las filas del archivo del presupuesto: cuáles entran al borrador y cuáles tienen error."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+
+from presupuesto.clasificacion import TipoCeco
+from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
+
+# Una línea es la misma si coinciden cuenta, descripción y responsable (decisión 35).
+Clave = tuple[str, str, str]
+
+
+@dataclass(frozen=True)
+class FilaDelPresupuesto:
+    numero: int  # la fila del archivo, para que el error diga dónde está
+    cuenta: str
+    descripcion: str
+    responsable: str  # el código del área (decisión 49)
+    generico: str | None  # solo en la línea de un gasto compartido (decisión 29)
+    montos: tuple[Decimal, ...]  # de enero a diciembre (decisión 56)
+
+
+@dataclass(frozen=True)
+class LecturaDelPresupuesto:
+    lineas: tuple[FilaDelPresupuesto, ...]
+    errores: tuple[ErrorDeFila, ...]
+
+
+def leer_presupuesto(
+    filas: Sequence[FilaDelPresupuesto],
+    cuentas: Mapping[str, CuentaDelCatalogo],
+    areas: Mapping[str, bool],  # código → está activa (decisión 58)
+    centros: Mapping[str, TipoCeco],
+    existentes: frozenset[Clave],  # las líneas que ya tiene el borrador
+) -> LecturaDelPresupuesto:
+    """Valida cada fila contra el catálogo y el borrador, con las reglas de la captura a mano.
+
+    Junta los errores de todas las filas: que no entre ninguna si hay alguno lo decide la API (40).
+    """
+    raise NotImplementedError
