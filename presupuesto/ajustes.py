@@ -2,7 +2,7 @@
 
 import enum
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from presupuesto.cuentas import Naturaleza
@@ -11,7 +11,9 @@ LineaYMes = tuple[str, int]  # una línea de detalle en un mes del ejercicio
 
 
 class TipoDeAjuste(enum.StrEnum):
-    TRASLADO = "TRASLADO"  # mueve entre líneas o meses sin cambiar el total (decisión 111)
+    TRASLADO = (
+        "TRASLADO"  # mueve entre líneas o meses sin cambiar el total (decisión 111)
+    )
     AUMENTO = "AUMENTO"
     REBAJA = "REBAJA"
 
@@ -61,9 +63,22 @@ def validar_cuatro_ojos(registrado_por: str, usuario: str) -> None:
         raise ValueError("Quien registró el ajuste no lo puede aprobar ni rechazar")
 
 
+_TIPO_AL_REVES: dict[TipoDeAjuste, TipoDeAjuste] = {
+    TipoDeAjuste.TRASLADO: TipoDeAjuste.TRASLADO,
+    TipoDeAjuste.AUMENTO: TipoDeAjuste.REBAJA,
+    TipoDeAjuste.REBAJA: TipoDeAjuste.AUMENTO,
+}
+
+
 def ajuste_al_reves(ajuste: Ajuste) -> Ajuste:
     """El ajuste que anula a uno aprobado; pasa por la misma aprobación (decisiones 115 y 116)."""
-    raise NotImplementedError
+    if ajuste.estado != EstadoDelAjuste.APROBADO:
+        raise ValueError("Solo se anula un ajuste aprobado")
+    movimientos = tuple(
+        replace(movimiento, monto=-movimiento.monto)
+        for movimiento in ajuste.movimientos
+    )
+    return Ajuste(_TIPO_AL_REVES[ajuste.tipo], movimientos)
 
 
 def calcular_vigente(
