@@ -249,3 +249,35 @@ def test_crear_regla_con_un_pedazo_por_base_que_no_sirve_devuelve_422(
     respuesta = _crear_regla(con_catalogo, _regla(fijos=[], pedazos=[pedazo]))
     # Assert
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def _reglas(
+    cliente: TestClient, usuario: uuid.UUID = ANALISTA, empresa: uuid.UUID = EMPRESA_C
+) -> Response:
+    return cliente.get(
+        f"/api/empresas/{empresa}/ejercicios/2027/reglas", headers=encabezado_de(usuario)
+    )
+
+
+def test_listar_reglas_trae_las_vigentes_y_las_reemplazadas_con_sus_pedazos(
+    con_catalogo: TestClient,
+) -> None:
+    # Arrange: dos versiones del mismo mes; la nueva reparte por algunos destinos de una base
+    _crear_regla(con_catalogo, _regla())
+    pedazos = [_por_base(_empleados(con_catalogo), False, ["CC-1600", "CC-1700"])]
+    nueva = _crear_regla(con_catalogo, _regla(fijos=[], pedazos=pedazos)).json()
+    # Act
+    reglas = _reglas(con_catalogo).json()
+    # Assert: en el mismo mes la vigente primero, y la anterior se sigue viendo (decisión 79)
+    assert reglas[0] == nueva
+    assert reglas[1]["reemplazada_en"] is not None
+    assert (reglas[1]["fijos"], reglas[1]["pedazos"]) == (_regla()["fijos"], _regla()["pedazos"])
+
+
+def test_listar_reglas_lo_puede_quien_ve_el_tablero(cliente: TestClient, motor: Engine) -> None:
+    # Arrange: el responsable tiene tablero.ver, pero no reglas.editar (decisión 87)
+    ejecutar_sql(motor, "INSERT INTO ejercicios (empresa_id, anio) VALUES (:d, 2027)", d=EMPRESA_D)
+    # Act
+    respuesta = _reglas(cliente, usuario=RESPONSABLE, empresa=EMPRESA_D)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (200, [])

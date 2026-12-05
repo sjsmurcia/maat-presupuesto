@@ -1,7 +1,7 @@
 """Las reglas de distribución: un genérico y una cuenta, por versiones (42, 43 y 79)."""
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 import presupuesto.distribucion as distribucion
 from backend.auth import UsuarioActual
-from backend.bases import ReglasEditar, centros_activos, error_del_receptor
+from backend.bases import ReglasEditar, ReglasVer, centros_activos, error_del_receptor
 from backend.db.modelos import (
     BaseDeReparto, Cuenta, DestinoDePedazo, Ejercicio, FijoDeRegla, PedazoDeRegla, Regla,
     Usuario,
@@ -54,6 +54,50 @@ class ReglaNueva(BaseModel):
     mes_desde: int = Field(ge=1, le=MESES)
     fijos: list[FijoNuevo] = []
     pedazos: list[PedazoNuevo]
+
+
+@rutas_de_las_reglas.get("")
+def listar_reglas(empresa_id: uuid.UUID, anio: int, sesion: ReglasVer) -> list[dict[str, Any]]:
+    """Por genérico, cuenta y mes; en el mismo mes, la vigente primero (decisión 79)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    consulta = (
+        select(Regla, Usuario.email)
+        .join(Usuario, Usuario.id == Regla.creada_por)
+        .where(Regla.ejercicio_id == ejercicio.id)
+        .order_by(Regla.generico, Regla.cuenta, Regla.mes_desde, Regla.creada_en.desc())
+    )
+    filas = sesion.execute(consulta).all()
+    fijos, pedazos, destinos = _partes(sesion, [regla.id for regla, _ in filas])
+    return [
+        regla_a_json(regla, email, fijos.get(regla.id, []), pedazos.get(regla.id, []), destinos)
+        for regla, email in filas
+    ]
+
+
+def _partes(sesion: Session, ids: list[uuid.UUID]) -> tuple[
+    dict[uuid.UUID, list[FijoDeRegla]], dict[uuid.UUID, list[PedazoDeRegla]],
+    dict[uuid.UUID, list[str]],
+]:
+    """Los fijos y los pedazos de cada regla, y los destinos de cada pedazo."""
+    fijos = sesion.scalars(select(FijoDeRegla).where(FijoDeRegla.regla_id.in_(ids)))
+    pedazos = list(sesion.scalars(select(PedazoDeRegla).where(PedazoDeRegla.regla_id.in_(ids))))
+    consulta = (
+        select(DestinoDePedazo)
+        .where(DestinoDePedazo.pedazo_id.in_([pedazo.id for pedazo in pedazos]))
+        .order_by(DestinoDePedazo.centro)
+    )
+    destinos: dict[uuid.UUID, list[str]] = {}
+    for destino in sesion.scalars(consulta):
+        destinos.setdefault(destino.pedazo_id, []).append(destino.centro)
+    por_regla = _agrupar(pedazos, lambda pedazo: pedazo.regla_id)
+    return _agrupar(fijos, lambda fijo: fijo.regla_id), por_regla, destinos
+
+
+def _agrupar[T](filas: Iterable[T], llave: Callable[[T], uuid.UUID]) -> dict[uuid.UUID, list[T]]:
+    grupos: dict[uuid.UUID, list[T]] = {}
+    for fila in filas:
+        grupos.setdefault(llave(fila), []).append(fila)
+    return grupos
 
 
 @rutas_de_las_reglas.post("", status_code=201)
