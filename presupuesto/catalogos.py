@@ -1,9 +1,9 @@
-"""Las filas de las plantillas de áreas y de centros, revisadas contra lo que ya existe (39)."""
+"""Las filas de las plantillas de los catálogos, revisadas contra lo que ya existe (39)."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from presupuesto.real import ErrorDeFila
+from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,16 @@ class FilaDeCentro:
     superior: str | None  # el código del centro superior (decisión 8)
     tipo: str
     area: str  # el código de su área (decisiones 26 y 49)
+
+
+@dataclass(frozen=True)
+class FilaDeCuenta:
+    numero: int
+    codigo: str
+    nombre: str
+    superior: str | None  # el código de su cuenta superior
+    naturaleza: str
+    es_detalle: bool
 
 
 @dataclass(frozen=True)
@@ -56,5 +66,15 @@ def buscar_errores_de_centros(
     """Un error por fila, en el orden de las filas, contra los centros y las áreas, por código.
 
     Un centro inactivo sigue ocupando su código; lo inactivo no recibe centros nuevos (120).
+    """
+    raise NotImplementedError
+
+
+def buscar_errores_de_cuentas(
+    filas: Sequence[FilaDeCuenta], existentes: Mapping[str, CuentaDelCatalogo]
+) -> tuple[ErrorDeFila, ...]:
+    """Un error por fila, en el orden de las filas, contra las cuentas que ya existen, por código.
+
+    Su superior, del archivo o de las que ya existen, es de grupo y de su naturaleza (122).
     """
     raise NotImplementedError
