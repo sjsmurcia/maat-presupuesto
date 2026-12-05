@@ -1,0 +1,50 @@
+"""Cuándo un área o un centro se inactiva sin dejar a medias un cierre (decisiones 123 y 124)."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from presupuesto.catalogos import AreaDelCatalogo, CentroDelCatalogo
+
+
+@dataclass(frozen=True)
+class VersionDeRegla:
+    anio: int
+    generico: str
+    cuenta: str
+    mes_desde: int
+    receptores: frozenset[str]  # los centros de sus montos fijos, de sus pedazos y sus destinos
+    # los centros que reciben por «toda la base», con el nombre de esa base (80)
+    por_base: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class LineaConGenerico:
+    anio: int
+    cuenta: str
+    descripcion: str
+    responsable: str  # el código de su área
+    generico: str
+
+
+def validar_inactivacion_del_area(
+    codigo: str, areas: Mapping[str, AreaDelCatalogo], centros: Mapping[str, CentroDelCatalogo]
+) -> None:
+    """Lanza ValueError si el área todavía tiene centros o sub-áreas activos, y los nombra.
+
+    Sus líneas no la detienen: se quedan, como las de una cuenta inactiva (58 y 123).
+    """
+    raise NotImplementedError
+
+
+def validar_inactivacion_del_centro(
+    codigo: str,
+    centros: Mapping[str, CentroDelCatalogo],
+    reglas: Sequence[VersionDeRegla],
+    lineas: Sequence[LineaConGenerico],
+) -> None:
+    """Lanza ValueError si el centro tiene sub-centros activos o está en una regla o una línea.
+
+    Recibe las versiones por aplicar y las líneas con algún mes abierto (124); quien recibe
+    por toda la base está en la regla (80). El rechazo nombra lo que lo detiene.
+    """
+    raise NotImplementedError
