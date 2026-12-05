@@ -46,13 +46,13 @@ def _fila(numero: int, celdas: Celdas) -> FilaDelPresupuesto:
 
 
 def _monto(valor: Celda, mes: str) -> Decimal:
+    """Un mes vacío vale cero (decisión 126), como un lado vacío en el archivo del real (75)."""
     try:
         monto = numero_de_la_celda(valor)
     except ValueError as error:
         raise ValueError(f"El monto de {mes} «{error}» no es un número") from error
     if monto is None:
-        # Si un mes vacío vale cero no está decidido: mientras, falta el monto.
-        raise ValueError(f"Falta el monto de {mes}")
+        return Decimal("0.00")
     if abs(monto) >= TOPE:
         raise ValueError(f"El monto de {mes} tiene más de 12 cifras enteras")
     return monto
