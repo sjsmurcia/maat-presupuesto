@@ -1,4 +1,4 @@
-"""Las filas de las plantillas de áreas y de centros, revisadas contra lo que ya existe (39)."""
+"""Las filas de las plantillas de los catálogos, revisadas contra lo que ya existe (39)."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -24,6 +24,16 @@ class FilaDeCentro:
     area: str  # el código de su área (decisiones 26 y 49)
 
 
+@dataclass(frozen=True)
+class FilaDeCuenta:
+    numero: int
+    codigo: str
+    nombre: str
+    superior: str | None  # el código de su cuenta superior
+    naturaleza: str
+    es_detalle: bool
+
+
 def buscar_errores_de_areas(
     filas: Sequence[FilaDeArea], existentes: Mapping[str, str]
 ) -> tuple[ErrorDeFila, ...]:
@@ -41,4 +51,11 @@ def buscar_errores_de_centros(
 
     La API decide qué áreas y qué centros pueden recibir uno nuevo: la regla no sabe de activos.
     """
+    raise NotImplementedError
+
+
+def buscar_errores_de_cuentas(
+    filas: Sequence[FilaDeCuenta], existentes: frozenset[str]
+) -> tuple[ErrorDeFila, ...]:
+    """Un error por fila, en el orden de las filas, contra los códigos de cuentas que ya existen."""
     raise NotImplementedError
