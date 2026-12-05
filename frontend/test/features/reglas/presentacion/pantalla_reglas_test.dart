@@ -121,6 +121,32 @@ void main() {
     expect(find.text('Todavía no hay reglas en 2026'), findsOneWidget);
   });
 
+  testWidgets('un responsable sin reglas lee que no hay para sus áreas', (
+    tester,
+  ) async {
+    // Act: la API solo le manda las reglas que reparten a sus áreas (D87).
+    await _abrir(
+      tester,
+      respuestas: {_rutaDeLasReglas: <Object?>[], _rutaDeLasBases: <Object?>[]},
+      empresa: const EmpresaElegida(
+        id: idEmpresaDemo,
+        nombre: 'Empresa Demo',
+        permisos: {'tablero.ver'},
+        areas: ['area-ventas'],
+        ejercicioActual: anioDemo,
+        mesAbierto: mesAbiertoDemo,
+        estadoPresupuesto: 'BORRADOR',
+      ),
+    );
+
+    // Assert
+    expect(
+      find.text('No hay reglas que repartan a tus áreas en 2026'),
+      findsOneWidget,
+    );
+    expect(find.text('Todavía no hay reglas en 2026'), findsNothing);
+  });
+
   testWidgets('un error de la API se muestra con su mensaje tal cual', (
     tester,
   ) async {
@@ -139,7 +165,7 @@ void main() {
     expect(find.text(mensaje), findsOneWidget);
   });
 
-  testWidgets('sin ejercicio lo dice en vez de llamar a la API', (
+  testWidgets('sin ejercicio dice que todavía no hay ejercicio', (
     tester,
   ) async {
     // Act
