@@ -1,5 +1,5 @@
 """La foto del cierre de un mes: lo presupuestado y lo real repartidos con las reglas de ese
-mes (decisiones 12, 21, 45, 46, 82, 97 y 99)."""
+mes (decisiones 12, 21, 45, 46, 82, 97, 99, 102 y 103)."""
 
 import uuid
 from collections.abc import Iterator
@@ -133,7 +133,7 @@ def con_el_mes(cliente: TestClient, motor: Engine) -> Iterator[TestClient]:
         cliente, "CC-1910",
         [
             {"porcentaje": "50", "base_id": metros, "toda_la_base": True},
-            # CC-2200 no tiene valor en la base: no recibe (decisión 80)
+            # CC-2200 no tiene valor en la base: no recibe (decisión 102)
             {"porcentaje": "50", "base_id": metros, "destinos": ["CC-1600", "CC-2100", "CC-2200"]},
         ],
     )
@@ -254,7 +254,7 @@ def test_ver_cierre_no_deja_fila_ni_aviso_de_lo_que_suma_cero_en_el_mes(
     _crear_linea(con_el_mes, "Mantenimiento", "0.00", generico="CC-1930")
     # Act
     cierre = _ver_cierre(con_el_mes).json()
-    # Assert: sin monto no hay nada que repartir ni un fijo que no alcance
+    # Assert: sin monto no hay nada que repartir ni un fijo que no alcance (decisión 103)
     assert [fila for fila in cierre["filas"] if fila["origen"] == "CC-1930"] == []
     assert [aviso["generico"] for aviso in cierre["avisos"]] == ["CC-1920"]
 

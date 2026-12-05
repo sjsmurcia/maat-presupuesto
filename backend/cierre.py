@@ -1,6 +1,6 @@
 """La foto del cierre de un mes: lo presupuestado y lo real, repartidos con las reglas de ese mes.
 
-El borde arma los datos y el dominio reparte (decisiones 12, 21, 45, 82, 97 y 99).
+El borde arma los datos y el dominio reparte (decisiones 12, 21, 45, 82, 97, 99, 102 y 103).
 """
 
 import uuid
@@ -91,7 +91,7 @@ def calcular_la_foto(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[Fi
 
 
 def _real_del_mes(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[Any]:
-    """Los movimientos de la carga vigente del mes, sumados por cuenta y centro (decisión 41)."""
+    """La carga vigente del mes sumada por cuenta y centro (41), sin lo que suma cero (103)."""
     total = func.sum(MovimientoReal.monto)
     consulta = (
         select(MovimientoReal.cuenta, MovimientoReal.centro, total)
@@ -107,7 +107,10 @@ def _real_del_mes(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[Any]:
 def _presupuesto_del_mes(
     sesion: Session, ejercicio: Ejercicio, mes: int, por: Any, condicion: ColumnElement[bool]
 ) -> list[Any]:
-    """Los montos del mes de las líneas que cumplen la condición, por cuenta y `por`."""
+    """Los montos del mes de las líneas que cumplen la condición, por cuenta y `por`.
+
+    Lo que suma cero no deja fila (decisión 103).
+    """
     total = func.sum(Monto.monto)
     consulta = (
         select(Linea.cuenta, por, total)
@@ -206,7 +209,7 @@ def _regla_del_dominio(
     fijos: Sequence[FijoDeRegla], pedazos: Sequence[PedazoDeRegla],
     destinos: Mapping[uuid.UUID, list[str]], valores: Mapping[uuid.UUID, dict[str, Decimal]],
 ) -> distribucion.Regla | None:
-    """None si un pedazo se queda sin valores de su base ese mes (decisión 82)."""
+    """None si un pedazo se queda sin valores de su base ese mes (decisiones 82 y 102)."""
     en_orden = sorted(pedazos, key=lambda pedazo: pedazo.orden)
     convertidos = [_pedazo_del_dominio(p, destinos.get(p.id, []), valores) for p in en_orden]
     completos = tuple(pedazo for pedazo in convertidos if pedazo is not None)
@@ -219,7 +222,10 @@ def _regla_del_dominio(
 def _pedazo_del_dominio(
     pedazo: PedazoDeRegla, destinos: list[str], valores: Mapping[uuid.UUID, dict[str, Decimal]]
 ) -> distribucion.Pedazo | None:
-    """Entero a un centro, o con los valores de su base ese mes: toda o sus destinos (80)."""
+    """Entero a un centro, o con los valores de su base ese mes: toda o sus destinos (80).
+
+    Un destino que no está en la versión de ese mes no recibe nada (decisión 102).
+    """
     if pedazo.centro is not None:
         entero = (distribucion.Receptor(pedazo.centro, UNO),)
         return distribucion.Pedazo(pedazo.porcentaje, entero)
