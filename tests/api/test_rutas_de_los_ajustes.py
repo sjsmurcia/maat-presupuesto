@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import Engine, text
 
+from backend.ajustes import LINEA_O_LINEA_NUEVA
 from backend.errores import DATOS_INVALIDOS
 from tests.api.datos_de_prueba import (
     ANALISTA,
@@ -99,8 +100,8 @@ def test_registrar_ajuste_traslado_queda_pendiente_con_sus_movimientos(
         "aprobado_por": None, "aprobado_en": None,
         "rechazado_por": None, "rechazado_en": None, "motivo_del_rechazo": None,
         "movimientos": [
-            {"linea_id": str(SERVIDORES), "mes": 3, "monto": "-300.00"},
-            {"linea_id": str(CORREO), "mes": 3, "monto": "300.00"},
+            {"linea_id": str(SERVIDORES), "mes": 3, "monto": "-300.00", "linea_nueva": None},
+            {"linea_id": str(CORREO), "mes": 3, "monto": "300.00", "linea_nueva": None},
         ],
     }
 
@@ -387,8 +388,8 @@ def test_anular_ajuste_aprobado_registra_el_ajuste_al_reves_pendiente_y_ligado(
         "TRASLADO", "PENDIENTE", ajuste_id, "Se registró dos veces",
     )
     assert al_reves["movimientos"] == [
-        {"linea_id": str(SERVIDORES), "mes": 3, "monto": "300.00"},
-        {"linea_id": str(CORREO), "mes": 3, "monto": "-300.00"},
+        {"linea_id": str(SERVIDORES), "mes": 3, "monto": "300.00", "linea_nueva": None},
+        {"linea_id": str(CORREO), "mes": 3, "monto": "-300.00", "linea_nueva": None},
     ]
 
 
@@ -530,3 +531,146 @@ def test_ver_cierre_del_mes_abierto_reparte_lo_compartido_con_el_vigente(
     filas = _filas_de_marzo(con_el_presupuesto)
     # Assert: el reparto de un gasto compartido usa el vigente (decisión 118)
     assert ("5204", str(TI), "CC-1920", "CENTRALIZADO", "2250.00") in filas
+
+
+RESPALDO = {"cuenta": "5204", "descripcion": "Respaldo", "area_id": str(TI)}  # aún no existe
+A_UNA_LINEA_NUEVA = [
+    {"linea_id": str(SERVIDORES), "mes": 3, "monto": "-250.00"},
+    {"linea_nueva": RESPALDO, "mes": 3, "monto": "250.00"},
+]
+
+
+def registrar_movimientos(
+    cliente: TestClient, tipo: str, movimientos: list[dict[str, Any]]
+) -> Response:
+    cuerpo = {"tipo": tipo, "motivo": "Respaldo de los servidores", "movimientos": movimientos}
+    return cliente.post(AJUSTES, json=cuerpo, headers=encabezado_de(ANALISTA))
+
+
+def _contar_lineas(motor: Engine) -> int:
+    with motor.connect() as conexion:
+        return conexion.scalar(text("SELECT count(*) FROM lineas"))
+
+
+def test_registrar_ajuste_con_una_linea_nueva_queda_pendiente_sin_crearla(
+    con_el_presupuesto: TestClient, motor: Engine,
+) -> None:
+    # Act
+    respuesta = registrar_movimientos(con_el_presupuesto, "TRASLADO", A_UNA_LINEA_NUEVA)
+    # Assert: la línea nace al aprobar, y un rechazo no deja nada (decisiones 114 y 116)
+    assert respuesta.status_code == 201, respuesta.json()
+    assert respuesta.json()["movimientos"][1] == {
+        "linea_id": None, "mes": 3, "monto": "250.00",
+        "linea_nueva": {**RESPALDO, "generico": None},
+    }
+    assert _contar_lineas(motor) == 3
+
+
+def test_aprobar_ajuste_con_una_linea_nueva_la_crea_con_original_en_cero_y_su_vigente(
+    con_el_presupuesto: TestClient, motor: Engine,
+) -> None:
+    # Arrange
+    registrado = registrar_movimientos(con_el_presupuesto, "TRASLADO", A_UNA_LINEA_NUEVA)
+    ajuste_id = registrado.json()["id"]
+    # Act
+    respuesta = revisar(con_el_presupuesto, "aprobar", ajuste_id)
+    # Assert: el movimiento apunta a la línea creada por el ajuste (decisión 114)
+    assert respuesta.status_code == 200, respuesta.json()
+    linea_id = uuid.UUID(respuesta.json()["movimientos"][1]["linea_id"])
+    with motor.connect() as conexion:
+        creada_por = conexion.scalar(
+            text("SELECT creada_por_ajuste_id FROM lineas WHERE id = :id"), {"id": linea_id}
+        )
+    assert str(creada_por) == ajuste_id
+    respaldo = _linea_de_la_vista(con_el_presupuesto, linea_id)
+    assert (respaldo["total"], respaldo["vigente"]["total"]) == ("0.00", "250.00")
+
+
+@pytest.mark.parametrize(
+    ("propuesta", "codigo", "mensaje"),
+    [
+        ({**RESPALDO, "descripcion": "Servidores"}, 409, "Ya hay una línea 5204 «Servidores»"),
+        ({**RESPALDO, "cuenta": "9999"}, 422, "La cuenta 9999 no está en el catálogo"),
+        ({**RESPALDO, "generico": "CC-9999"}, 422, "El centro CC-9999 no es un genérico"),
+    ],
+)
+def test_registrar_ajuste_con_una_linea_nueva_que_no_pasa_la_captura_da_error(
+    con_el_presupuesto: TestClient, propuesta: dict[str, Any], codigo: int, mensaje: str,
+) -> None:
+    # Act: lleva las validaciones de la captura (decisiones 35 y 114)
+    respuesta = registrar_movimientos(
+        con_el_presupuesto, "AUMENTO", [{"linea_nueva": propuesta, "mes": 3, "monto": "250.00"}]
+    )
+    # Assert
+    assert respuesta.status_code == codigo
+    assert mensaje in respuesta.json()["mensaje"]
+
+
+def test_aprobar_ajuste_con_una_linea_nueva_de_un_area_que_se_inactivo_da_422_y_no_la_crea(
+    con_el_presupuesto: TestClient, motor: Engine,
+) -> None:
+    # Arrange: TI se inactivó después del registro
+    registrado = registrar_movimientos(con_el_presupuesto, "TRASLADO", A_UNA_LINEA_NUEVA)
+    ajuste_id = registrado.json()["id"]
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE id = :ti", **IDS)
+    # Act
+    respuesta = revisar(con_el_presupuesto, "aprobar", ajuste_id)
+    # Assert: al aprobar se valida otra vez como en la captura (decisiones 58 y 114)
+    assert respuesta.status_code == 422
+    assert "El área TI está inactiva" in respuesta.json()["mensaje"]
+    assert _contar_lineas(motor) == 3
+
+
+def test_aprobar_el_segundo_ajuste_que_propone_la_misma_linea_nueva_da_409(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange: el primero ya la creó
+    primero, segundo = (
+        registrar_movimientos(con_el_presupuesto, "TRASLADO", A_UNA_LINEA_NUEVA).json()["id"]
+        for _ in range(2)
+    )
+    revisar(con_el_presupuesto, "aprobar", primero)
+    # Act
+    respuesta = revisar(con_el_presupuesto, "aprobar", segundo)
+    # Assert: una línea repetida es un error (decisión 35)
+    assert respuesta.status_code == 409
+    assert "Ya hay una línea 5204 «Respaldo»" in respuesta.json()["mensaje"]
+
+
+@pytest.mark.parametrize(
+    "movimiento",
+    [
+        {"linea_id": str(SERVIDORES), "linea_nueva": RESPALDO, "mes": 3, "monto": "250.00"},
+        {"mes": 3, "monto": "250.00"},
+    ],
+)
+def test_registrar_ajuste_con_un_movimiento_con_las_dos_lineas_o_ninguna_da_422(
+    con_el_presupuesto: TestClient, movimiento: dict[str, Any],
+) -> None:
+    # Act
+    respuesta = registrar_movimientos(con_el_presupuesto, "AUMENTO", [movimiento])
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": LINEA_O_LINEA_NUEVA}
+
+
+def test_registrar_ajuste_con_la_misma_linea_nueva_con_dos_genericos_da_422(
+    con_el_presupuesto: TestClient, motor: Engine,
+) -> None:
+    # Arrange
+    ejecutar_sql(
+        motor,
+        "INSERT INTO centros (empresa_id, codigo, nombre, tipo, area_id)"
+        " VALUES (:c, 'CC-1920', 'Nube', 'GENERICO', :ti)",
+        **IDS,
+    )
+    movimientos = [
+        {"linea_nueva": RESPALDO, "mes": 3, "monto": "100.00"},
+        {"linea_nueva": {**RESPALDO, "generico": "CC-1920"}, "mes": 4, "monto": "100.00"},
+    ]
+    # Act
+    respuesta = registrar_movimientos(con_el_presupuesto, "AUMENTO", movimientos)
+    # Assert
+    assert respuesta.status_code == 422
+    mensaje = "La línea nueva 5204 «Respaldo» de TI viene con dos genéricos distintos"
+    assert respuesta.json() == {"mensaje": mensaje}
