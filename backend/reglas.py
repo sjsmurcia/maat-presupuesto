@@ -30,11 +30,9 @@ from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.lineas import dinero_a_texto
 from presupuesto.clasificacion import TipoCeco
-from presupuesto.cuentas import Naturaleza
+from presupuesto.cuentas import Naturaleza, se_reparte
 from presupuesto.meses import MESES
 
-# Los ingresos no se reparten: van a los CeBe (decisión 85).
-SE_REPARTEN = frozenset({Naturaleza.GASTO, Naturaleza.COSTO})
 UNO = Decimal(1)
 UNO_DE_LOS_DOS = "Un pedazo va entero a un centro o se reparte por una base: uno de los dos"
 
@@ -190,7 +188,7 @@ def _validar_cuenta(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> None
     cuenta = sesion.get(Cuenta, (empresa_id, codigo))
     if cuenta is None:
         raise ErrorDeLaApi(422, f"La cuenta {codigo} no está en el catálogo")
-    if not (cuenta.es_detalle and cuenta.activa and cuenta.naturaleza in SE_REPARTEN):
+    if not se_reparte(Naturaleza(cuenta.naturaleza), cuenta.es_detalle, cuenta.activa):
         mensaje = "no se reparte: tiene que ser de gasto o de costo, de detalle y activa"
         raise ErrorDeLaApi(422, f"La cuenta {codigo} {mensaje}")
 

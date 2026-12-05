@@ -27,6 +27,7 @@ CENTROS = (
     ("CC-1800", "ESPECIFICO", False),
     ("CC-1900", "GENERICO", True),
     ("CC-1950", "GENERICO", False),
+    ("CC-4100", "CEBE", True),
 )
 NO_SE_REPARTE = "no se reparte: tiene que ser de gasto o de costo, de detalle y activa"
 
@@ -131,6 +132,12 @@ def test_crear_regla_de_un_mes_anterior_no_toca_las_siguientes(
         ({"cuenta": "5"}, f"La cuenta 5 {NO_SE_REPARTE}"),
         ({"cuenta": "5299"}, f"La cuenta 5299 {NO_SE_REPARTE}"),
         ({"fijos": [{"centro": "CC-1900", "monto": "1.00"}]}, f"El centro CC-1900 {NO_RECIBE}"),
+        # un CeBe es de ingresos y no recibe, ni en un fijo ni en un pedazo (decisión 91)
+        ({"fijos": [{"centro": "CC-4100", "monto": "1.00"}]}, f"El centro CC-4100 {NO_RECIBE}"),
+        (
+            {"pedazos": [{"porcentaje": "100", "centro": "CC-4100"}]},
+            f"El centro CC-4100 {NO_RECIBE}",
+        ),
         (
             {"pedazos": [{"porcentaje": "100", "centro": "CC-1800"}]},
             "El centro CC-1800 no existe o está inactivo",
