@@ -8,6 +8,7 @@ from backend.auth import rutas_de_auth
 from backend.bases import rutas_de_las_bases
 from backend.bases_por_archivo import rutas_de_las_bases_por_archivo
 from backend.cargas_del_real import rutas_del_real
+from backend.cierre import rutas_del_cierre
 from backend.cuentas import rutas_de_cuentas
 from backend.ejercicios import rutas_de_ejercicios
 from backend.empresas import rutas_de_empresas
@@ -41,4 +42,5 @@ api.include_router(rutas_del_real)
 api.include_router(rutas_de_las_bases)
 api.include_router(rutas_de_las_bases_por_archivo)
 api.include_router(rutas_de_las_reglas)
+api.include_router(rutas_del_cierre)
 app.include_router(api)
