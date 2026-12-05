@@ -6,13 +6,18 @@ import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
+import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/features/centros/aplicacion/catalogo_de_centros.dart';
 import 'package:maat_presupuesto/features/centros/aplicacion/ordenar_en_arbol.dart';
+import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 
 const _sangriaPorNivel = 16.0;
+const _separacion = 12.0;
 // Los 8 del borde más los 24 que el lienzo reserva para la flecha del árbol.
 const _inicioDelArbol = 32.0;
+const _altoDePestana = 38.0;
+const _rellenoDePestana = EdgeInsets.symmetric(horizontal: 14);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
 const _margenDeLaTabla = EdgeInsets.fromLTRB(24, 12, 24, 0);
 const _notaDeCentros =
@@ -21,6 +26,20 @@ const _notaDeCentros =
     'un genérico reparte cada gasto con su regla (una por gasto) y un '
     'institucional no se reparte por política. En un genérico, el área '
     'responsable es el dueño: explica el gasto compartido si se dispara.';
+const _notaDeAreas =
+    'Las áreas son un árbol aparte del de centros: los totales suben por aquí '
+    'y reorganizar los centros no mueve a nadie de área. Cada CeCo pertenece '
+    'a una sola área y el área sale del CeCo, no se digita en el asiento. '
+    'Cualquier área, de cualquier nivel, puede tener CeCos y presupuestar.';
+
+// El tipo de cada centro con su chip (decisión 10). Un tipo que no está
+// aquí se muestra tal cual, en un chip de contorno.
+const Map<String, EstadoChip> _chipsDeTipo = {
+  'ESPECIFICO': EstadoChip.especifico,
+  'GENERICO': EstadoChip.generico,
+  'INSTITUCIONAL': EstadoChip.institucional,
+  'CEBE': EstadoChip.cebe,
+};
 
 typedef _Columna<T> = (
   String titulo,
@@ -29,8 +48,8 @@ typedef _Columna<T> = (
   Widget Function(EnArbol<T> fila) celda,
 );
 
-/// Los centros y las áreas, de solo lectura: importar, crear y editar
-/// todavía no están en la API.
+/// Los centros y las áreas, en dos pestañas y de solo lectura: importar,
+/// crear y editar todavía no están en la API.
 class PantallaCentros extends StatelessWidget {
   const PantallaCentros({super.key});
 
@@ -47,20 +66,84 @@ class _Catalogo extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalogo = ref.watch(catalogoDeCentrosProvider(empresa.id));
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const MaatCabecera(titulo: 'Centros y áreas'),
+          Expanded(
+            child: switch (catalogo) {
+              AsyncData(:final value) => _Pestanas(value),
+              _ => const Align(
+                alignment: Alignment.topCenter,
+                child: LinearProgressIndicator(),
+              ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pestanas extends StatelessWidget {
+  const _Pestanas(this.catalogo);
+
+  final CatalogoDeCentros catalogo;
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MaatCabecera(titulo: 'Centros y áreas'),
+        const _BarraDePestanas(),
         Expanded(
-          child: switch (catalogo) {
-            AsyncData(:final value) => _Centros(value),
-            _ => const Align(
-              alignment: Alignment.topCenter,
-              child: LinearProgressIndicator(),
-            ),
-          },
+          child: TabBarView(
+            children: [
+              _Centros(catalogo),
+              _Areas(catalogo.areas),
+            ],
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _BarraDePestanas extends StatelessWidget {
+  const _BarraDePestanas();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: tokens.borde)),
+      ),
+      child: TabBar(
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        padding: const EdgeInsets.symmetric(
+          horizontal: MedidasMaat.margenLateral,
+        ),
+        labelPadding: _rellenoDePestana,
+        dividerHeight: 0,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(
+            color: tokens.accion,
+            width: MedidasMaat.marca,
+          ),
+        ),
+        labelColor: tokens.texto,
+        unselectedLabelColor: tokens.tenue,
+        labelStyle: TipografiaMaat.celda.copyWith(fontWeight: FontWeight.w500),
+        unselectedLabelStyle: TipografiaMaat.celda,
+        tabs: const [
+          Tab(height: _altoDePestana, text: 'Centros'),
+          Tab(height: _altoDePestana, text: 'Áreas'),
+        ],
+      ),
     );
   }
 }
@@ -77,13 +160,30 @@ class _Centros extends StatelessWidget {
       nota: _notaDeCentros,
       columnas: [
         ('Código', 150, _inicioDelArbol, _Codigo.new),
+        ('Nombre del centro', null, 0, _NombreDeCentro.new),
+        ('Tipo', 130, _separacion, _Tipo.new),
         (
-          'Nombre del centro',
-          null,
-          0,
-          (fila) => _Nombre(fila.elemento.nombre, nivel: fila.nivel),
+          'Área responsable',
+          250,
+          _separacion,
+          (fila) => _Texto(catalogo.nombreDeArea(fila.elemento.areaId)),
         ),
       ],
+    );
+  }
+}
+
+class _Areas extends StatelessWidget {
+  const _Areas(this.areas);
+
+  final List<EnArbol<Area>> areas;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Tabla<Area>(
+      filas: areas,
+      nota: _notaDeAreas,
+      columnas: const [('Área', null, _inicioDelArbol, _NombreDeArea.new)],
     );
   }
 }
@@ -223,21 +323,93 @@ class _Codigo extends StatelessWidget {
   );
 }
 
-/// El nombre va en 600 en el primer nivel.
+class _NombreDeCentro extends StatelessWidget {
+  const _NombreDeCentro(this.fila);
+
+  final EnArbol<Centro> fila;
+
+  @override
+  Widget build(BuildContext context) => _Nombre(
+    fila.elemento.nombre,
+    nivel: fila.nivel,
+    inactivo: fila.elemento.activo
+        ? null
+        : const MaatChip.conTexto('INACTIVO', TonoDeChip.inmutable),
+  );
+}
+
+class _NombreDeArea extends StatelessWidget {
+  const _NombreDeArea(this.fila);
+
+  final EnArbol<Area> fila;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(left: _sangriaPorNivel * fila.nivel),
+    child: _Nombre(
+      fila.elemento.nombre,
+      nivel: fila.nivel,
+      inactivo: fila.elemento.activa
+          ? null
+          : const MaatChip(EstadoChip.inactiva),
+    ),
+  );
+}
+
+/// El nombre va en 600 en el primer nivel y lleva su chip si está inactivo.
 class _Nombre extends StatelessWidget {
-  const _Nombre(this.texto, {required this.nivel});
+  const _Nombre(this.texto, {required this.nivel, required this.inactivo});
 
   final String texto;
   final int nivel;
+  final Widget? inactivo;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: _separacion,
+    children: [
+      Flexible(
+        child: Text(
+          texto,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TipografiaMaat.celda.copyWith(
+            color: context.tokens.texto,
+            fontWeight: nivel == 0 ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
+      ?inactivo,
+    ],
+  );
+}
+
+class _Tipo extends StatelessWidget {
+  const _Tipo(this.fila);
+
+  final EnArbol<Centro> fila;
+
+  @override
+  Widget build(BuildContext context) {
+    final tipo = fila.elemento.tipo;
+    final estado = _chipsDeTipo[tipo];
+    return estado == null
+        ? MaatChip.conTexto(tipo, TonoDeChip.contorno)
+        : MaatChip(estado);
+  }
+}
+
+class _Texto extends StatelessWidget {
+  const _Texto(this.texto);
+
+  final String texto;
 
   @override
   Widget build(BuildContext context) => Text(
     texto,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: TipografiaMaat.celda.copyWith(
-      color: context.tokens.texto,
-      fontWeight: nivel == 0 ? FontWeight.w600 : FontWeight.w400,
-    ),
+    style: TipografiaMaat.celda.copyWith(color: context.tokens.texto),
   );
 }
