@@ -122,6 +122,9 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 89. **Una versión de una base no puede tener todos sus valores en cero**: se rechaza al guardarla, porque al cierre no habría con qué repartir.
 90. **En el archivo de una base, un valor vacío es un error de su fila**: en una base, un número que falta suele ser un olvido, no como en el real, donde el lado que no se usa viene vacío (decisión 75).
 91. **Quién recibe de una regla (decisión 81) y qué cuentas se reparten (decisión 85) son funciones del dominio**, y la API solo las llama (decisión 88). El CeBe es un tipo de centro del dominio: no recibe de una regla, y su movimiento se queda donde cayó, porque los ingresos no se reparten (decisiones 10 y 85).
+92. **Una base la ve el responsable si alguno de sus centros aparece en ella, aunque su valor sea cero**: ese cero le explica por qué no le tocó nada (decisión 87).
+93. **Qué reglas y bases ve un responsable se decide con las versiones vigentes de la base, no con las reemplazadas**: una versión reemplazada ya no reparte, y las vigentes de todos los meses del ejercicio bastan para no esconderle una regla que le reparte (decisiones 79 y 87).
+94. **Una base sin ninguna versión en el ejercicio no la ve el responsable**: todavía no le reparte a nadie. Quien tiene todas las áreas sí la ve (decisión 87).
 
 ## Cierre y tablero
 45. **Un monto que no alcanza para los fijos (decisión 17) se avisa, pero no bloquea el cierre.** Antes de cerrar se puede repartir a mano, con motivo; si se cierra sin repartir, queda centralizado en el genérico, como uno sin regla (decisión 12), y lo explica su dueño.
