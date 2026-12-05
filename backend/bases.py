@@ -26,6 +26,7 @@ ReglasVer = Annotated[Session, Depends(requiere_permiso("reglas.editar", "tabler
 # De una regla, y por eso de una base, reciben solo estos (decisión 81).
 RECEPTORES = frozenset({TipoCeco.ESPECIFICO, TipoCeco.INSTITUCIONAL})
 NO_RECIBE = "no recibe: solo reciben los específicos y los institucionales"
+SIN_VALORES = "La base necesita al menos un valor"
 # Al cierre no habría con qué repartir (decisión 89).
 TODOS_CERO = "Los valores de la base no pueden ser todos cero"
 
@@ -83,15 +84,14 @@ def crear_vigencia(
     base = buscar_base(sesion, empresa_id, base_id)
     valores = [(valor.destino, valor.valor) for valor in datos.valores]
     if not valores:
-        raise ErrorDeLaApi(422, "La base necesita al menos un valor")
+        raise ErrorDeLaApi(422, SIN_VALORES)
     errores = errores_de_los_valores(valores, centros_activos(sesion, empresa_id))
     if errores:
         raise ErrorDeLaApi(422, errores[0][1])
     if son_todos_cero(valores):
         raise ErrorDeLaApi(422, TODOS_CERO)
     vigencia = guardar_vigencia(sesion, base, ejercicio, datos.mes_desde, usuario, valores)
-    email = sesion.scalar(select(Usuario.email).where(Usuario.id == usuario))
-    return vigencia_a_json(vigencia, email, sorted(valores))  # por destino, como en la lista
+    return vigencia_creada(sesion, vigencia, usuario, valores)
 
 
 def buscar_base(sesion: Session, empresa_id: uuid.UUID, base_id: uuid.UUID) -> BaseDeReparto:
@@ -177,6 +177,20 @@ def guardar_vigencia(
     return vigencia
 
 
+def vigencia_creada(
+    sesion: Session, vigencia: VigenciaDeBase, usuario: uuid.UUID,
+    valores: Sequence[tuple[str, Decimal]],
+) -> dict[str, Any]:
+    """La respuesta de una versión recién creada, con los valores por destino como en la lista."""
+    email = sesion.scalar(select(Usuario.email).where(Usuario.id == usuario))
+    return vigencia_a_json(vigencia, email, sorted(valores))
+
+
+def valores_a_json(valores: Sequence[tuple[str, Decimal]]) -> list[dict[str, str]]:
+    """El valor como texto, con los decimales que tenga y sin notación científica."""
+    return [{"destino": destino, "valor": f"{valor:f}"} for destino, valor in valores]
+
+
 def vigencia_a_json(
     vigencia: VigenciaDeBase, creada_por: str | None, valores: Sequence[tuple[str, Decimal]]
 ) -> dict[str, Any]:
@@ -187,7 +201,7 @@ def vigencia_a_json(
         "creada_por": creada_por,
         "creada_en": vigencia.creada_en.isoformat(),
         "reemplazada_en": reemplazada.isoformat() if reemplazada is not None else None,
-        "valores": [{"destino": destino, "valor": f"{valor:f}"} for destino, valor in valores],
+        "valores": valores_a_json(valores),
     }
 
 
