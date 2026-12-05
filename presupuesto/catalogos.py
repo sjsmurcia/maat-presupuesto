@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from presupuesto.real import ErrorDeFila
+from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
 
 @dataclass(frozen=True)
@@ -71,7 +71,10 @@ def buscar_errores_de_centros(
 
 
 def buscar_errores_de_cuentas(
-    filas: Sequence[FilaDeCuenta], existentes: frozenset[str]
+    filas: Sequence[FilaDeCuenta], existentes: Mapping[str, CuentaDelCatalogo]
 ) -> tuple[ErrorDeFila, ...]:
-    """Un error por fila, en el orden de las filas, contra los códigos de cuentas que ya existen."""
+    """Un error por fila, en el orden de las filas, contra las cuentas que ya existen, por código.
+
+    Su superior, del archivo o de las que ya existen, es de grupo y de su naturaleza (122).
+    """
     raise NotImplementedError
