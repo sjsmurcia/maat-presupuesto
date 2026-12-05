@@ -1,4 +1,4 @@
-"""Qué versión de una regla o de una base vale en un mes (decisiones 79 y 84)."""
+"""Qué versión de una regla o de una base vale en un mes (decisiones 79, 84 y 124)."""
 
 from collections.abc import Sequence
 from typing import Protocol
@@ -19,6 +19,16 @@ def version_del_mes[V: ConMesDesde](versiones: Sequence[V], mes: int) -> V | Non
     _validar_mes(mes)
     ya_empezaron = [version for version in versiones if version.mes_desde <= mes]
     return max(ya_empezaron, key=lambda version: version.mes_desde, default=None)
+
+
+def versiones_por_aplicar[V: ConMesDesde](
+    versiones: Sequence[V], ultimo_mes_cerrado: int
+) -> tuple[V, ...]:
+    """Las vigentes que todavía vale algún mes abierto, en el orden en que llegan (124).
+
+    Una que solo vale en meses cerrados ya no se aplica: esos meses salen de su foto (21).
+    """
+    raise NotImplementedError
 
 
 def _validar_mes(mes: int) -> None:
