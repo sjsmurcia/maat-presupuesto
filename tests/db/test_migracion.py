@@ -11,6 +11,8 @@ TABLAS = {
     "empresas", "areas", "cuentas", "centros",
     "usuarios", "roles", "permisos", "roles_permisos", "accesos", "accesos_areas", "sesiones",
     "ejercicios", "lineas", "montos", "periodos", "cargas", "movimientos_reales",
+    "bases", "bases_vigencias", "bases_valores",
+    "reglas", "reglas_fijos", "reglas_pedazos", "reglas_destinos",
 }
 
 
