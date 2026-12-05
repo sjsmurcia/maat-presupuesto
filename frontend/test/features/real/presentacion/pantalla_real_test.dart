@@ -34,7 +34,10 @@ Future<(ClienteHttpFalso, List<List<String>>)> _abrir(
       ],
       child: const PantallaReal(),
     ),
-    respuestas: {'$_ruta/vista-previa': vistaPrevia, _ruta: null},
+    respuestas: {
+      '$_ruta/vista-previa': vistaPrevia,
+      _ruta: historialDeEjemplo,
+    },
     empresa: empresa,
   );
   await tester.pumpAndSettle();
