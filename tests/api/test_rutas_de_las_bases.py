@@ -1,4 +1,4 @@
-"""Las bases de reparto y sus versiones (decisiones 44, 79, 81, 83, 84, 86, 87 y 89)."""
+"""Las bases de reparto y sus versiones (decisiones 44, 79, 81, 83, 84, 86, 87, 89 y 93)."""
 
 import uuid
 from collections.abc import Iterator
@@ -18,6 +18,7 @@ from tests.api.datos_de_prueba import (
     RESPONSABLE,
     encabezado_de,
     ejecutar_sql,
+    sembrar_un_responsable_en_c,
 )
 
 TI = uuid.UUID("00000000-0000-0000-0000-0000000000c1")
@@ -231,6 +232,61 @@ def test_listar_bases_lo_puede_quien_ve_el_tablero(cliente: TestClient, motor: E
     respuesta = _bases(cliente, usuario=RESPONSABLE, empresa=EMPRESA_D)
     # Assert
     assert (respuesta.status_code, respuesta.json()) == (200, [])
+
+
+@pytest.fixture
+def con_un_responsable(con_centros: TestClient, motor: Engine) -> TestClient:
+    sembrar_un_responsable_en_c(motor)
+    return con_centros
+
+
+def _una_con_sus_centros_y_dos_sin_ellos(cliente: TestClient) -> None:
+    """El CC-2600 del responsable tiene valor solo en Empleados; Vehículos no tiene versiones."""
+    _crear_vigencia(
+        cliente, _empleados(cliente), 1,
+        [{"destino": "CC-1600", "valor": "12"}, {"destino": "CC-2600", "valor": "3"}],
+    )
+    metros = _crear_base(cliente, "Metros cuadrados").json()["id"]
+    _crear_vigencia(cliente, metros, 1, [{"destino": "CC-1600", "valor": "40"}])
+    _crear_base(cliente, "Vehículos")
+
+
+def test_listar_bases_al_responsable_le_muestra_las_de_sus_centros_completas(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange
+    _una_con_sus_centros_y_dos_sin_ellos(con_un_responsable)
+    # Act
+    bases = _bases(con_un_responsable, usuario=RESPONSABLE).json()
+    # Assert: con los valores de todos los centros (decisión 87)
+    valores = [{"destino": "CC-1600", "valor": "12"}, {"destino": "CC-2600", "valor": "3"}]
+    assert [(base["nombre"], [v["valores"] for v in base["versiones"]]) for base in bases] == [
+        ("Empleados", [valores]),
+    ]
+
+
+def test_listar_bases_al_responsable_no_le_muestra_la_que_ya_no_tiene_sus_centros(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange: la versión vieja traía su CC-2600, y la que la reemplazó ya no
+    base_id = _empleados(con_un_responsable)
+    _crear_vigencia(con_un_responsable, base_id, 1, [{"destino": "CC-2600", "valor": "3"}])
+    _crear_vigencia(con_un_responsable, base_id, 1, [{"destino": "CC-1600", "valor": "12"}])
+    # Act
+    bases = _bases(con_un_responsable, usuario=RESPONSABLE).json()
+    # Assert: se mira solo lo vigente (decisión 93)
+    assert bases == []
+
+
+def test_listar_bases_quien_tiene_todas_las_areas_las_ve_todas(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange
+    _una_con_sus_centros_y_dos_sin_ellos(con_un_responsable)
+    # Act: el analista no tiene áreas, así que las ve todas (decisión 67)
+    bases = _bases(con_un_responsable).json()
+    # Assert
+    assert [base["nombre"] for base in bases] == ["Empleados", "Metros cuadrados", "Vehículos"]
 
 
 def test_crear_base_sin_reglas_editar_devuelve_403(cliente: TestClient) -> None:
