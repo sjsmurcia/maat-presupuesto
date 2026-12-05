@@ -1,4 +1,4 @@
-"""Las filas de la plantilla de cuentas (decisiones 34, 39, 70 y 122)."""
+"""Las filas de la plantilla de cuentas (decisiones 34, 39, 70, 120 y 122)."""
 
 import pytest
 
@@ -10,6 +10,7 @@ CUENTAS_EXISTENTES = {
     "1": CuentaDelCatalogo(Naturaleza.ACTIVO, es_detalle=False, esta_activa=True),
     "5": CuentaDelCatalogo(Naturaleza.GASTO, es_detalle=False, esta_activa=True),
     "5101": CuentaDelCatalogo(Naturaleza.GASTO, es_detalle=True, esta_activa=True),
+    "7": CuentaDelCatalogo(Naturaleza.COSTO, es_detalle=False, esta_activa=False),
 }
 
 
@@ -70,6 +71,8 @@ def test_buscar_errores_de_cuentas_una_naturaleza_que_no_existe_es_error(natural
         ([_cuenta(2, "5201"), _cuenta(3, "5101")], "5101 ya existe"),
         # la fila 3 no cambia a la 5 que ya existe: la 5201 sigue colgando de un gasto de grupo
         ([_cuenta(2, "5201", superior="5"), _cuenta(3, "5", naturaleza="INGRESO")], "5 ya existe"),
+        # una inactiva sigue ocupando su código
+        ([_cuenta(2, "5201"), _cuenta(3, "7", naturaleza="COSTO")], "7 ya existe"),
     ],
 )
 def test_buscar_errores_de_cuentas_un_codigo_repetido_es_error(
@@ -90,6 +93,15 @@ def test_buscar_errores_de_cuentas_una_cuenta_superior_que_no_existe_es_error() 
     fila, mensaje = _unico_error(errores)
     assert fila == 2
     assert "superior 6 no existe" in mensaje
+
+
+def test_buscar_errores_de_cuentas_bajo_una_cuenta_inactiva_es_error() -> None:
+    # Act: lo inactivo no recibe nada nuevo (decisión 120)
+    errores = _cuentas(_cuenta(2, "7101", superior="7", naturaleza="COSTO"))
+    # Assert
+    fila, mensaje = _unico_error(errores)
+    assert fila == 2
+    assert "La cuenta superior 7 está inactiva" in mensaje
 
 
 @pytest.mark.parametrize(
