@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import Engine
 
+from backend.bases import NO_RECIBE
 from backend.errores import DATOS_INVALIDOS
 from tests.api.datos_de_prueba import (
     ANALISTA,
@@ -160,7 +161,7 @@ def test_crear_vigencia_de_un_mes_anterior_no_toca_las_siguientes(
         ([{"destino": "CC-1800", "valor": "1"}], "El centro CC-1800 no existe o está inactivo"),
         (
             [{"destino": "CC-1900", "valor": "1"}],
-            "El centro CC-1900 no recibe: solo reciben los específicos y los institucionales",
+            f"El centro CC-1900 {NO_RECIBE}",
         ),
         ([{"destino": "CC-1600", "valor": "-1"}], "El valor de CC-1600 no puede ser negativo"),
         (
@@ -243,6 +244,110 @@ def test_crear_vigencia_sin_reglas_editar_devuelve_403(cliente: TestClient) -> N
     respuesta = cliente.post(
         f"/api/empresas/{EMPRESA_D}/ejercicios/2027/bases/{uuid.UUID(int=1)}/vigencias",
         json={"mes_desde": 1, "valores": []}, headers=encabezado_de(RESPONSABLE),
+    )
+    # Assert
+    mensaje = "Te falta el permiso reglas.editar en esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def _subir_la_base(
+    cliente: TestClient, base_id: str, ruta: str, contenido: bytes, nombre: str = "base.csv",
+    usuario: uuid.UUID = ANALISTA, empresa: uuid.UUID = EMPRESA_C,
+) -> Response:
+    return cliente.post(
+        f"/api/empresas/{empresa}/ejercicios/2027/bases/{base_id}/vigencias{ruta}",
+        data={"mes_desde": "4"}, files={"archivo": (nombre, contenido, "text/csv")},
+        headers=encabezado_de(usuario),
+    )
+
+
+def test_vista_previa_de_la_base_muestra_los_valores_sin_guardar_nada(
+    con_centros: TestClient,
+) -> None:
+    # Arrange
+    base_id = _empleados(con_centros)
+    # Act
+    respuesta = _subir_la_base(
+        con_centros, base_id, "/vista-previa", b"destino,valor\nCC-1700,2\nCC-1600,12\n"
+    )
+    # Assert
+    valores = [{"destino": "CC-1600", "valor": "12"}, {"destino": "CC-1700", "valor": "2"}]
+    assert respuesta.json() == {"valores": valores, "errores": []}
+    assert _bases(con_centros).json()[0]["versiones"] == []
+
+
+def test_vista_previa_de_la_base_junta_los_errores_de_las_celdas_y_los_destinos(
+    con_centros: TestClient,
+) -> None:
+    # Arrange: un valor que no se lee, un genérico y un destino repetido
+    contenido = b"destino,valor\nCC-1600,doce\nCC-1900,1\nCC-1700,2\nCC-1700,3\n"
+    # Act
+    vista = _subir_la_base(con_centros, _empleados(con_centros), "/vista-previa", contenido).json()
+    # Assert: todos los errores, en el orden de las filas (decisión 40)
+    assert vista["errores"] == [
+        {"fila": 2, "mensaje": "El valor «doce» no es un número"},
+        {"fila": 3, "mensaje": f"El centro CC-1900 {NO_RECIBE}"},
+        {"fila": 5, "mensaje": "El destino CC-1700 está repetido"},
+    ]
+
+
+def test_cargar_la_base_crea_la_version_desde_el_mes_del_formulario(
+    con_centros: TestClient,
+) -> None:
+    # Act
+    respuesta = _subir_la_base(
+        con_centros, _empleados(con_centros), "/archivo", b"destino,valor\nCC-1600,12\n"
+    )
+    # Assert
+    version = respuesta.json()
+    assert respuesta.status_code == 201
+    assert (version["mes_desde"], version["valores"]) == (
+        4, [{"destino": "CC-1600", "valor": "12"}],
+    )
+
+
+def test_cargar_la_base_con_un_error_devuelve_422_y_no_guarda_nada(
+    con_centros: TestClient,
+) -> None:
+    # Arrange
+    base_id = _empleados(con_centros)
+    # Act: entra entera o no entra (decisión 44)
+    respuesta = _subir_la_base(
+        con_centros, base_id, "/archivo", b"destino,valor\nCC-1600,12\nCC-9999,1\n"
+    )
+    # Assert
+    cuerpo = respuesta.json()
+    assert respuesta.status_code == 422
+    assert cuerpo["mensaje"] == "El archivo tiene 1 fila con error: no se cargó nada"
+    assert [error["fila"] for error in cuerpo["errores"]] == [3]
+    assert _bases(con_centros).json()[0]["versiones"] == []
+
+
+@pytest.mark.parametrize(
+    ("contenido", "codigo", "mensaje"),
+    [
+        (b"destino\nCC-1600\n", 422, "Al archivo le faltan las columnas: valor"),
+        (b"destino,valor\n", 422, "La base necesita al menos un valor"),
+        (
+            b"x" * (4 * 1024 * 1024 + 1), 413,
+            "El archivo pesa más de 4 MB, que es lo máximo que se puede subir",
+        ),
+    ],
+)
+def test_cargar_la_base_que_no_se_puede_leer_entera_devuelve_su_error(
+    con_centros: TestClient, contenido: bytes, codigo: int, mensaje: str
+) -> None:
+    # Act
+    respuesta = _subir_la_base(con_centros, _empleados(con_centros), "/archivo", contenido)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (codigo, {"mensaje": mensaje})
+
+
+def test_vista_previa_de_la_base_sin_reglas_editar_devuelve_403(cliente: TestClient) -> None:
+    # Act
+    respuesta = _subir_la_base(
+        cliente, str(uuid.UUID(int=1)), "/vista-previa", b"destino,valor\n",
+        usuario=RESPONSABLE, empresa=EMPRESA_D,
     )
     # Assert
     mensaje = "Te falta el permiso reglas.editar en esta empresa"
