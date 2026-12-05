@@ -1,4 +1,4 @@
-"""Las áreas y los centros a mano: agregar y renombrar, sin borrar (decisiones 39 y 49)."""
+"""Las áreas y los centros a mano: agregar y renombrar, sin borrar (decisiones 39, 49 y 120)."""
 
 import uuid
 from collections.abc import Iterator
@@ -78,6 +78,19 @@ def test_agregar_area_que_no_puede_entrar_devuelve_422_y_no_la_guarda(
     assert subcadena in respuesta.json()["mensaje"]
     areas = con_catalogo.get(f"{RUTA_C}/areas", headers=encabezado_de(ANALISTA)).json()
     assert [area["codigo"] for area in areas] == ["ADM", "NOM"]
+
+
+def test_agregar_area_bajo_una_superior_inactiva_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE id = :nom", nom=NOMINA)
+    # Act
+    cuerpo = {"codigo": "SOP", "nombre": "Soporte", "area_superior_id": str(NOMINA)}
+    respuesta = _enviar(con_catalogo, "POST", f"{RUTA_C}/areas", cuerpo)
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    mensaje = "El área superior NOM está inactiva"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 
 def test_renombrar_area_cambia_el_nombre_y_no_el_codigo(con_catalogo: TestClient) -> None:

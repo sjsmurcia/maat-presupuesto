@@ -1,4 +1,4 @@
-"""Los centros por archivo: plantilla, vista previa y todo o nada (decisiones 39, 40 y 49)."""
+"""Los centros por archivo: plantilla, vista previa y todo o nada (decisiones 39, 40, 49 y 120)."""
 
 import io
 import uuid
@@ -114,6 +114,28 @@ def test_importar_centros_que_ya_existen_es_error_de_su_fila(con_areas: TestClie
     assert respuesta.status_code == 422
     assert [error["fila"] for error in respuesta.json()["errores"]] == [3]
     assert _centros_de_c(con_areas) == ["CC-1600"]
+
+
+def test_importar_centros_en_lo_inactivo_es_error_de_su_fila(
+    con_areas: TestClient, motor: Engine
+) -> None:
+    # Arrange: Nómina y el centro CC-1600 quedan inactivos
+    _subir(con_areas, "archivo", _csv("CC-1600,Administración,,ESPECIFICO,ADM"))
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE id = :nom", nom=NOMINA)
+    ejecutar_sql(
+        motor, "UPDATE centros SET activo = false WHERE empresa_id = :c AND codigo = 'CC-1600'",
+        c=EMPRESA_C,
+    )
+    # Act
+    respuesta = _subir(con_areas, "archivo", _csv(
+        "CC-1610,Soporte,CC-1600,ESPECIFICO,ADM", "CC-1700,Nómina,,ESPECIFICO,NOM",
+    ))
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    assert respuesta.status_code == 422
+    errores = respuesta.json()["errores"]
+    assert [error["fila"] for error in errores] == [2, 3]
+    assert "superior CC-1600 está inactivo" in errores[0]["mensaje"]
+    assert "área NOM está inactiva" in errores[1]["mensaje"]
 
 
 def test_ver_vista_previa_de_centros_muestra_las_filas_y_los_errores_sin_guardar(

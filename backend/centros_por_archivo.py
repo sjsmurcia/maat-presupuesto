@@ -14,13 +14,14 @@ from backend.cargas_del_real import errores_a_json, rechazo_del_archivo
 from backend.catalogos_por_archivo import (
     CatalogoEditar,
     areas_de,
+    areas_del_catalogo,
     descargar,
     juntar,
     leer_el_archivo,
 )
 from backend.centros import centro_a_json
 from backend.db.modelos import Centro
-from presupuesto.catalogos import FilaDeCentro, buscar_errores_de_centros
+from presupuesto.catalogos import CentroDelCatalogo, FilaDeCentro, buscar_errores_de_centros
 from presupuesto.real import ErrorDeFila
 
 rutas_de_los_centros_por_archivo = APIRouter(prefix="/empresas/{empresa_id}/centros")
@@ -63,9 +64,19 @@ def _leer_los_centros(
 ) -> tuple[tuple[FilaDeCentro, ...], list[ErrorDeFila]]:
     """El área va por su código (decisión 49), como la escribe quien llena la plantilla."""
     filas, de_las_celdas = leer_el_archivo(archivo, leer_centros, "ningún centro")
-    existentes = codigos_de_centros(sesion, empresa_id)
-    areas = frozenset(area.codigo for area in areas_de(sesion, empresa_id))
+    existentes = centros_del_catalogo(sesion, empresa_id)
+    areas = areas_del_catalogo(sesion, empresa_id)
     return filas, juntar(de_las_celdas, buscar_errores_de_centros(filas, existentes, areas))
+
+
+def centros_del_catalogo(sesion: Session, empresa_id: uuid.UUID) -> dict[str, CentroDelCatalogo]:
+    """Cada centro por su código, activo o no, con el código de su área, para el dominio."""
+    areas = {area.id: area.codigo for area in areas_de(sesion, empresa_id)}
+    consulta = select(Centro).where(Centro.empresa_id == empresa_id)
+    return {
+        centro.codigo: CentroDelCatalogo(centro.codigo_superior, areas[centro.area_id], centro.activo)
+        for centro in sesion.scalars(consulta)
+    }
 
 
 def _guardar_centros(
@@ -84,9 +95,3 @@ def _guardar_centros(
         centro.codigo_superior = fila.superior
     sesion.flush()
     return nuevos
-
-
-def codigos_de_centros(sesion: Session, empresa_id: uuid.UUID) -> frozenset[str]:
-    """Todos, activos o no: un código no se repite aunque su centro esté inactivo."""
-    consulta = select(Centro.codigo).where(Centro.empresa_id == empresa_id)
-    return frozenset(sesion.scalars(consulta))

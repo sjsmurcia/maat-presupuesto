@@ -9,9 +9,9 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
 from backend.areas import area_a_json
-from backend.catalogos_por_archivo import CatalogoEditar, areas_de
+from backend.catalogos_por_archivo import CatalogoEditar, areas_de, areas_del_catalogo
 from backend.centros import centro_a_json
-from backend.centros_por_archivo import codigos_de_centros
+from backend.centros_por_archivo import centros_del_catalogo
 from backend.db.modelos import Area, Centro
 from backend.errores import ErrorDeLaApi
 from presupuesto.catalogos import (
@@ -58,7 +58,7 @@ def agregar_area(empresa_id: uuid.UUID, datos: AreaNueva, sesion: CatalogoEditar
     if superior is not None:
         del_superior = _codigo_del_area(codigos, superior, "El área superior")
     fila = FilaDeArea(1, datos.codigo, datos.nombre, del_superior)
-    existentes = {area.codigo: area.nombre for area in areas}
+    existentes = areas_del_catalogo(sesion, empresa_id)
     _exigir_sin_errores(buscar_errores_de_areas([fila], existentes))
     area = Area(
         id=uuid.uuid4(), empresa_id=empresa_id, codigo=datos.codigo, nombre=datos.nombre,
@@ -97,8 +97,9 @@ def agregar_centro(
     codigos = {area.id: area.codigo for area in areas_de(sesion, empresa_id)}
     del_area = _codigo_del_area(codigos, datos.area_id)
     fila = FilaDeCentro(1, datos.codigo, datos.nombre, datos.codigo_superior, datos.tipo, del_area)
-    existentes = codigos_de_centros(sesion, empresa_id)
-    _exigir_sin_errores(buscar_errores_de_centros([fila], existentes, frozenset(codigos.values())))
+    existentes = centros_del_catalogo(sesion, empresa_id)
+    areas = areas_del_catalogo(sesion, empresa_id)
+    _exigir_sin_errores(buscar_errores_de_centros([fila], existentes, areas))
     centro = Centro(
         empresa_id=empresa_id, codigo=datos.codigo, nombre=datos.nombre,
         codigo_superior=datos.codigo_superior, tipo=datos.tipo, area_id=datos.area_id, activo=True,
