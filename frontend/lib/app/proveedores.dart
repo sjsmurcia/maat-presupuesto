@@ -3,6 +3,12 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
+import 'package:maat_presupuesto/features/centros/datos/ejemplos_centros.dart';
+import 'package:maat_presupuesto/features/cierre/datos/ejemplos_cierre.dart';
+import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
+import 'package:maat_presupuesto/features/real/datos/ejemplos_real.dart';
+import 'package:maat_presupuesto/features/reglas/datos/ejemplos_reglas.dart';
+import 'package:maat_presupuesto/features/tablero/datos/ejemplos_tablero.dart';
 
 /// El modo del cliente, que se pasa con `--dart-define=MP_CLIENTE=falso`.
 /// El build de Vercel nunca lo pasa, así que el sitio siempre usa la API.
@@ -18,6 +24,18 @@ final clienteHttpProvider = Provider<ClienteHttp>(
   ),
 );
 
+/// Los ejemplos de todas las funcionalidades. Cada una llena el suyo, así
+/// que una pantalla nueva no toca esta lista.
+const List<Map<String, Object?>> _ejemplos = [
+  ejemplosAcceso,
+  ejemplosCuentas,
+  ejemplosCentros,
+  ejemplosReglas,
+  ejemplosReal,
+  ejemplosCierre,
+  ejemplosTablero,
+];
+
 /// Con `falso`, el adaptador falso con los ejemplos de cada funcionalidad,
 /// para correr la app sin la API; con cualquier otro modo, la API real
 /// (D48), que recibe el token de la sesión.
@@ -26,5 +44,5 @@ ClienteHttp elegirClienteHttp(
   String urlBase, {
   LeerToken? token,
 }) => modo == 'falso'
-    ? ClienteHttpFalso({...ejemplosAcceso})
+    ? ClienteHttpFalso({for (final ejemplos in _ejemplos) ...ejemplos})
     : ClienteHttpDio(urlBase, token: token);
