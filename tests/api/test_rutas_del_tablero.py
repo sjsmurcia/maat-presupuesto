@@ -1,5 +1,5 @@
 """El tablero de cada área: lo ejecutado contra lo presupuestado por cuenta, en el mes, el período
-y el acumulado (decisiones 7, 19, 21, 47, 99, 100, 101 y 105 a 107)."""
+y el acumulado (decisiones 7, 19, 21, 47, 99, 100, 101 y 105 a 108)."""
 
 import uuid
 from collections.abc import Iterator
@@ -255,9 +255,27 @@ def test_tablero_de_un_mes_posterior_al_abierto_da_409(con_el_tablero: TestClien
     respuesta = _ver_tablero(con_el_tablero, mes=4)
     # Assert
     assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == (
-        "El mes 4 todavía no está abierto: el mes abierto es el 3"
+    assert respuesta.json() == {
+        "mensaje": "El mes 4 todavía no está abierto: el mes abierto es el 3"
+    }
+
+
+def test_tablero_sin_el_presupuesto_aprobado_da_409(
+    con_el_tablero: TestClient, motor: Engine
+) -> None:
+    # Arrange: la comparación vale contra el presupuesto aprobado (108)
+    ejecutar_sql(
+        motor,
+        "UPDATE ejercicios SET estado = 'BORRADOR', aprobado_en = NULL WHERE empresa_id = :c",
+        c=EMPRESA_C,
     )
+    # Act
+    respuesta = _ver_tablero(con_el_tablero)
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {
+        "mensaje": "El presupuesto de 2027 no está aprobado: el tablero se ve desde que se aprueba"
+    }
 
 
 def test_tablero_de_una_empresa_sin_acceso_da_404(con_el_tablero: TestClient) -> None:
@@ -265,4 +283,4 @@ def test_tablero_de_una_empresa_sin_acceso_da_404(con_el_tablero: TestClient) ->
     respuesta = _ver_tablero(con_el_tablero, usuario=RESPONSABLE)
     # Assert
     assert respuesta.status_code == 404
-    assert respuesta.json()["detail"] == f"No existe la empresa {EMPRESA_C}"
+    assert respuesta.json() == {"mensaje": f"No existe la empresa {EMPRESA_C}"}
