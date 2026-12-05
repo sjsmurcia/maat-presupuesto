@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maat_presupuesto/features/cuentas/aplicacion/ordenar_en_arbol.dart';
+import 'package:maat_presupuesto/core/arbol/ordenar_en_arbol.dart';
 
 /// (código, superior): lo mínimo que necesita el árbol.
 typedef _Nodo = (String, String?);
