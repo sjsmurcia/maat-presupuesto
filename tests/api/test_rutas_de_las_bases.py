@@ -1,4 +1,4 @@
-"""Las bases de reparto y sus versiones por ejercicio (decisiones 44, 79, 81, 83, 84, 86 y 87)."""
+"""Las bases de reparto y sus versiones (decisiones 44, 79, 81, 83, 84, 86, 87 y 89)."""
 
 import uuid
 from collections.abc import Iterator
@@ -167,6 +167,11 @@ def test_crear_vigencia_de_un_mes_anterior_no_toca_las_siguientes(
         (
             [{"destino": "CC-1600", "valor": "1"}, {"destino": "CC-1600", "valor": "2"}],
             "El destino CC-1600 está repetido",
+        ),
+        # al cierre no habría con qué repartir (decisión 89)
+        (
+            [{"destino": "CC-1600", "valor": "0"}, {"destino": "CC-1700", "valor": "0.00"}],
+            "Los valores de la base no pueden ser todos cero",
         ),
     ],
 )

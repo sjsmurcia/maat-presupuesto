@@ -27,6 +27,8 @@ ReglasVer = Annotated[Session, Depends(requiere_permiso("reglas.editar", "tabler
 RECEPTORES = frozenset({TipoCeco.ESPECIFICO, TipoCeco.INSTITUCIONAL})
 NO_RECIBE = "no recibe: solo reciben los específicos y los institucionales"
 SIN_VALORES = "La base necesita al menos un valor"
+# Al cierre no habría con qué repartir (decisión 89).
+TODOS_CERO = "Los valores de la base no pueden ser todos cero"
 
 rutas_de_las_bases = APIRouter(prefix="/empresas/{empresa_id}")
 
@@ -86,6 +88,8 @@ def crear_vigencia(
     errores = errores_de_los_valores(valores, centros_activos(sesion, empresa_id))
     if errores:
         raise ErrorDeLaApi(422, errores[0][1])
+    if son_todos_cero(valores):
+        raise ErrorDeLaApi(422, TODOS_CERO)
     vigencia = guardar_vigencia(sesion, base, ejercicio, datos.mes_desde, usuario, valores)
     return vigencia_creada(sesion, vigencia, usuario, valores)
 
@@ -103,6 +107,10 @@ def centros_activos(sesion: Session, empresa_id: uuid.UUID) -> dict[str, str]:
         Centro.empresa_id == empresa_id, Centro.activo
     )
     return {fila.codigo: fila.tipo for fila in sesion.execute(consulta)}
+
+
+def son_todos_cero(valores: Sequence[tuple[str, Decimal]]) -> bool:
+    return all(valor == 0 for _, valor in valores)
 
 
 def errores_de_los_valores(
