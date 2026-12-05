@@ -21,7 +21,9 @@ _DESTINOS: dict[tuple[TipoCeco, bool], Destino] = {
     (TipoCeco.GENERICO, True): Destino.DISTRIBUIDO,
     (TipoCeco.GENERICO, False): Destino.CENTRALIZADO,
     (TipoCeco.INSTITUCIONAL, False): Destino.CENTRALIZADO,
+    (TipoCeco.CEBE, False): Destino.DIRECTO,
 }
+_RECIBEN_DE_UNA_REGLA = frozenset({TipoCeco.ESPECIFICO, TipoCeco.INSTITUCIONAL})
 
 
 def clasificar_movimiento(tipo: TipoCeco, tiene_regla: bool) -> Destino:
@@ -41,4 +43,4 @@ def recibe_de_una_regla(tipo: TipoCeco) -> bool:
 
     Un genérico no recibe, para que el cierre reparta en una sola pasada.
     """
-    raise NotImplementedError
+    return tipo in _RECIBEN_DE_UNA_REGLA

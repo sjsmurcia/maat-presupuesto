@@ -13,6 +13,7 @@ class Naturaleza(enum.StrEnum):
 
 
 _SE_PRESUPUESTAN = frozenset({Naturaleza.INGRESO, Naturaleza.COSTO, Naturaleza.GASTO})
+_SE_REPARTEN = frozenset({Naturaleza.COSTO, Naturaleza.GASTO})
 
 
 def recibe_presupuesto(
@@ -30,4 +31,5 @@ def se_reparte(naturaleza: Naturaleza, es_detalle: bool, esta_activa: bool) -> b
 
     Los ingresos no se reparten: se quedan en el CeBe donde cayeron (decisión 10).
     """
-    raise NotImplementedError
+    se_presupuesta = recibe_presupuesto(naturaleza, es_detalle, esta_activa)
+    return se_presupuesta and naturaleza in _SE_REPARTEN
