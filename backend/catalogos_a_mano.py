@@ -9,7 +9,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
 from backend.areas import area_a_json
-from backend.catalogos_por_archivo import CatalogoEditar, areas_de
+from backend.catalogos_por_archivo import CatalogoEditar, areas_de, areas_del_catalogo
 from backend.db.modelos import Area
 from backend.errores import ErrorDeLaApi
 from presupuesto.catalogos import FilaDeArea, buscar_errores_de_areas
@@ -42,7 +42,7 @@ def agregar_area(empresa_id: uuid.UUID, datos: AreaNueva, sesion: CatalogoEditar
     if superior is not None:
         del_superior = _codigo_del_area(codigos, superior, "El área superior")
     fila = FilaDeArea(1, datos.codigo, datos.nombre, del_superior)
-    existentes = {area.codigo: area.nombre for area in areas}
+    existentes = areas_del_catalogo(sesion, empresa_id)
     _exigir_sin_errores(buscar_errores_de_areas([fila], existentes))
     area = Area(
         id=uuid.uuid4(), empresa_id=empresa_id, codigo=datos.codigo, nombre=datos.nombre,
