@@ -12,6 +12,18 @@ abstract interface class ClienteHttp {
 
   /// PUT: reemplaza el recurso completo con el cuerpo.
   Future<Object?> reemplazar(String ruta, {Object? cuerpo});
+
+  /// DELETE: borra el recurso de la ruta.
+  Future<Object?> borrar(String ruta);
+
+  /// POST multipart: el archivo va en el campo `archivo`, que es el nombre
+  /// que la API espera, junto con los `campos` de formulario que pida.
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos,
+  });
 }
 
 /// Un error de la API, con el mensaje que la pantalla muestra tal cual: las
@@ -64,6 +76,24 @@ class ClienteHttpDio implements ClienteHttp {
   @override
   Future<Object?> reemplazar(String ruta, {Object? cuerpo}) =>
       _pedir(() => _dio.put<Object?>(ruta, data: cuerpo));
+
+  @override
+  Future<Object?> borrar(String ruta) =>
+      _pedir(() => _dio.delete<Object?>(ruta));
+
+  @override
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos = const {},
+  }) {
+    final formulario = FormData.fromMap({
+      ...campos,
+      'archivo': MultipartFile.fromBytes(bytes, filename: nombre),
+    });
+    return _pedir(() => _dio.post<Object?>(ruta, data: formulario));
+  }
 
   /// Un error que trae `{mensaje}` sale como `ErrorDeApi`, para que la
   /// pantalla lo muestre tal cual. Uno sin mensaje no se disfraza.

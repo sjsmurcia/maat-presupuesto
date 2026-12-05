@@ -113,4 +113,39 @@ void main() {
     // Assert
     expect(adaptador.pedido!.headers.containsKey('Authorization'), isFalse);
   });
+
+  test('borrar manda un DELETE a la ruta', () async {
+    // Arrange
+    final (:cliente, :adaptador) = _clienteQueMira();
+
+    // Act
+    await cliente.borrar('/empresas/e1/ejercicios/2027/lineas/l1');
+
+    // Assert
+    expect(adaptador.pedido!.method, 'DELETE');
+    expect(adaptador.pedido!.path, '/empresas/e1/ejercicios/2027/lineas/l1');
+  });
+
+  test(
+    'subirArchivo manda el archivo en el campo archivo con sus campos',
+    () async {
+      // Arrange
+      final (:cliente, :adaptador) = _clienteQueMira();
+
+      // Act
+      await cliente.subirArchivo(
+        '/empresas/e1/ejercicios/2027/bases/b1/archivo',
+        nombre: 'metros.csv',
+        bytes: utf8.encode('destino,valor'),
+        campos: {'mes_desde': '3'},
+      );
+
+      // Assert
+      final formulario = adaptador.pedido!.data as FormData;
+      expect(adaptador.pedido!.method, 'POST');
+      expect(formulario.files.single.key, 'archivo');
+      expect(formulario.files.single.value.filename, 'metros.csv');
+      expect(Map.fromEntries(formulario.fields), {'mes_desde': '3'});
+    },
+  );
 }
