@@ -1,7 +1,7 @@
-"""Las reglas de distribución por versiones (decisiones 12, 13, 42, 43, 79, 81 y 84 a 86)."""
+"""Las reglas de distribución por versiones (decisiones 12, 13, 42, 43, 79, 81 y 84 a 87)."""
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -17,6 +17,7 @@ from tests.api.datos_de_prueba import (
     RESPONSABLE,
     encabezado_de,
     ejecutar_sql,
+    sembrar_un_responsable_en_c,
 )
 
 TI = uuid.UUID("00000000-0000-0000-0000-0000000000c1")
@@ -281,3 +282,81 @@ def test_listar_reglas_lo_puede_quien_ve_el_tablero(cliente: TestClient, motor: 
     respuesta = _reglas(cliente, usuario=RESPONSABLE, empresa=EMPRESA_D)
     # Assert
     assert (respuesta.status_code, respuesta.json()) == (200, [])
+
+
+@pytest.fixture
+def con_un_responsable(con_catalogo: TestClient, motor: Engine) -> TestClient:
+    sembrar_un_responsable_en_c(motor)
+    return con_catalogo
+
+
+def _base_con(cliente: TestClient, nombre: str, centros: list[str]) -> str:
+    """Una base con una versión desde enero en la que cada centro vale 1."""
+    base_id = cliente.post(
+        f"/api/empresas/{EMPRESA_C}/bases", json={"nombre": nombre},
+        headers=encabezado_de(ANALISTA),
+    ).json()["id"]
+    cliente.post(
+        f"/api/empresas/{EMPRESA_C}/ejercicios/2027/bases/{base_id}/vigencias",
+        json={"mes_desde": 1, "valores": [{"destino": centro, "valor": "1"} for centro in centros]},
+        headers=encabezado_de(ANALISTA),
+    )
+    return base_id
+
+
+def _una_que_le_reparte_y_otra_no(cliente: TestClient, cambios: dict[str, Any]) -> None:
+    """La de marzo le reparte al CC-2600 del responsable; la de enero, por una base sin él."""
+    metros = _base_con(cliente, "Metros", ["CC-1600", "CC-1700"])
+    _crear_regla(cliente, _regla(mes_desde=1, fijos=[], pedazos=[_por_base(metros, True, [])]))
+    _crear_regla(cliente, _regla(**cambios))
+
+
+# Cada forma en que una regla le reparte algo a un centro (decisión 87).
+LE_REPARTE: dict[str, Callable[[str], dict[str, Any]]] = {
+    "por un pedazo entero": lambda _: {
+        "pedazos": [
+            {"porcentaje": "60", "centro": "CC-1600"}, {"porcentaje": "40", "centro": "CC-2600"},
+        ],
+    },
+    "por un fijo": lambda _: {"fijos": [{"centro": "CC-2600", "monto": "100.00"}]},
+    "por un destino de la base": lambda base: {
+        "fijos": [], "pedazos": [_por_base(base, False, ["CC-1600", "CC-2600"])],
+    },
+    "por toda la base": lambda base: {"fijos": [], "pedazos": [_por_base(base, True, [])]},
+}
+
+
+@pytest.mark.parametrize("le_reparte", LE_REPARTE.values(), ids=LE_REPARTE.keys())
+def test_listar_reglas_al_responsable_le_muestra_solo_las_que_le_reparten(
+    con_un_responsable: TestClient, le_reparte: Callable[[str], dict[str, Any]]
+) -> None:
+    # Arrange: el CC-2600 tiene valor en la base Empleados
+    empleados = _base_con(con_un_responsable, "Empleados", ["CC-1600", "CC-2600"])
+    _una_que_le_reparte_y_otra_no(con_un_responsable, le_reparte(empleados))
+    # Act
+    reglas = _reglas(con_un_responsable, usuario=RESPONSABLE).json()
+    # Assert
+    assert [regla["mes_desde"] for regla in reglas] == [3]
+
+
+def test_listar_reglas_al_responsable_se_la_muestra_completa(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange: un fijo y un pedazo van a TI, y el otro pedazo a su CC-2600
+    regla = _regla(**LE_REPARTE["por un pedazo entero"](""))
+    creada = _crear_regla(con_un_responsable, regla).json()
+    # Act
+    reglas = _reglas(con_un_responsable, usuario=RESPONSABLE).json()
+    # Assert: con los porcentajes de todos, para que entienda por qué le tocó su parte
+    assert reglas == [creada]
+
+
+def test_listar_reglas_quien_tiene_todas_las_areas_las_ve_todas(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange
+    _una_que_le_reparte_y_otra_no(con_un_responsable, LE_REPARTE["por un pedazo entero"](""))
+    # Act: el analista no tiene áreas, así que las ve todas (decisión 67)
+    reglas = _reglas(con_un_responsable).json()
+    # Assert
+    assert [regla["mes_desde"] for regla in reglas] == [1, 3]

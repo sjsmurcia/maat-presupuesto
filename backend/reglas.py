@@ -13,7 +13,15 @@ from sqlalchemy.orm import Session
 
 import presupuesto.distribucion as distribucion
 from backend.auth import UsuarioActual
-from backend.bases import ReglasEditar, ReglasVer, centros_activos, error_del_receptor
+from backend.bases import (
+    ReglasEditar,
+    ReglasVer,
+    centros_activos,
+    centros_por_base,
+    centros_visibles,
+    error_del_receptor,
+    tiene_alguno_de,
+)
 from backend.db.modelos import (
     BaseDeReparto, Cuenta, DestinoDePedazo, Ejercicio, FijoDeRegla, PedazoDeRegla, Regla,
     Usuario,
@@ -57,8 +65,13 @@ class ReglaNueva(BaseModel):
 
 
 @rutas_de_las_reglas.get("")
-def listar_reglas(empresa_id: uuid.UUID, anio: int, sesion: ReglasVer) -> list[dict[str, Any]]:
-    """Por genérico, cuenta y mes; en el mismo mes, la vigente primero (decisión 79)."""
+def listar_reglas(
+    empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: ReglasVer
+) -> list[dict[str, Any]]:
+    """Por genérico, cuenta y mes; en el mismo mes, la vigente primero (decisión 79).
+
+    Cada uno ve las que le reparten a sus centros, completas, para que entienda su parte (87).
+    """
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     consulta = (
         select(Regla, Usuario.email)
@@ -68,10 +81,30 @@ def listar_reglas(empresa_id: uuid.UUID, anio: int, sesion: ReglasVer) -> list[d
     )
     filas = sesion.execute(consulta).all()
     fijos, pedazos, destinos = _partes(sesion, [regla.id for regla, _ in filas])
-    return [
-        regla_a_json(regla, email, fijos.get(regla.id, []), pedazos.get(regla.id, []), destinos)
-        for regla, email in filas
-    ]
+    visibles = centros_visibles(sesion, usuario, empresa_id)
+    por_base = centros_por_base(sesion, ejercicio)
+    reglas: list[dict[str, Any]] = []
+    for regla, email in filas:
+        sus_fijos, sus_pedazos = fijos.get(regla.id, []), pedazos.get(regla.id, [])
+        reciben = _centros_que_reciben(sus_fijos, sus_pedazos, destinos, por_base)
+        if tiene_alguno_de(reciben, visibles):
+            reglas.append(regla_a_json(regla, email, sus_fijos, sus_pedazos, destinos))
+    return reglas
+
+
+def _centros_que_reciben(
+    fijos: list[FijoDeRegla], pedazos: list[PedazoDeRegla],
+    destinos: Mapping[uuid.UUID, list[str]], por_base: Mapping[uuid.UUID, set[str]],
+) -> set[str]:
+    """Con toda la base reciben los centros que tienen valor en ella."""
+    centros = {fijo.centro for fijo in fijos}
+    for pedazo in pedazos:
+        centros.update(destinos.get(pedazo.id, []))
+        if pedazo.centro is not None:
+            centros.add(pedazo.centro)
+        if pedazo.toda_la_base and pedazo.base_id is not None:
+            centros.update(por_base.get(pedazo.base_id, set()))
+    return centros
 
 
 def _partes(sesion: Session, ids: list[uuid.UUID]) -> tuple[
