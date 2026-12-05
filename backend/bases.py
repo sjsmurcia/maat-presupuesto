@@ -124,12 +124,17 @@ def _error_del_valor(
 ) -> str | None:
     if destino in vistos:
         return f"El destino {destino} está repetido"
-    if destino not in centros:
-        return f"El centro {destino} no existe o está inactivo"
-    if centros[destino] not in RECEPTORES:
-        return f"El centro {destino} {NO_RECIBE}"
     if valor < 0:
         return f"El valor de {destino} no puede ser negativo"
+    return error_del_receptor(destino, centros)
+
+
+def error_del_receptor(codigo: str, centros: Mapping[str, str]) -> str | None:
+    """Recibe un centro activo (decisión 86), específico o institucional (decisión 81)."""
+    if codigo not in centros:
+        return f"El centro {codigo} no existe o está inactivo"
+    if centros[codigo] not in RECEPTORES:
+        return f"El centro {codigo} {NO_RECIBE}"
     return None
 
 
