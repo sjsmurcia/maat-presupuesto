@@ -1,4 +1,4 @@
-"""Las cuentas a mano: agregar y renombrar, sin borrar (decisiones 39, 70 y 122)."""
+"""Las cuentas a mano: agregar, renombrar e inactivar, sin borrar (decisiones 39, 70, 122 y 123)."""
 
 import uuid
 from typing import Any
@@ -52,6 +52,19 @@ def test_agregar_cuenta_que_no_puede_entrar_devuelve_422_y_no_la_guarda(
     assert [cuenta["codigo"] for cuenta in cuentas] == ["5", "5204", "5299"]
 
 
+def test_agregar_cuenta_bajo_una_inactiva_devuelve_422(cliente: TestClient) -> None:
+    # Arrange: el árbol se inactiva de abajo hacia arriba (decisión 123)
+    for codigo in ("5204", "5"):
+        assert _enviar(cliente, "POST", f"{RUTA_C}/{codigo}/inactivar", {}).status_code == 200
+    # Act
+    cuerpo = {"codigo": "5205", "nombre": "Antivirus", "codigo_superior": "5",
+              "naturaleza": "GASTO", "es_detalle": True}
+    respuesta = _enviar(cliente, "POST", RUTA_C, cuerpo)
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    mensaje = "La cuenta superior 5 está inactiva"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
 def test_renombrar_cuenta_cambia_el_nombre_y_nada_mas(cliente: TestClient) -> None:
     # Act
     respuesta = _enviar(cliente, "PATCH", f"{RUTA_C}/5204", {"nombre": "Nube y correo"})
@@ -63,12 +76,41 @@ def test_renombrar_cuenta_cambia_el_nombre_y_nada_mas(cliente: TestClient) -> No
     }
 
 
-def test_renombrar_cuenta_que_no_existe_devuelve_404(cliente: TestClient) -> None:
+@pytest.mark.parametrize(
+    ("metodo", "ruta", "cuerpo"),
+    [("PATCH", "/9999", {"nombre": "Otra"}), ("POST", "/9999/inactivar", {})],
+    ids=["renombrar", "inactivar"],
+)
+def test_cambiar_cuenta_que_no_existe_devuelve_404(
+    cliente: TestClient, metodo: str, ruta: str, cuerpo: dict[str, Any]
+) -> None:
     # Act
-    respuesta = _enviar(cliente, "PATCH", f"{RUTA_C}/9999", {"nombre": "Otra"})
+    respuesta = _enviar(cliente, metodo, f"{RUTA_C}{ruta}", cuerpo)
     # Assert
     mensaje = "No existe la cuenta 9999"
     assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
+def test_inactivar_cuenta_sin_cuentas_activas_debajo_la_deja_inactiva(
+    cliente: TestClient,
+) -> None:
+    # Act: sus líneas se quedan, como las de un área inactiva (decisiones 58 y 123)
+    respuesta = _enviar(cliente, "POST", f"{RUTA_C}/5204/inactivar", {})
+    # Assert
+    assert respuesta.status_code == 200
+    assert (respuesta.json()["codigo"], respuesta.json()["activa"]) == ("5204", False)
+
+
+def test_inactivar_cuenta_con_cuentas_activas_debajo_devuelve_409_y_las_nombra(
+    cliente: TestClient,
+) -> None:
+    # Act
+    respuesta = _enviar(cliente, "POST", f"{RUTA_C}/5/inactivar", {})
+    # Assert: la 5299 ya está inactiva y no la detiene
+    mensaje = "La cuenta 5 todavía tiene debajo las cuentas activas 5204"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+    cuentas = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
+    assert [cuenta["activa"] for cuenta in cuentas] == [True, True, False]
 
 
 @pytest.mark.parametrize(
@@ -77,6 +119,7 @@ def test_renombrar_cuenta_que_no_existe_devuelve_404(cliente: TestClient) -> Non
         ("POST", "", {"codigo": "4102", "nombre": "Ventas", "naturaleza": "INGRESO",
                       "es_detalle": True}),
         ("PATCH", "/4101", {"nombre": "Ventas al contado"}),
+        ("POST", "/4101/inactivar", {}),
     ],
 )
 def test_editar_las_cuentas_sin_catalogo_editar_devuelve_403(
