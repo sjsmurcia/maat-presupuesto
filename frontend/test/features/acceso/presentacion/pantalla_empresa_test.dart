@@ -65,6 +65,25 @@ void main() {
     );
   });
 
+  testWidgets('la pantalla con dos empresas las cuenta en plural', (
+    tester,
+  ) async {
+    // Arrange
+    final demo = (ejemplosAcceso['/empresas']! as List<Object?>).single;
+    final otra = {...demo! as Map<String, Object?>, 'id': 'emp-otra'};
+
+    // Act
+    await _abrirEmpresa(
+      tester,
+      ClienteHttpFalso({
+        '/empresas': [demo, otra],
+      }),
+    );
+
+    // Assert
+    expect(find.text('2 empresas con acceso para $_correo'), findsOneWidget);
+  });
+
   testWidgets('tocar una empresa la deja en la sesión con sus permisos y su '
       'mes abierto, y va a /tablero', (tester) async {
     // Arrange
