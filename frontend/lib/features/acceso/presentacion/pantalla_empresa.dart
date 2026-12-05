@@ -94,17 +94,28 @@ class _Tarjeta extends StatelessWidget {
   }
 }
 
-class _Lista extends ConsumerWidget {
+class _Lista extends ConsumerStatefulWidget {
   const _Lista({required this.empresas});
 
   final List<EmpresaConAcceso> empresas;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Lista> createState() => _EstadoLista();
+}
+
+class _EstadoLista extends ConsumerState<_Lista> {
+  var _busqueda = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final empresas = widget.empresas;
     final correo = ref.watch(sesionProvider)?.correo ?? '';
     final cantidad = empresas.length == 1
         ? '1 empresa'
         : '${empresas.length} empresas';
+    final visibles = empresas.where(
+      (fila) => fila.empresa.nombre.toLowerCase().contains(_busqueda),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -112,11 +123,45 @@ class _Lista extends ConsumerWidget {
           '$cantidad con acceso para $correo',
           style: _estiloDetalle.copyWith(color: context.tokens.tenue),
         ),
-        const SizedBox(height: _separacionTitulo),
+        _Busqueda(
+          alCambiar: (texto) => setState(() => _busqueda = texto.toLowerCase()),
+        ),
         Divider(height: 1, color: context.tokens.borde),
-        for (final fila in empresas) _Fila(fila: fila),
+        for (final fila in visibles) _Fila(fila: fila),
         const _Pie(),
       ],
+    );
+  }
+}
+
+class _Busqueda extends StatelessWidget {
+  const _Busqueda({required this.alCambiar});
+
+  final ValueChanged<String> alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: _separacionTitulo,
+        bottom: _separacion,
+      ),
+      child: TextField(
+        onChanged: alCambiar,
+        decoration: InputDecoration(
+          isDense: true,
+          constraints: const BoxConstraints.tightFor(
+            height: MedidasMaat.campoAcceso,
+          ),
+          hintText: 'Buscar por nombre: escribe para filtrar',
+          prefixIcon: Icon(Symbols.search, size: _icono, color: tokens.tenue),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: _esquinas,
+            borderSide: BorderSide(color: tokens.borde),
+          ),
+        ),
+      ),
     );
   }
 }

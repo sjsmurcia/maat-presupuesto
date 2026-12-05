@@ -159,6 +159,31 @@ void main() {
     expect(find.text('Cerrar sesión'), findsOneWidget);
   });
 
+  testWidgets('escribir en la búsqueda deja solo las empresas con ese nombre', (
+    tester,
+  ) async {
+    // Arrange
+    final demo = (ejemplosAcceso['/empresas']! as List<Object?>).single;
+    final otra = {
+      ...demo! as Map<String, Object?>,
+      'nombre': 'Instituto Ejemplo',
+    };
+    await _abrirEmpresa(
+      tester,
+      ClienteHttpFalso({
+        '/empresas': [demo, otra],
+      }),
+    );
+
+    // Act
+    await tester.enterText(find.byType(TextField), 'INSTI');
+    await tester.pump();
+
+    // Assert
+    expect(find.text('Instituto Ejemplo'), findsOneWidget);
+    expect(find.text('Empresa Demo'), findsNothing);
+  });
+
   testWidgets('cerrar sesión avisa a la API, limpia la sesión y va a /login', (
     tester,
   ) async {
