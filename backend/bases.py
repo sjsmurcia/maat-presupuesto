@@ -259,7 +259,7 @@ def _versiones_por_base(
         .order_by(VigenciaDeBase.mes_desde, VigenciaDeBase.creada_en.desc())
     )
     filas = sesion.execute(consulta).all()
-    valores = _valores_por_vigencia(sesion, [vigencia.id for vigencia, _ in filas])
+    valores = valores_por_vigencia(sesion, [vigencia.id for vigencia, _ in filas])
     por_base: dict[uuid.UUID, list[dict[str, Any]]] = {}
     for vigencia, email in filas:
         json = vigencia_a_json(vigencia, email, valores.get(vigencia.id, []))
@@ -267,7 +267,7 @@ def _versiones_por_base(
     return por_base
 
 
-def _valores_por_vigencia(
+def valores_por_vigencia(
     sesion: Session, ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, list[tuple[str, Decimal]]]:
     consulta = (
