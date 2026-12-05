@@ -5,7 +5,7 @@ el dominio con los umbrales de la empresa (decisiones 47 y 104).
 """
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any
@@ -29,6 +29,8 @@ TableroVer = Annotated[Session, Depends(requiere_permiso("tablero.ver"))]
 NATURALEZAS = (Naturaleza.INGRESO, Naturaleza.COSTO, Naturaleza.GASTO)
 CENTESIMO = Decimal("0.01")
 Rangos = Mapping[str, range]  # los meses del mes, del período y del acumulado
+Fotos = Mapping[int, list[FilaDeLaFoto]]  # la foto de cada mes del acumulado
+Aviso = tuple[str, str, str]  # (genérico, cuenta, motivo)
 
 rutas_del_tablero = APIRouter(
     prefix="/empresas/{empresa_id}/ejercicios/{anio}/meses/{mes}/tablero"
@@ -45,6 +47,18 @@ class Suma:
 
 
 Columnas = dict[str, Suma]  # una suma por cada rango
+
+
+@dataclass(frozen=True)
+class Catalogo:
+    """Lo que necesita cada área para escribirse: sus cuentas, los umbrales y los rangos."""
+
+    cuentas: Mapping[str, Cuenta]
+    umbrales: Umbrales
+    rangos: Rangos
+
+    def naturaleza(self, codigo: str) -> Naturaleza:
+        return Naturaleza(self.cuentas[codigo].naturaleza)
 
 
 @rutas_del_tablero.get("")
@@ -65,7 +79,7 @@ def ver_tablero(
         "mes": mes,
         "cerrado": mes <= ejercicio.ultimo_mes_cerrado,
         **{columna: _rango_a_json(rangos[columna]) for columna in ("periodo", "acumulado")},
-        "areas": _areas_a_json(sesion, empresa_id, _por_area(fotos, rangos), rangos),
+        "areas": _areas_a_json(sesion, empresa_id, fotos, rangos),
     }
 
 
@@ -92,17 +106,30 @@ def _rangos(sesion: Session, ejercicio: Ejercicio, mes: int) -> dict[str, range]
     }
 
 
-def _por_area(
-    fotos: Mapping[int, list[FilaDeLaFoto]], rangos: Rangos
-) -> dict[uuid.UUID, dict[str, Columnas]]:
-    """Lo de cada cuenta de cada área, sumado en cada rango."""
-    por_area: dict[uuid.UUID, dict[str, Columnas]] = {}
+def _sumar_por[K](
+    fotos: Fotos, rangos: Rangos, llave: Callable[[FilaDeLaFoto], K | None]
+) -> dict[uuid.UUID, dict[K, Columnas]]:
+    """Lo de cada área sumado por llave en cada rango; una fila sin llave no se suma."""
+    por_area: dict[uuid.UUID, dict[K, Columnas]] = {}
     for columna, meses in rangos.items():
         for fila in (fila for mes in meses for fila in fotos[mes]):
-            cuentas = por_area.setdefault(fila.area_id, {})
-            columnas = cuentas.setdefault(fila.cuenta, _vacias(rangos))
+            clave = llave(fila)
+            if clave is None:
+                continue
+            columnas = por_area.setdefault(fila.area_id, {}).setdefault(clave, _vacias(rangos))
             columnas[columna] = columnas[columna].mas(fila)
     return por_area
+
+
+def _cuenta(fila: FilaDeLaFoto) -> str:
+    return fila.cuenta
+
+
+def _aviso(fila: FilaDeLaFoto) -> Aviso | None:
+    """Lo que se quedó en el genérico, con su motivo (decisiones 12, 45, 82 y 102)."""
+    if fila.motivo is None or fila.origen is None:
+        return None
+    return (fila.origen, fila.cuenta, fila.motivo)
 
 
 def _vacias(rangos: Rangos) -> Columnas:
@@ -110,27 +137,29 @@ def _vacias(rangos: Rangos) -> Columnas:
 
 
 def _areas_a_json(
-    sesion: Session, empresa_id: uuid.UUID, por_area: Mapping[uuid.UUID, dict[str, Columnas]],
-    rangos: Rangos,
+    sesion: Session, empresa_id: uuid.UUID, fotos: Fotos, rangos: Rangos
 ) -> list[dict[str, Any]]:
+    por_area = _sumar_por(fotos, rangos, _cuenta)
+    avisos = _sumar_por(fotos, rangos, _aviso)
     empresa = sesion.get_one(Empresa, empresa_id)
-    umbrales = Umbrales(empresa.umbral_superior, empresa.umbral_inferior)
     codigos = {codigo for cuentas in por_area.values() for codigo in cuentas}
-    cuentas = {
-        cuenta.codigo: cuenta
-        for cuenta in sesion.scalars(
-            select(Cuenta).where(Cuenta.empresa_id == empresa_id, Cuenta.codigo.in_(codigos))
-        )
-    }
+    consulta = select(Cuenta).where(Cuenta.empresa_id == empresa_id, Cuenta.codigo.in_(codigos))
+    catalogo = Catalogo(
+        {cuenta.codigo: cuenta for cuenta in sesion.scalars(consulta)},
+        Umbrales(empresa.umbral_superior, empresa.umbral_inferior),
+        rangos,
+    )
     areas = sesion.scalars(select(Area).where(Area.id.in_(por_area)).order_by(Area.codigo))
-    return [_area_a_json(area, por_area[area.id], cuentas, umbrales, rangos) for area in areas]
+    return [
+        _area_a_json(area, por_area[area.id], avisos.get(area.id, {}), catalogo)
+        for area in areas
+    ]
 
 
 def _area_a_json(
-    area: Area, columnas_por_cuenta: Mapping[str, Columnas], cuentas: Mapping[str, Cuenta],
-    umbrales: Umbrales, rangos: Rangos,
+    area: Area, columnas_por_cuenta: Mapping[str, Columnas],
+    avisos: Mapping[Aviso, Columnas], catalogo: Catalogo,
 ) -> dict[str, Any]:
-    naturalezas = {codigo: Naturaleza(cuentas[codigo].naturaleza) for codigo in columnas_por_cuenta}
     return {
         "area_id": str(area.id),
         "codigo": area.codigo,
@@ -139,35 +168,37 @@ def _area_a_json(
         "cuentas": [
             {
                 "cuenta": codigo,
-                "nombre": cuentas[codigo].nombre,
-                "naturaleza": naturalezas[codigo],
-                **_celdas(naturalezas[codigo], columnas_por_cuenta[codigo], umbrales),
+                "nombre": catalogo.cuentas[codigo].nombre,
+                "naturaleza": catalogo.naturaleza(codigo),
+                **_celdas(catalogo.naturaleza(codigo), columnas_por_cuenta[codigo], catalogo),
             }
             for codigo in sorted(columnas_por_cuenta)
         ],
-        "totales": _totales(columnas_por_cuenta.items(), naturalezas, umbrales, rangos),
+        "totales": _totales(columnas_por_cuenta.items(), catalogo),
+        "avisos": [_aviso_a_json(aviso, avisos[aviso]) for aviso in sorted(avisos)],
     }
 
 
 def _totales(
-    columnas_por_cuenta: Iterable[tuple[str, Columnas]], naturalezas: Mapping[str, Naturaleza],
-    umbrales: Umbrales, rangos: Rangos,
+    columnas_por_cuenta: Iterable[tuple[str, Columnas]], catalogo: Catalogo
 ) -> list[dict[str, Any]]:
     """Las cuentas de cada naturaleza sumadas, con su propia lectura (decisión 107)."""
     por_naturaleza: dict[Naturaleza, Columnas] = {}
     for codigo, columnas in columnas_por_cuenta:
-        total = por_naturaleza.setdefault(naturalezas[codigo], _vacias(rangos))
+        total = por_naturaleza.setdefault(catalogo.naturaleza(codigo), _vacias(catalogo.rangos))
         for columna, suma in columnas.items():
             total[columna] = total[columna].mas(suma)
     return [
-        {"naturaleza": naturaleza, **_celdas(naturaleza, por_naturaleza[naturaleza], umbrales)}
+        {"naturaleza": naturaleza, **_celdas(naturaleza, por_naturaleza[naturaleza], catalogo)}
         for naturaleza in NATURALEZAS
         if naturaleza in por_naturaleza
     ]
 
 
-def _celdas(naturaleza: Naturaleza, columnas: Columnas, umbrales: Umbrales) -> dict[str, Any]:
-    return {columna: _celda(naturaleza, suma, umbrales) for columna, suma in columnas.items()}
+def _celdas(naturaleza: Naturaleza, columnas: Columnas, catalogo: Catalogo) -> dict[str, Any]:
+    return {
+        columna: _celda(naturaleza, suma, catalogo.umbrales) for columna, suma in columnas.items()
+    }
 
 
 def _celda(naturaleza: Naturaleza, suma: Suma, umbrales: Umbrales) -> dict[str, Any]:
@@ -185,6 +216,21 @@ def _celda(naturaleza: Naturaleza, suma: Suma, umbrales: Umbrales) -> dict[str, 
 def _porcentaje_a_texto(porcentaje: Decimal) -> str:
     """Con 2 decimales para la pantalla; la lectura ya usó el porcentaje sin redondear."""
     return str(porcentaje.quantize(CENTESIMO, ROUND_HALF_UP))
+
+
+def _aviso_a_json(aviso: Aviso, columnas: Columnas) -> dict[str, Any]:
+    """Mes, período y acumulado, como una cuenta, aunque ese mes no haya pasado (110)."""
+    generico, cuenta, motivo = aviso
+    return {
+        "generico": generico,
+        "cuenta": cuenta,
+        "motivo": motivo,
+        **{
+            columna: {"presupuesto": dinero_a_texto(suma.presupuesto),
+                      "real": dinero_a_texto(suma.real)}
+            for columna, suma in columnas.items()
+        },
+    }
 
 
 def _rango_a_json(meses: range) -> dict[str, int]:
