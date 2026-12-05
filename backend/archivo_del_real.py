@@ -1,11 +1,12 @@
 """El archivo del real (CSV o XLSX) leído como filas para el dominio (decisión 37).
 
 Es un adaptador del borde: sabe de formatos y de celdas, y las reglas las decide `leer_real`.
+`leer_filas` lee cualquier tabla con encabezado, como la de una base (decisión 44).
 """
 
 import csv
 import io
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -50,23 +51,33 @@ class ArchivoLeido:
 
 
 def leer_archivo(nombre: str, contenido: bytes) -> ArchivoLeido:
-    """Lanza ValueError si no se puede leer el archivo entero; una celda mala es error de su fila.
+    """Las filas del archivo del real y sus errores; lanza ValueError si no se lee entero."""
+    filas, errores = leer_filas(nombre, contenido, OBLIGATORIAS, _fila, (OPCIONAL,))
+    return ArchivoLeido(filas, errores)
 
-    La fila 1 es el encabezado, y cada fila lleva el número que tiene en el archivo.
+
+def leer_filas[T](
+    nombre: str, contenido: bytes, obligatorias: Sequence[str],
+    leer_fila: Callable[[int, Celdas], T], opcionales: Sequence[str] = (),
+) -> tuple[tuple[T, ...], tuple[ErrorDeFila, ...]]:
+    """La fila 1 es el encabezado, y cada fila lleva el número que tiene en el archivo.
+
+    Lanza ValueError si no se puede leer el archivo entero; el ValueError de `leer_fila`
+    es error de su fila, y se sigue con las demás para mostrar todos (decisión 40).
     """
     encabezado, *filas = _tabla(nombre, contenido)
-    columnas = _columnas(encabezado)
-    leidas: list[FilaDelArchivo] = []
+    columnas = _columnas(encabezado, obligatorias, opcionales)
+    leidas: list[T] = []
     errores: list[ErrorDeFila] = []
     for numero, valores in enumerate(filas, start=2):
-        if all(_texto(valor) == "" for valor in valores):
+        if all(texto_de_la_celda(valor) == "" for valor in valores):
             continue
         celdas = {columna: _celda(valores, i) for columna, i in columnas.items()}
         try:
-            leidas.append(_fila(numero, celdas))
+            leidas.append(leer_fila(numero, celdas))
         except ValueError as error:
             errores.append(ErrorDeFila(numero, str(error)))
-    return ArchivoLeido(tuple(leidas), tuple(errores))
+    return tuple(leidas), tuple(errores)
 
 
 def _tabla(nombre: str, contenido: bytes) -> list[tuple[Celda, ...]]:
@@ -121,12 +132,14 @@ _LECTORES: dict[str, Callable[[bytes], list[tuple[Celda, ...]]]] = {
 }
 
 
-def _columnas(encabezado: tuple[Celda, ...]) -> dict[str, int]:
-    indices = {_texto(nombre).lower(): i for i, nombre in enumerate(encabezado)}
-    faltan = [columna for columna in OBLIGATORIAS if columna not in indices]
+def _columnas(
+    encabezado: tuple[Celda, ...], obligatorias: Sequence[str], opcionales: Sequence[str]
+) -> dict[str, int]:
+    indices = {texto_de_la_celda(nombre).lower(): i for i, nombre in enumerate(encabezado)}
+    faltan = [columna for columna in obligatorias if columna not in indices]
     if faltan:
         raise ValueError(f"Al archivo le faltan las columnas: {', '.join(faltan)}")
-    todas = (*OBLIGATORIAS, OPCIONAL)
+    todas = (*obligatorias, *opcionales)
     return {columna: indices[columna] for columna in todas if columna in indices}
 
 
@@ -148,7 +161,7 @@ def _fila(numero: int, celdas: Celdas) -> FilaDelArchivo:
 
 def _texto_de(celdas: Celdas, columna: str, obligatorio: bool = False) -> str:
     nombre, largo = TEXTOS[columna]
-    texto = _texto(celdas.get(columna))
+    texto = texto_de_la_celda(celdas.get(columna))
     if obligatorio and not texto:
         raise ValueError(f"Falta {nombre}")
     if len(texto) > largo:
@@ -161,7 +174,7 @@ def _fecha(valor: Celda) -> date:
         return valor.date()
     if isinstance(valor, date):
         return valor
-    texto = _texto(valor)
+    texto = texto_de_la_celda(valor)
     if not texto:
         raise ValueError("Falta la fecha")
     for formato in FORMATOS_DE_FECHA:
@@ -173,22 +186,34 @@ def _fecha(valor: Celda) -> date:
 
 
 def _monto(valor: Celda, columna: str) -> Decimal:
-    """Un monto vacío vale cero; con punto decimal, y las comas de miles se quitan."""
-    if type(valor) in (int, float):  # Excel guarda los montos como números
-        return Decimal(str(valor))
-    texto = _texto(valor)
-    if not texto:
-        return Decimal("0")
+    """Un monto vacío vale cero (decisión 75)."""
     try:
-        monto = Decimal(texto.replace(",", ""))
+        monto = numero_de_la_celda(valor)
+    except ValueError as error:
+        raise ValueError(f"El {columna} «{error}» no es un monto") from error
+    return Decimal("0") if monto is None else monto
+
+
+def numero_de_la_celda(valor: Celda) -> Decimal | None:
+    """None si está vacía; con punto decimal, y las comas de miles se quitan.
+
+    Lanza ValueError con el texto de la celda si no es un número.
+    """
+    if type(valor) in (int, float):  # Excel guarda los números como números
+        return Decimal(str(valor))
+    texto = texto_de_la_celda(valor)
+    if not texto:
+        return None
+    try:
+        numero = Decimal(texto.replace(",", ""))
     except InvalidOperation:
-        monto = None
-    if monto is None or not monto.is_finite():
-        raise ValueError(f"El {columna} «{texto}» no es un monto")
-    return monto
+        numero = None
+    if numero is None or not numero.is_finite():
+        raise ValueError(texto)
+    return numero
 
 
-def _texto(valor: Celda) -> str:
+def texto_de_la_celda(valor: Celda) -> str:
     if valor is None:
         return ""
     if isinstance(valor, float) and valor.is_integer():  # una cuenta que Excel guardó como número
