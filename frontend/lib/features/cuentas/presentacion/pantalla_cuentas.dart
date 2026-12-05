@@ -1,23 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
+import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
+import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/cuentas/aplicacion/catalogo_de_cuentas.dart';
 import 'package:maat_presupuesto/features/cuentas/aplicacion/ordenar_en_arbol.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 const _sangriaPorNivel = 16.0;
+const _separacion = 14.0;
 // Los 8 del borde más los 24 que el lienzo reserva para la flecha del árbol.
 const _inicioDelCodigo = 32.0;
+const _rellenoDelChip = EdgeInsets.symmetric(horizontal: 6, vertical: 1);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
+const _rellenoDelEstado = EdgeInsets.only(top: 28);
+const _estiloResumen = TextStyle(fontSize: 12);
+const _sinRespuesta =
+    'El servidor no respondió. Vuelve a intentarlo en un momento.';
 const _nota =
     'Reciben presupuesto y real las cuentas de detalle de ingreso, costo y '
     'gasto; las de grupo suman a sus hijas. Una cuenta inactiva conserva su '
     'historia, pero no acepta líneas nuevas ni real nuevo.';
+
+// Una naturaleza que no está aquí va en un chip de contorno, sin color.
+final Map<String, Color Function(TokensMaat)> _tintasDeNaturaleza = {
+  'INGRESO': (t) => t.natIngreso,
+  'COSTO': (t) => t.natCosto,
+  'GASTO': (t) => t.natGasto,
+};
 
 typedef _Columna = (
   String titulo,
@@ -31,6 +48,9 @@ typedef _Columna = (
 const List<_Columna> _columnas = [
   ('Código', 200, _inicioDelCodigo, _Codigo.new),
   ('Nombre de la cuenta', null, 0, _Nombre.new),
+  ('Naturaleza', 110, _separacion, _Naturaleza.new),
+  ('Recibe presupuesto', 150, _separacion, _Recibe.new),
+  ('Estado', 100, _separacion, _Estado.new),
 ];
 
 Color _tintaDe(Cuenta cuenta, TokensMaat tokens) =>
@@ -53,14 +73,23 @@ class _Catalogo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final catalogo = ref.watch(catalogoDeCuentasProvider(empresa.id));
+    final proveedor = catalogoDeCuentasProvider(empresa.id);
+    final catalogo = ref.watch(proveedor);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MaatCabecera(titulo: 'Catálogo de cuentas'),
+        MaatCabecera(
+          titulo: 'Catálogo de cuentas',
+          estado: _Resumen(catalogo.value),
+        ),
         Expanded(
           child: switch (catalogo) {
+            AsyncData(value: []) => _SinCuentas(empresa.nombre),
             AsyncData(:final value) => _Tabla(value),
+            AsyncError(:final error) => _FalloDeCarga(
+              error,
+              alReintentar: () => ref.invalidate(proveedor),
+            ),
             _ => const Align(
               alignment: Alignment.topCenter,
               child: LinearProgressIndicator(),
@@ -68,6 +97,26 @@ class _Catalogo extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+class _Resumen extends StatelessWidget {
+  const _Resumen(this.cuentas);
+
+  final List<EnArbol<Cuenta>>? cuentas;
+
+  @override
+  Widget build(BuildContext context) {
+    final todas = cuentas ?? const [];
+    final deDetalle = todas.where((fila) => fila.elemento.esDetalle).length;
+    return Text(
+      switch (cuentas) {
+        null => '',
+        [] => 'Sin cuentas todavía',
+        _ => '$deDetalle cuentas de detalle · ${todas.length} en total',
+      },
+      style: _estiloResumen.copyWith(color: context.tokens.tenue),
     );
   }
 }
@@ -212,6 +261,122 @@ class _Nombre extends StatelessWidget {
       style: TipografiaMaat.celda.copyWith(
         color: _tintaDe(cuenta, context.tokens),
         fontWeight: cuenta.esDetalle ? FontWeight.w400 : FontWeight.w600,
+      ),
+    );
+  }
+}
+
+class _Naturaleza extends StatelessWidget {
+  const _Naturaleza(this.fila);
+
+  final EnArbol<Cuenta> fila;
+
+  @override
+  Widget build(BuildContext context) {
+    final naturaleza = fila.elemento.naturaleza;
+    final tinta = _tintasDeNaturaleza[naturaleza]?.call(context.tokens);
+    if (tinta == null) {
+      return MaatChip.conTexto(naturaleza, TonoDeChip.contorno);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: tinta),
+        borderRadius: BorderRadius.circular(MedidasMaat.radio),
+      ),
+      child: Padding(
+        padding: _rellenoDelChip,
+        child: Text(
+          naturaleza,
+          style: TipografiaMaat.chip.copyWith(color: tinta),
+        ),
+      ),
+    );
+  }
+}
+
+class _Recibe extends StatelessWidget {
+  const _Recibe(this.fila);
+
+  final EnArbol<Cuenta> fila;
+
+  @override
+  Widget build(BuildContext context) {
+    final recibe = fila.elemento.recibePresupuesto;
+    final tokens = context.tokens;
+    return Text(
+      recibe ? 'Sí' : 'No',
+      style: TipografiaMaat.celda.copyWith(
+        color: recibe ? tokens.texto : tokens.tenue,
+      ),
+    );
+  }
+}
+
+class _Estado extends StatelessWidget {
+  const _Estado(this.fila);
+
+  final EnArbol<Cuenta> fila;
+
+  @override
+  Widget build(BuildContext context) => fila.elemento.activa
+      ? const SizedBox.shrink()
+      : const MaatChip(EstadoChip.inactiva);
+}
+
+/// Un estado va donde estaría la tabla, bajo una línea, arriba a la
+/// izquierda.
+class _MarcoDeEstado extends StatelessWidget {
+  const _MarcoDeEstado(this.estado);
+
+  final MaatEstado estado;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral),
+    padding: _rellenoDelEstado,
+    alignment: Alignment.topLeft,
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.tokens.borde)),
+    ),
+    child: estado,
+  );
+}
+
+class _SinCuentas extends StatelessWidget {
+  const _SinCuentas(this.empresa);
+
+  final String empresa;
+
+  @override
+  Widget build(BuildContext context) => _MarcoDeEstado(
+    MaatEstado(
+      icono: Symbols.account_tree,
+      titulo: '$empresa todavía no tiene catálogo de cuentas',
+      cuerpo: 'Sin catálogo no se puede presupuestar ni cargar el real.',
+    ),
+  );
+}
+
+class _FalloDeCarga extends StatelessWidget {
+  const _FalloDeCarga(this.error, {required this.alReintentar});
+
+  final Object error;
+  final VoidCallback alReintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = this.error;
+    return _MarcoDeEstado(
+      MaatEstado(
+        icono: Symbols.cloud_off,
+        titulo: 'No se pudo cargar el catálogo de cuentas',
+        cuerpo: error is ErrorDeApi ? error.mensaje : _sinRespuesta,
+        acciones: [
+          OutlinedButton(
+            onPressed: alReintentar,
+            child: const Text('Reintentar'),
+          ),
+        ],
       ),
     );
   }
