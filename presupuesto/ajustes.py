@@ -57,7 +57,8 @@ def validar_ajuste(
 
 def validar_cuatro_ojos(registrado_por: str, usuario: str) -> None:
     """Lanza ValueError si quien aprueba o rechaza es quien registró el ajuste (decisión 116)."""
-    raise NotImplementedError
+    if usuario == registrado_por:
+        raise ValueError("Quien registró el ajuste no lo puede aprobar ni rechazar")
 
 
 def ajuste_al_reves(ajuste: Ajuste) -> Ajuste:
