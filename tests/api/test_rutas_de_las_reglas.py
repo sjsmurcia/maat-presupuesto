@@ -1,4 +1,4 @@
-"""Las reglas de distribución por versiones (decisiones 12, 13, 42, 43, 79, 81 y 84 a 87)."""
+"""Las reglas de distribución por versiones (decisiones 12, 13, 42, 43, 79, 81, 84 a 87 y 93)."""
 
 import uuid
 from collections.abc import Callable, Iterator
@@ -291,17 +291,21 @@ def con_un_responsable(con_catalogo: TestClient, motor: Engine) -> TestClient:
 
 
 def _base_con(cliente: TestClient, nombre: str, centros: list[str]) -> str:
-    """Una base con una versión desde enero en la que cada centro vale 1."""
     base_id = cliente.post(
         f"/api/empresas/{EMPRESA_C}/bases", json={"nombre": nombre},
         headers=encabezado_de(ANALISTA),
     ).json()["id"]
+    _version_de_enero(cliente, base_id, centros)
+    return base_id
+
+
+def _version_de_enero(cliente: TestClient, base_id: str, centros: list[str]) -> None:
+    """Cada centro vale 1; si ya había una vigente desde enero, queda reemplazada."""
     cliente.post(
         f"/api/empresas/{EMPRESA_C}/ejercicios/2027/bases/{base_id}/vigencias",
         json={"mes_desde": 1, "valores": [{"destino": centro, "valor": "1"} for centro in centros]},
         headers=encabezado_de(ANALISTA),
     )
-    return base_id
 
 
 def _una_que_le_reparte_y_otra_no(cliente: TestClient, cambios: dict[str, Any]) -> None:
@@ -349,6 +353,19 @@ def test_listar_reglas_al_responsable_se_la_muestra_completa(
     reglas = _reglas(con_un_responsable, usuario=RESPONSABLE).json()
     # Assert: con los porcentajes de todos, para que entienda por qué le tocó su parte
     assert reglas == [creada]
+
+
+def test_listar_reglas_por_toda_la_base_mira_solo_sus_versiones_vigentes(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange: la versión vieja traía su CC-2600, y la que la reemplazó ya no
+    empleados = _base_con(con_un_responsable, "Empleados", ["CC-1600", "CC-2600"])
+    _version_de_enero(con_un_responsable, empleados, ["CC-1600"])
+    _crear_regla(con_un_responsable, _regla(fijos=[], pedazos=[_por_base(empleados, True, [])]))
+    # Act
+    reglas = _reglas(con_un_responsable, usuario=RESPONSABLE).json()
+    # Assert: la base ya no le reparte (decisión 93)
+    assert reglas == []
 
 
 def test_listar_reglas_quien_tiene_todas_las_areas_las_ve_todas(

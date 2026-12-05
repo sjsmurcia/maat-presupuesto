@@ -96,7 +96,7 @@ def _centros_que_reciben(
     fijos: list[FijoDeRegla], pedazos: list[PedazoDeRegla],
     destinos: Mapping[uuid.UUID, list[str]], por_base: Mapping[uuid.UUID, set[str]],
 ) -> set[str]:
-    """Con toda la base reciben los centros que tienen valor en ella."""
+    """Con toda la base reciben los que aparecen en sus versiones vigentes (decisión 93)."""
     centros = {fijo.centro for fijo in fijos}
     for pedazo in pedazos:
         centros.update(destinos.get(pedazo.id, []))

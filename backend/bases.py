@@ -53,7 +53,7 @@ def listar_bases(
 ) -> list[dict[str, Any]]:
     """Cada base con sus versiones del ejercicio, vigentes y reemplazadas (decisión 79).
 
-    Cada uno ve las que tienen valor para sus centros, con los valores de todos (decisión 87).
+    Cada uno ve las que incluyen a sus centros, con los valores de todos (decisiones 87 y 92 a 94).
     """
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     versiones = _versiones_por_base(sesion, ejercicio)
@@ -88,11 +88,13 @@ def tiene_alguno_de(centros: Iterable[str], visibles: frozenset[str] | None) -> 
 
 
 def centros_por_base(sesion: Session, ejercicio: Ejercicio) -> dict[uuid.UUID, set[str]]:
-    """Los centros con valor en alguna versión de cada base en el ejercicio."""
+    """Los centros que aparecen en las versiones vigentes de cada base, aun en cero (92 y 93)."""
     consulta = (
         select(VigenciaDeBase.base_id, ValorDeBase.centro)
         .join(ValorDeBase, ValorDeBase.vigencia_id == VigenciaDeBase.id)
-        .where(VigenciaDeBase.ejercicio_id == ejercicio.id)
+        .where(
+            VigenciaDeBase.ejercicio_id == ejercicio.id, VigenciaDeBase.reemplazada_en.is_(None)
+        )
     )
     por_base: dict[uuid.UUID, set[str]] = {}
     for base_id, centro in sesion.execute(consulta):

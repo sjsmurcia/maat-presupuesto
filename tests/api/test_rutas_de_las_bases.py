@@ -1,4 +1,4 @@
-"""Las bases de reparto y sus versiones (decisiones 44, 79, 81, 83, 84, 86, 87 y 89)."""
+"""Las bases de reparto y sus versiones (decisiones 44, 79, 81, 83, 84, 86, 87, 89 y 93)."""
 
 import uuid
 from collections.abc import Iterator
@@ -262,6 +262,19 @@ def test_listar_bases_al_responsable_le_muestra_las_de_sus_centros_completas(
     assert [(base["nombre"], [v["valores"] for v in base["versiones"]]) for base in bases] == [
         ("Empleados", [valores]),
     ]
+
+
+def test_listar_bases_al_responsable_no_le_muestra_la_que_ya_no_tiene_sus_centros(
+    con_un_responsable: TestClient,
+) -> None:
+    # Arrange: la versión vieja traía su CC-2600, y la que la reemplazó ya no
+    base_id = _empleados(con_un_responsable)
+    _crear_vigencia(con_un_responsable, base_id, 1, [{"destino": "CC-2600", "valor": "3"}])
+    _crear_vigencia(con_un_responsable, base_id, 1, [{"destino": "CC-1600", "valor": "12"}])
+    # Act
+    bases = _bases(con_un_responsable, usuario=RESPONSABLE).json()
+    # Assert: se mira solo lo vigente (decisión 93)
+    assert bases == []
 
 
 def test_listar_bases_quien_tiene_todas_las_areas_las_ve_todas(
