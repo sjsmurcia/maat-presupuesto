@@ -45,7 +45,10 @@ class _Reglas extends StatelessWidget {
                   titulo: 'Todavía no hay ejercicio',
                   cuerpo: 'Las reglas son de un ejercicio: créalo primero.',
                 )
-              : _ReglasDelEjercicio((empresaId: empresa.id, anio: anio)),
+              : _ReglasDelEjercicio(
+                  (empresaId: empresa.id, anio: anio),
+                  veTodasLasAreas: empresa.areas == null,
+                ),
         ),
       ],
     );
@@ -53,20 +56,18 @@ class _Reglas extends StatelessWidget {
 }
 
 class _ReglasDelEjercicio extends ConsumerWidget {
-  const _ReglasDelEjercicio(this.ejercicio);
+  const _ReglasDelEjercicio(this.ejercicio, {required this.veTodasLasAreas});
 
   final EjercicioDeLaEmpresa ejercicio;
+  final bool veTodasLasAreas;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final proveedor = reglasDelEjercicioProvider(ejercicio);
     return switch (ref.watch(proveedor)) {
-      AsyncData(:final value) when value.reglas.isEmpty => _Estado(
-        icono: Symbols.call_split,
-        titulo: 'Todavía no hay reglas en ${ejercicio.anio}',
-        cuerpo:
-            'Mientras un gasto de un genérico no tenga regla, queda '
-            'centralizado en su genérico.',
+      AsyncData(:final value) when value.reglas.isEmpty => _SinReglas(
+        anio: ejercicio.anio,
+        veTodasLasAreas: veTodasLasAreas,
       ),
       AsyncData(:final value) => _ListaYDetalle(value),
       AsyncError(:final error) => _FalloDeCarga(
@@ -78,6 +79,33 @@ class _ReglasDelEjercicio extends ConsumerWidget {
         child: LinearProgressIndicator(),
       ),
     };
+  }
+}
+
+/// La API le manda a cada uno solo las reglas que reparten algo a sus áreas
+/// (D87): si no ve todas, que no le llegue ninguna no dice que no haya.
+class _SinReglas extends StatelessWidget {
+  const _SinReglas({required this.anio, required this.veTodasLasAreas});
+
+  final int anio;
+  final bool veTodasLasAreas;
+
+  @override
+  Widget build(BuildContext context) {
+    if (veTodasLasAreas) {
+      return _Estado(
+        icono: Symbols.call_split,
+        titulo: 'Todavía no hay reglas en $anio',
+        cuerpo:
+            'Mientras un gasto de un genérico no tenga regla, queda '
+            'centralizado en su genérico.',
+      );
+    }
+    return _Estado(
+      icono: Symbols.call_split,
+      titulo: 'No hay reglas que repartan a tus áreas en $anio',
+      cuerpo: 'Ves solo las reglas que reparten algo a tus áreas y sub-áreas.',
+    );
   }
 }
 
