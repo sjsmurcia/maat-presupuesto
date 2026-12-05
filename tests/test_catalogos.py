@@ -1,8 +1,10 @@
-"""Las filas de las plantillas de áreas y de centros (decisiones 8, 9, 10, 25, 26, 39 y 49)."""
+"""Las filas de las plantillas de áreas y de centros (decisiones 8, 9, 10, 25, 26, 39, 49 y 120)."""
 
 import pytest
 
 from presupuesto.catalogos import (
+    AreaDelCatalogo,
+    CentroDelCatalogo,
     FilaDeArea,
     FilaDeCentro,
     buscar_errores_de_areas,
@@ -10,9 +12,21 @@ from presupuesto.catalogos import (
 )
 from presupuesto.real import ErrorDeFila
 
-AREAS_EXISTENTES = {"ADM": "Administración", "COM": "Comercial"}
-CENTROS_EXISTENTES = frozenset({"CC-1000", "CC-1910"})
-AREAS = frozenset({"ADM", "TI"})
+AREAS_EXISTENTES = {
+    "ADM": AreaDelCatalogo("Administración", None, esta_activa=True),
+    "COM": AreaDelCatalogo("Comercial", None, esta_activa=True),
+    "MKT": AreaDelCatalogo("Mercadeo", "COM", esta_activa=False),
+}
+CENTROS_EXISTENTES = {
+    "CC-1000": CentroDelCatalogo(None, "ADM", esta_activo=True),
+    "CC-1910": CentroDelCatalogo("CC-1000", "ADM", esta_activo=True),
+    "CC-1950": CentroDelCatalogo(None, "MKT", esta_activo=False),
+}
+AREAS = {
+    "ADM": AreaDelCatalogo("Administración", None, esta_activa=True),
+    "TI": AreaDelCatalogo("Tecnología", None, esta_activa=True),
+    "MKT": AreaDelCatalogo("Mercadeo", None, esta_activa=False),
+}
 
 
 def _area(numero: int, codigo: str, superior: str | None = None, nombre: str = "") -> FilaDeArea:
@@ -71,13 +85,14 @@ def test_buscar_errores_de_areas_un_codigo_repetido_en_el_archivo_es_error_de_la
     assert "TI está repetida" in mensaje
 
 
-def test_buscar_errores_de_areas_un_codigo_que_ya_existe_es_error() -> None:
-    # Act
-    errores = _areas(_area(2, "ADM", nombre="Administración general"))
+@pytest.mark.parametrize("codigo", ["ADM", "MKT"], ids=["activa", "inactiva"])
+def test_buscar_errores_de_areas_un_codigo_que_ya_existe_es_error(codigo: str) -> None:
+    # Act: el código no cambia ni se libera (decisión 49)
+    errores = _areas(_area(2, codigo, nombre="Otra área"))
     # Assert
     fila, mensaje = _unico_error(errores)
     assert fila == 2
-    assert "ADM ya existe" in mensaje
+    assert f"{codigo} ya existe" in mensaje
 
 
 @pytest.mark.parametrize(
@@ -87,6 +102,7 @@ def test_buscar_errores_de_areas_un_codigo_que_ya_existe_es_error() -> None:
          "«Tecnología» está repetido"),
         ([_area(2, "TI"), _area(3, "GER", nombre="Administración")],
          "«Administración» ya es de otra área"),
+        ([_area(2, "TI"), _area(3, "PUB", nombre="Mercadeo")], "«Mercadeo» ya es de otra área"),
     ],
 )
 def test_buscar_errores_de_areas_un_nombre_repetido_es_error(
@@ -107,6 +123,25 @@ def test_buscar_errores_de_areas_un_area_superior_que_no_existe_es_error() -> No
     fila, mensaje = _unico_error(errores)
     assert fila == 3
     assert "superior SIS no existe" in mensaje
+
+
+@pytest.mark.parametrize(
+    "filas",
+    [
+        [_area(2, "PUB", superior="MKT")],
+        # la fila 2 no la reactiva: ya existe
+        [_area(2, "MKT"), _area(3, "PUB", superior="MKT")],
+    ],
+)
+def test_buscar_errores_de_areas_bajo_un_area_superior_inactiva_es_error(
+    filas: list[FilaDeArea],
+) -> None:
+    # Act
+    errores = _areas(*filas)
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    assert len(errores) == len(filas)
+    assert errores[-1].fila == filas[-1].numero
+    assert "superior MKT está inactiva" in errores[-1].mensaje
 
 
 @pytest.mark.parametrize(
@@ -176,13 +211,18 @@ def test_buscar_errores_de_centros_un_tipo_que_no_existe_es_error(tipo: str) -> 
     assert f"tipo «{tipo}» no existe" in mensaje
 
 
-def test_buscar_errores_de_centros_un_area_que_no_existe_es_error() -> None:
-    # Act: cada centro pertenece a exactamente un área (decisión 26)
-    errores = _centros(_centro(2, "CC-1600", area="VTA"))
+@pytest.mark.parametrize(
+    ("area", "subcadena"), [("VTA", "área VTA no existe"), ("MKT", "área MKT está inactiva")]
+)
+def test_buscar_errores_de_centros_un_area_que_no_existe_o_esta_inactiva_es_error(
+    area: str, subcadena: str
+) -> None:
+    # Act: cada centro pertenece a exactamente un área (decisión 26), y una inactiva no recibe (120)
+    errores = _centros(_centro(2, "CC-1600", area=area))
     # Assert
     fila, mensaje = _unico_error(errores)
     assert fila == 2
-    assert "área VTA no existe" in mensaje
+    assert subcadena in mensaje
 
 
 @pytest.mark.parametrize(
@@ -190,6 +230,7 @@ def test_buscar_errores_de_centros_un_area_que_no_existe_es_error() -> None:
     [
         ([_centro(2, "CC-1600"), _centro(3, "CC-1600", area="ADM")], "CC-1600 está repetido"),
         ([_centro(2, "CC-1600"), _centro(3, "CC-1910", tipo="GENERICO")], "CC-1910 ya existe"),
+        ([_centro(2, "CC-1600"), _centro(3, "CC-1950")], "CC-1950 ya existe"),
     ],
 )
 def test_buscar_errores_de_centros_un_codigo_repetido_es_error(
@@ -203,13 +244,19 @@ def test_buscar_errores_de_centros_un_codigo_repetido_es_error(
     assert subcadena in mensaje
 
 
-def test_buscar_errores_de_centros_un_centro_superior_que_no_existe_es_error() -> None:
-    # Act
-    errores = _centros(_centro(2, "CC-1610", superior="CC-1699"))
+@pytest.mark.parametrize(
+    ("superior", "subcadena"),
+    [("CC-1699", "superior CC-1699 no existe"), ("CC-1950", "superior CC-1950 está inactivo")],
+)
+def test_buscar_errores_de_centros_un_centro_superior_que_no_existe_o_esta_inactivo_es_error(
+    superior: str, subcadena: str
+) -> None:
+    # Act: lo inactivo no recibe nada nuevo (decisión 120)
+    errores = _centros(_centro(2, "CC-1610", superior=superior))
     # Assert
     fila, mensaje = _unico_error(errores)
     assert fila == 2
-    assert "superior CC-1699 no existe" in mensaje
+    assert subcadena in mensaje
 
 
 @pytest.mark.parametrize(
