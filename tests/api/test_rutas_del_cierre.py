@@ -1,5 +1,5 @@
-"""La foto del cierre de un mes: lo presupuestado y lo real repartidos con las reglas de ese
-mes (decisiones 12, 21, 45, 46, 82, 97, 99, 102 y 103)."""
+"""La foto del cierre de un mes, y cerrarlo: lo presupuestado y lo real repartidos con las
+reglas de ese mes (decisiones 12, 21, 45, 46, 82, 95 a 97, 99, 102 y 103)."""
 
 import uuid
 from collections.abc import Iterator
@@ -15,6 +15,7 @@ from tests.api.datos_de_prueba import (
     ANALISTA,
     EMPRESA_C,
     RESPONSABLE,
+    cerrar_hasta,
     encabezado_de,
     ejecutar_sql,
     sembrar_un_responsable_en_c,
@@ -84,16 +85,20 @@ def _debe_y_haber(monto: str) -> str:
     return f"0.00,{monto[1:]}" if monto.startswith("-") else f"{monto},0.00"
 
 
-def _subir_real(cliente: TestClient, movimientos: tuple[tuple[str, str], ...]) -> None:
+def _mandar_real(cliente: TestClient, movimientos: tuple[tuple[str, str], ...]) -> Response:
     filas = [
         f"P-{numero:03},2027-03-10,Gasto,5204,{centro},{_debe_y_haber(monto)}"
         for numero, (centro, monto) in enumerate(movimientos, start=1)
     ]
     contenido = "\n".join(["comprobante,fecha,descripcion,cuenta,centro_costo,debe,haber", *filas])
-    respuesta = cliente.post(
+    return cliente.post(
         f"{EMPRESA}/ejercicios/2027/real", headers=encabezado_de(ANALISTA),
         files={"archivo": ("real-marzo.csv", contenido.encode(), "text/csv")},
     )
+
+
+def _subir_real(cliente: TestClient, movimientos: tuple[tuple[str, str], ...]) -> None:
+    respuesta = _mandar_real(cliente, movimientos)
     assert respuesta.status_code == 201, respuesta.json()
 
 
@@ -170,6 +175,11 @@ def _fila(
 def _contar(motor: Engine, tabla: str) -> int:
     with motor.connect() as conexion:
         return conexion.scalar(text(f"SELECT count(*) FROM {tabla}"))
+
+
+def _ultimo_cerrado(motor: Engine) -> int:
+    with motor.connect() as conexion:
+        return conexion.scalar(text("SELECT ultimo_mes_cerrado FROM ejercicios"))
 
 
 def test_ver_cierre_del_mes_abierto_reparte_presupuesto_y_real_con_la_regla_del_mes(
@@ -265,9 +275,7 @@ def test_ver_cierre_del_mes_abierto_no_guarda_nada(con_el_mes: TestClient, motor
     # Assert
     assert respuesta.status_code == 200
     assert (_contar(motor, "cierres"), _contar(motor, "cierres_foto")) == (0, 0)
-    with motor.connect() as conexion:
-        ultimo = conexion.scalar(text("SELECT ultimo_mes_cerrado FROM ejercicios"))
-    assert ultimo == 2
+    assert _ultimo_cerrado(motor) == 2
 
 
 def test_ver_cierre_de_un_mes_cerrado_devuelve_su_foto_guardada(
@@ -330,3 +338,148 @@ def test_ver_cierre_sin_el_permiso_de_cerrar_da_403(con_el_mes: TestClient, moto
     # Assert
     assert respuesta.status_code == 403
     assert respuesta.json() == {"mensaje": "Te falta el permiso cierre.ejecutar en esta empresa"}
+
+
+def _cerrar(cliente: TestClient, mes: int = 3, usuario: uuid.UUID = ANALISTA) -> Response:
+    return cliente.post(
+        f"{EMPRESA}/ejercicios/2027/meses/{mes}/cierre", headers=encabezado_de(usuario)
+    )
+
+
+def test_cerrar_el_mes_abierto_guarda_la_foto_igual_a_la_vista_previa(
+    con_el_mes: TestClient, motor: Engine
+) -> None:
+    # Arrange: el presupuesto aprobado, con febrero cerrado (decisión 95)
+    cerrar_hasta(motor, 2)
+    vista_previa = _ver_cierre(con_el_mes).json()
+    # Act
+    respuesta = _cerrar(con_el_mes)
+    # Assert: marzo queda cerrado y abril es el mes abierto (decisión 46)
+    assert respuesta.status_code == 201
+    assert _ver_cierre(con_el_mes).json() == {**vista_previa, "cerrado": True}
+    assert (_contar(motor, "cierres"), _contar(motor, "cierres_foto")) == (1, 11)
+    assert _ultimo_cerrado(motor) == 3
+
+
+def test_cerrar_responde_el_resumen_del_cierre(con_el_mes: TestClient, motor: Engine) -> None:
+    # Arrange
+    cerrar_hasta(motor, 2)
+    # Act
+    resumen = _cerrar(con_el_mes).json()
+    # Assert
+    assert (resumen["mes"], resumen["cerrado_por"], resumen["filas"]) == (
+        3, "analista@ejemplo.edu", 11,
+    )
+    assert resumen["cerrado_en"] is not None
+    assert [aviso["generico"] for aviso in resumen["avisos"]] == ["CC-1920", "CC-1930", "CC-1940"]
+    assert resumen["totales"] == {"presupuesto": "1190.00", "real": "1800.00"}
+
+
+def test_cerrar_sin_el_presupuesto_aprobado_da_409(con_el_mes: TestClient, motor: Engine) -> None:
+    # Act: el ejercicio sigue en borrador (decisión 95)
+    respuesta = _cerrar(con_el_mes)
+    # Assert
+    assert respuesta.status_code == 409
+    mensaje = "El presupuesto de 2027 no está aprobado: no se puede cerrar el mes"
+    assert respuesta.json() == {"mensaje": mensaje}
+    assert _contar(motor, "cierres") == 0
+
+
+@pytest.mark.parametrize("mes", [2, 4])
+def test_cerrar_un_mes_que_no_es_el_abierto_da_409(
+    con_el_mes: TestClient, motor: Engine, mes: int
+) -> None:
+    # Arrange: los meses se cierran en orden y no se reabren (decisión 46)
+    cerrar_hasta(motor, 2)
+    # Act
+    respuesta = _cerrar(con_el_mes, mes=mes)
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": "Solo se cierra el mes abierto (3)"}
+
+
+def test_cerrar_sin_lo_real_del_mes_da_409(con_el_mes: TestClient, motor: Engine) -> None:
+    # Arrange: con marzo cerrado, abril no tiene archivo del real (decisión 96)
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = _cerrar(con_el_mes, mes=4)
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": "Carga lo real del mes antes de cerrarlo"}
+
+
+def test_cerrar_con_los_12_meses_cerrados_da_409(con_el_mes: TestClient, motor: Engine) -> None:
+    # Arrange
+    cerrar_hasta(motor, 12)
+    # Act
+    respuesta = _cerrar(con_el_mes, mes=12)
+    # Assert
+    assert respuesta.status_code == 409
+    mensaje = "El ejercicio 2027 tiene los 12 meses cerrados: ya no hay mes que cerrar"
+    assert respuesta.json() == {"mensaje": mensaje}
+
+
+def test_cerrar_dos_veces_el_mismo_mes_da_409(con_el_mes: TestClient, motor: Engine) -> None:
+    # Arrange
+    cerrar_hasta(motor, 2)
+    _cerrar(con_el_mes)
+    # Act: un mes cerrado no se reabre (decisión 21)
+    respuesta = _cerrar(con_el_mes)
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": "Solo se cierra el mes abierto (4)"}
+    assert _contar(motor, "cierres") == 1
+
+
+def test_ver_cierre_de_un_mes_cerrado_no_cambia_aunque_cambie_la_regla(
+    con_el_mes: TestClient, motor: Engine
+) -> None:
+    # Arrange: después de cerrar, la nube se queda sin regla
+    cerrar_hasta(motor, 2)
+    _cerrar(con_el_mes)
+    cerrada = _ver_cierre(con_el_mes).json()
+    ejecutar_sql(motor, "UPDATE reglas SET reemplazada_en = now() WHERE generico = 'CC-1900'")
+    # Act
+    respuesta = _ver_cierre(con_el_mes)
+    # Assert: la foto no se recalcula (decisión 21)
+    assert respuesta.json() == cerrada
+
+
+def test_ver_cierre_de_un_mes_cerrado_guarda_el_area_del_dia_del_cierre(
+    con_el_mes: TestClient, motor: Engine
+) -> None:
+    # Arrange: después de cerrar, CC-2100 pasa de Ventas a TI
+    cerrar_hasta(motor, 2)
+    _cerrar(con_el_mes)
+    ejecutar_sql(motor, "UPDATE centros SET area_id = :ti WHERE codigo = 'CC-2100'", ti=TI)
+    # Act
+    filas = _ver_cierre(con_el_mes).json()["filas"]
+    # Assert: el tablero de marzo no cambia (decisión 99)
+    areas = {fila["area_id"] for fila in filas if fila["centro"] == "CC-2100"}
+    assert areas == {str(VENTAS)}
+
+
+def test_cargar_lo_real_de_un_mes_cerrado_sigue_rechazado(
+    con_el_mes: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    cerrar_hasta(motor, 2)
+    _cerrar(con_el_mes)
+    # Act: lo que aparezca después entra en el mes abierto (decisión 46)
+    respuesta = _mandar_real(con_el_mes, (("CC-1600", "5.00"),))
+    # Assert
+    assert respuesta.status_code == 422
+    mensaje = "La fecha 2027-03-10 es de otro mes: el archivo es del mes 4/2027"
+    assert respuesta.json()["errores"] == [{"fila": 2, "mensaje": mensaje}]
+
+
+def test_cerrar_sin_el_permiso_de_cerrar_da_403(con_el_mes: TestClient, motor: Engine) -> None:
+    # Arrange
+    cerrar_hasta(motor, 2)
+    sembrar_un_responsable_en_c(motor)
+    # Act
+    respuesta = _cerrar(con_el_mes, usuario=RESPONSABLE)
+    # Assert
+    assert respuesta.status_code == 403
+    assert respuesta.json() == {"mensaje": "Te falta el permiso cierre.ejecutar en esta empresa"}
+    assert _contar(motor, "cierres") == 0
