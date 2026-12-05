@@ -1,4 +1,4 @@
-"""Qué se hace con un gasto real según el tipo de CeCo donde se cargó."""
+"""Tipos de centro: qué pasa con su movimiento real y quién recibe de una regla."""
 
 import enum
 
@@ -7,6 +7,7 @@ class TipoCeco(enum.StrEnum):
     ESPECIFICO = "ESPECIFICO"  # un área concreta: Ventas, Bodega
     GENERICO = "GENERICO"  # gasto compartido que se reparte con una regla
     INSTITUCIONAL = "INSTITUCIONAL"  # por política no se distribuye
+    CEBE = "CEBE"  # centro de beneficio: los ingresos se quedan donde cayeron
 
 
 class Destino(enum.StrEnum):
@@ -20,7 +21,9 @@ _DESTINOS: dict[tuple[TipoCeco, bool], Destino] = {
     (TipoCeco.GENERICO, True): Destino.DISTRIBUIDO,
     (TipoCeco.GENERICO, False): Destino.CENTRALIZADO,
     (TipoCeco.INSTITUCIONAL, False): Destino.CENTRALIZADO,
+    (TipoCeco.CEBE, False): Destino.DIRECTO,
 }
+_RECIBEN_DE_UNA_REGLA = frozenset({TipoCeco.ESPECIFICO, TipoCeco.INSTITUCIONAL})
 
 
 def clasificar_movimiento(tipo: TipoCeco, tiene_regla: bool) -> Destino:
@@ -33,3 +36,11 @@ def clasificar_movimiento(tipo: TipoCeco, tiene_regla: bool) -> Destino:
     if destino is None:
         raise ValueError(f"Un CeCo {tipo} no puede tener regla de distribucion")
     return destino
+
+
+def recibe_de_una_regla(tipo: TipoCeco) -> bool:
+    """Dice si un centro recibe de una regla de distribución (decisiones 81 y 91).
+
+    Un genérico no recibe, para que el cierre reparta en una sola pasada.
+    """
+    return tipo in _RECIBEN_DE_UNA_REGLA
