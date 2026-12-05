@@ -663,13 +663,30 @@ class MovimientoDeAjuste(Base):
     __table_args__ = (
         ForeignKeyConstraint(["empresa_id", "ajuste_id"], ["ajustes.empresa_id", "ajustes.id"]),
         ForeignKeyConstraint(["empresa_id", "linea_id"], ["lineas.empresa_id", "lineas.id"]),
+        ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
+        ForeignKeyConstraint(["empresa_id", "area_id"], ["areas.empresa_id", "areas.id"]),
+        ForeignKeyConstraint(
+            ["empresa_id", "generico"], ["centros.empresa_id", "centros.codigo"]
+        ),
         CheckConstraint("orden >= 1", name="ck_ajustes_movimientos_orden"),
         CheckConstraint("mes BETWEEN 1 AND 12", name="ck_ajustes_movimientos_mes"),
+        CheckConstraint(
+            "linea_id IS NOT NULL OR cuenta IS NOT NULL", name="ck_ajustes_movimientos_linea"
+        ),
+        CheckConstraint(
+            "(cuenta IS NULL) = (descripcion IS NULL) AND (cuenta IS NULL) = (area_id IS NULL)"
+            " AND (generico IS NULL OR cuenta IS NOT NULL)",
+            name="ck_ajustes_movimientos_propuesta",
+        ),
     )
 
     ajuste_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     orden: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     empresa_id: Mapped[uuid.UUID]
-    linea_id: Mapped[uuid.UUID]
+    linea_id: Mapped[uuid.UUID | None]  # sin línea, propone una nueva que nace al aprobar (114)
     mes: Mapped[int] = mapped_column(SmallInteger)
     monto: Mapped[Decimal] = mapped_column(Numeric(14, 2))  # positivo sube y negativo baja
+    cuenta: Mapped[str | None] = mapped_column(String(30))  # la línea propuesta, si hay
+    descripcion: Mapped[str | None] = mapped_column(String(200))
+    area_id: Mapped[uuid.UUID | None]
+    generico: Mapped[str | None] = mapped_column(String(30))
