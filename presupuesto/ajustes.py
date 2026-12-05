@@ -1,0 +1,73 @@
+"""Los ajustes del presupuesto aprobado: traslados, aumentos y rebajas (32 y 111 a 118)."""
+
+import enum
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+
+from presupuesto.cuentas import Naturaleza
+
+LineaYMes = tuple[str, int]  # una línea de detalle en un mes del ejercicio
+
+
+class TipoDeAjuste(enum.StrEnum):
+    TRASLADO = "TRASLADO"  # mueve entre líneas o meses sin cambiar el total (decisión 111)
+    AUMENTO = "AUMENTO"
+    REBAJA = "REBAJA"
+
+
+class EstadoDelAjuste(enum.StrEnum):
+    """Solo el aprobado cambia el vigente (decisión 116)."""
+
+    PENDIENTE = "PENDIENTE"
+    APROBADO = "APROBADO"
+    RECHAZADO = "RECHAZADO"
+
+
+@dataclass(frozen=True)
+class MovimientoDeAjuste:
+    linea: str
+    mes: int
+    monto: Decimal  # positivo sube y negativo baja
+
+
+@dataclass(frozen=True)
+class Ajuste:
+    """Un documento con uno o más movimientos, que se aprueba completo (decisión 117)."""
+
+    tipo: TipoDeAjuste
+    movimientos: tuple[MovimientoDeAjuste, ...]
+    estado: EstadoDelAjuste = EstadoDelAjuste.PENDIENTE
+
+
+def validar_ajuste(
+    ajuste: Ajuste,
+    naturalezas: Mapping[str, Naturaleza],
+    vigente: Mapping[LineaYMes, Decimal],
+    ultimo_mes_cerrado: int,
+) -> None:
+    """Lanza ValueError si el ajuste no se puede registrar ni aprobar (decisiones 111, 112 y 117).
+
+    Al aprobar se vuelve a llamar con el vigente de ese día: otro ajuste pudo cambiarlo (116).
+    """
+    raise NotImplementedError
+
+
+def validar_cuatro_ojos(registrado_por: str, usuario: str) -> None:
+    """Lanza ValueError si quien aprueba o rechaza es quien registró el ajuste (decisión 116)."""
+    raise NotImplementedError
+
+
+def ajuste_al_reves(ajuste: Ajuste) -> Ajuste:
+    """El ajuste que anula a uno aprobado; pasa por la misma aprobación (decisiones 115 y 116)."""
+    raise NotImplementedError
+
+
+def calcular_vigente(
+    original: Mapping[LineaYMes, Decimal], ajustes: Sequence[Ajuste]
+) -> dict[LineaYMes, Decimal]:
+    """El original más los movimientos de los ajustes aprobados, por línea y mes (116 y 118).
+
+    Una línea creada por un ajuste no tiene original: parte de cero (decisión 114).
+    """
+    raise NotImplementedError
