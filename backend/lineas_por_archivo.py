@@ -1,0 +1,111 @@
+"""Las líneas del presupuesto por archivo, con vista previa y todo o nada (35 y 40).
+
+Cada archivo agrega sus líneas al borrador, así cada área manda el suyo.
+"""
+
+import uuid
+from collections.abc import Sequence
+from typing import Any
+
+from fastapi import APIRouter, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.archivo_del_presupuesto import leer_archivo_del_presupuesto
+from backend.auth import UsuarioActual
+from backend.cargas_del_real import contenido_del_archivo, cuentas_del_catalogo, errores_a_json
+from backend.db.modelos import Area, Centro, Ejercicio, Linea
+from backend.ejercicios import PresupuestoEditar, buscar_ejercicio, exigir_borrador
+from backend.errores import ErrorDeLaApi
+from backend.lineas import CERO, areas_visibles, dinero_a_texto
+from presupuesto.clasificacion import TipoCeco
+from presupuesto.importacion import (
+    Clave,
+    FilaDelPresupuesto,
+    LecturaDelPresupuesto,
+    leer_presupuesto,
+)
+from presupuesto.real import ErrorDeFila
+
+rutas_de_las_lineas_por_archivo = APIRouter(
+    prefix="/empresas/{empresa_id}/ejercicios/{anio}/lineas"
+)
+
+
+@rutas_de_las_lineas_por_archivo.post("/vista-previa")
+def ver_vista_previa_de_las_lineas(
+    empresa_id: uuid.UUID, anio: int, archivo: UploadFile, usuario: UsuarioActual,
+    sesion: PresupuestoEditar,
+) -> dict[str, Any]:
+    """Cuántas líneas entrarían, su total y todos los errores, sin guardar nada (40)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    exigir_borrador(ejercicio)
+    lectura = _leer_las_lineas(sesion, ejercicio, usuario, archivo)
+    return {**_resumen(lectura.lineas), "errores": errores_a_json(lectura.errores)}
+
+
+def _resumen(lineas: Sequence[FilaDelPresupuesto]) -> dict[str, Any]:
+    total = sum((sum(fila.montos, CERO) for fila in lineas), CERO)
+    return {"lineas": len(lineas), "total": dinero_a_texto(total)}
+
+
+def _leer_las_lineas(
+    sesion: Session, ejercicio: Ejercicio, usuario: uuid.UUID, archivo: UploadFile
+) -> LecturaDelPresupuesto:
+    """Junta los errores de las celdas, los del dominio y los de las áreas que no son suyas."""
+    try:
+        filas, de_las_celdas = leer_archivo_del_presupuesto(
+            archivo.filename or "", contenido_del_archivo(archivo)
+        )
+    except ValueError as error:
+        raise ErrorDeLaApi(422, str(error)) from error
+    empresa_id = ejercicio.empresa_id
+    areas = _areas_de_la_empresa(sesion, empresa_id)
+    lectura = leer_presupuesto(
+        filas, cuentas_del_catalogo(sesion, empresa_id), {a.codigo: a.activa for a in areas},
+        _centros(sesion, empresa_id), _existentes(sesion, ejercicio),
+    )
+    suyas = _areas_del_usuario(sesion, usuario, empresa_id, areas)
+    propias, ajenas = _separar_las_ajenas(lectura.lineas, suyas)
+    errores = sorted((*de_las_celdas, *lectura.errores, *ajenas), key=lambda error: error.fila)
+    return LecturaDelPresupuesto(propias, tuple(errores))
+
+
+def _areas_del_usuario(
+    sesion: Session, usuario: uuid.UUID, empresa_id: uuid.UUID, areas: Sequence[Area]
+) -> set[str]:
+    """Los códigos de sus áreas y sub-áreas; todas si su acceso no tiene áreas (52)."""
+    visibles = set(areas_visibles(sesion, usuario, empresa_id))
+    return {area.codigo for area in areas if not visibles or area.id in visibles}
+
+
+def _separar_las_ajenas(
+    lineas: Sequence[FilaDelPresupuesto], suyas: set[str]
+) -> tuple[tuple[FilaDelPresupuesto, ...], list[ErrorDeFila]]:
+    """Cada usuario importa solo las líneas de sus áreas: las otras son error de su fila."""
+    ajenas = [
+        ErrorDeFila(fila.numero, f"El área {fila.responsable} no es de tus áreas")
+        for fila in lineas if fila.responsable not in suyas
+    ]
+    return tuple(fila for fila in lineas if fila.responsable in suyas), ajenas
+
+
+def _areas_de_la_empresa(sesion: Session, empresa_id: uuid.UUID) -> list[Area]:
+    return list(sesion.scalars(select(Area).where(Area.empresa_id == empresa_id)))
+
+
+def _centros(sesion: Session, empresa_id: uuid.UUID) -> dict[str, TipoCeco]:
+    """Todos los centros con su tipo, para saber de qué genérico es una línea (decisión 29)."""
+    consulta = select(Centro.codigo, Centro.tipo).where(Centro.empresa_id == empresa_id)
+    return {codigo: TipoCeco(tipo) for codigo, tipo in sesion.execute(consulta)}
+
+
+def _existentes(sesion: Session, ejercicio: Ejercicio) -> frozenset[Clave]:
+    """Las líneas que ya tiene el borrador, de todas las áreas, con el código del responsable."""
+    consulta = (
+        select(Linea.cuenta, Linea.descripcion, Area.codigo)
+        .join(Area, Area.id == Linea.area_id)
+        .where(Linea.ejercicio_id == ejercicio.id)
+    )
+    filas = sesion.execute(consulta)
+    return frozenset((cuenta, descripcion, area) for cuenta, descripcion, area in filas)
