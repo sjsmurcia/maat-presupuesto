@@ -35,7 +35,8 @@ TABLAS_DEL_PRESUPUESTO = (
     "cierres_foto", "cierres",
     "reglas_destinos", "reglas_pedazos", "reglas_fijos", "reglas",
     "bases_valores", "bases_vigencias", "bases",
-    "movimientos_reales", "cargas", "montos", "lineas", "periodos", "ejercicios", "centros",
+    "movimientos_reales", "cargas", "ajustes_movimientos", "montos", "lineas", "ajustes",
+    "periodos", "ejercicios", "centros",
 )
 
 
@@ -97,12 +98,19 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
     )
     # Borrar solo se puede en el borrador del presupuesto (decisión 59); en Azure se da a mano.
     conexion.execute(text(f"GRANT DELETE ON lineas, montos, periodos TO {ROL_DE_LA_API}"))
-    # De las reglas y las bases solo se marca la versión reemplazada (decisión 79), y la foto
-    # del cierre no se modifica (decisión 21), como en Azure.
+    # De las reglas y las bases solo se marca la versión reemplazada (decisión 79), la foto
+    # del cierre no se modifica (decisión 21) y un ajuste no se edita (115), como en Azure.
     conexion.execute(
         text(
             "REVOKE UPDATE ON bases_valores, reglas_fijos, reglas_pedazos, reglas_destinos,"
-            f" cierres, cierres_foto FROM {ROL_DE_LA_API}"
+            f" cierres, cierres_foto, ajustes, ajustes_movimientos FROM {ROL_DE_LA_API}"
+        )
+    )
+    # De un ajuste solo cambia su estado: quién lo aprobó o lo rechazó y cuándo (116).
+    conexion.execute(
+        text(
+            "GRANT UPDATE (estado, aprobado_por, aprobado_en, rechazado_por, rechazado_en,"
+            f" motivo_del_rechazo) ON ajustes TO {ROL_DE_LA_API}"
         )
     )
 
