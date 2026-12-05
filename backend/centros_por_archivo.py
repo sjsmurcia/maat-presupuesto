@@ -63,8 +63,7 @@ def _leer_los_centros(
 ) -> tuple[tuple[FilaDeCentro, ...], list[ErrorDeFila]]:
     """El área va por su código (decisión 49), como la escribe quien llena la plantilla."""
     filas, de_las_celdas = leer_el_archivo(archivo, leer_centros, "ningún centro")
-    consulta = select(Centro.codigo).where(Centro.empresa_id == empresa_id)
-    existentes = frozenset(sesion.scalars(consulta))
+    existentes = codigos_de_centros(sesion, empresa_id)
     areas = frozenset(area.codigo for area in areas_de(sesion, empresa_id))
     return filas, juntar(de_las_celdas, buscar_errores_de_centros(filas, existentes, areas))
 
@@ -85,3 +84,9 @@ def _guardar_centros(
         centro.codigo_superior = fila.superior
     sesion.flush()
     return nuevos
+
+
+def codigos_de_centros(sesion: Session, empresa_id: uuid.UUID) -> frozenset[str]:
+    """Todos, activos o no: un código no se repite aunque su centro esté inactivo."""
+    consulta = select(Centro.codigo).where(Centro.empresa_id == empresa_id)
+    return frozenset(sesion.scalars(consulta))
