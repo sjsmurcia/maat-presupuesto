@@ -31,7 +31,12 @@ IDS = {
 }
 DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable)"
 # Lo que crean los tests del presupuesto, de la hoja a la raíz para respetar las llaves.
-TABLAS_DEL_PRESUPUESTO = ("montos", "lineas", "periodos", "ejercicios", "centros")
+TABLAS_DEL_PRESUPUESTO = (
+    "cierres_foto", "cierres",
+    "reglas_destinos", "reglas_pedazos", "reglas_fijos", "reglas",
+    "bases_valores", "bases_vigencias", "bases",
+    "movimientos_reales", "cargas", "montos", "lineas", "periodos", "ejercicios", "centros",
+)
 
 
 def _sembrar(conexion: Connection) -> None:
@@ -90,12 +95,22 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
     conexion.execute(
         text(f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO {ROL_DE_LA_API}")
     )
+    # Borrar solo se puede en el borrador del presupuesto (decisión 59); en Azure se da a mano.
+    conexion.execute(text(f"GRANT DELETE ON lineas, montos, periodos TO {ROL_DE_LA_API}"))
+    # De las reglas y las bases solo se marca la versión reemplazada (decisión 79), y la foto
+    # del cierre no se modifica (decisión 21), como en Azure.
+    conexion.execute(
+        text(
+            "REVOKE UPDATE ON bases_valores, reglas_fijos, reglas_pedazos, reglas_destinos,"
+            f" cierres, cierres_foto FROM {ROL_DE_LA_API}"
+        )
+    )
 
 
 def _limpiar(conexion: Connection) -> None:
     for tabla in TABLAS_DEL_PRESUPUESTO:
         conexion.execute(text(f"DELETE FROM {tabla} WHERE empresa_id IN (:c, :d)"), IDS)
-    conexion.execute(text("DELETE FROM accesos_areas WHERE empresa_id = :d"), IDS)
+    conexion.execute(text("DELETE FROM accesos_areas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text(f"DELETE FROM sesiones WHERE usuario_id {DE_LOS_USUARIOS}"), IDS)
     conexion.execute(text(f"DELETE FROM accesos WHERE usuario_id {DE_LOS_USUARIOS}"), IDS)
     conexion.execute(text(f"DELETE FROM usuarios WHERE id {DE_LOS_USUARIOS}"), IDS)

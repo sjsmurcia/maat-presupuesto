@@ -1,11 +1,14 @@
+from datetime import date
 from typing import Annotated, Any
 
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from backend.app import app
+from backend.empresas import fecha_de_hoy
 from backend.errores import ErrorDeLaApi, responder_error
 from backend.permisos import requiere_permiso
 from tests.api.datos_de_prueba import (
@@ -15,6 +18,7 @@ from tests.api.datos_de_prueba import (
     EMPRESA_D,
     RESPONSABLE,
     encabezado_de,
+    ejecutar_sql,
 )
 
 SIN_EJERCICIOS = {"ejercicio_actual": None, "mes_abierto": None, "estado_presupuesto": None}
@@ -66,6 +70,59 @@ def test_listar_empresas_del_responsable_trae_sus_areas_y_solo_ver(cliente: Test
 
 def test_listar_empresas_sin_token_devuelve_401(cliente: TestClient) -> None:
     assert cliente.get("/api/empresas").status_code == 401
+
+
+def _ejercicio_de_c_si_hoy_es(cliente: TestClient, hoy: date) -> dict[str, Any]:
+    """Lo que dice GET /empresas del ejercicio de la empresa C, con el «hoy» que se pide."""
+    app.dependency_overrides[fecha_de_hoy] = lambda: hoy
+    empresa = cliente.get("/api/empresas", headers=encabezado_de(ANALISTA)).json()[0]
+    return {clave: empresa[clave] for clave in SIN_EJERCICIOS}
+
+
+def test_listar_empresas_con_el_ejercicio_del_anio_de_hoy_trae_su_mes_abierto_y_estado(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el ejercicio actual es el del año de hoy (decisión 61)
+    ejecutar_sql(
+        motor,
+        "INSERT INTO ejercicios (empresa_id, anio, ultimo_mes_cerrado) VALUES (:c, 2027, 2)",
+        c=EMPRESA_C,
+    )
+    # Act
+    ejercicio = _ejercicio_de_c_si_hoy_es(cliente, date(2027, 3, 15))
+    # Assert
+    assert ejercicio == {
+        "ejercicio_actual": 2027, "mes_abierto": 3, "estado_presupuesto": "BORRADOR"
+    }
+
+
+def test_listar_empresas_sin_ejercicio_del_anio_de_hoy_los_trae_en_null(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: hay un 2026, pero hoy ya es 2027
+    ejecutar_sql(motor, "INSERT INTO ejercicios (empresa_id, anio) VALUES (:c, 2026)", c=EMPRESA_C)
+    # Act
+    ejercicio = _ejercicio_de_c_si_hoy_es(cliente, date(2027, 1, 10))
+    # Assert
+    assert ejercicio == SIN_EJERCICIOS
+
+
+def test_listar_empresas_con_los_12_meses_cerrados_no_trae_mes_abierto(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    ejecutar_sql(
+        motor,
+        "INSERT INTO ejercicios (empresa_id, anio, estado, aprobado_en, ultimo_mes_cerrado) "
+        "VALUES (:c, 2027, 'APROBADO', now(), 12)",
+        c=EMPRESA_C,
+    )
+    # Act
+    ejercicio = _ejercicio_de_c_si_hoy_es(cliente, date(2027, 12, 31))
+    # Assert
+    assert ejercicio == {
+        "ejercicio_actual": 2027, "mes_abierto": None, "estado_presupuesto": "APROBADO"
+    }
 
 
 def test_requiere_permiso_con_el_permiso_deja_pasar(cliente_de_prueba: TestClient) -> None:

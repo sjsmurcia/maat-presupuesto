@@ -1,13 +1,11 @@
-/// El id ficticio de la empresa demo en `MP_CLIENTE=falso`. Tiene que ser el
-/// mismo que trae el ejemplo de `GET /empresas`.
-const idEmpresaDemo = 'emp-demo';
+import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 
 List<String> _doceVeces(String monto) => List.filled(12, monto);
 
 /// Las respuestas de ejemplo del presupuesto para `MP_CLIENTE=falso`, con
 /// datos ficticios: un gasto directo de cada área y uno compartido (D29).
 final ejemplosPresupuesto = <String, Object?>{
-  '/empresas/$idEmpresaDemo/ejercicios/2026/lineas': [
+  '/empresas/$idEmpresaDemo/ejercicios/$anioDemo/lineas': [
     {
       'id': 'lin-1',
       'cuenta': '6101',

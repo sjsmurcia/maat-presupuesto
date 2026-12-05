@@ -15,10 +15,21 @@ enum EstadoChip {
   sinRegla,
 }
 
+/// Los colores de un chip. Una pantalla con estados propios los traduce a
+/// `(texto, tono)` con su tabla y usa `MaatChip.conTexto`.
+enum TonoDeChip {
+  cuadra,
+  descuadre,
+  borrador,
+  inmutable,
+  info,
+  contorno,
+  contornoAccion,
+}
+
 typedef _Tinta = Color Function(TokensMaat tokens);
 
-typedef _Estilo = ({
-  String texto,
+typedef _Pintura = ({
   _Tinta tinta,
   _Tinta? fondo,
   BoxBorder Function(TokensMaat tokens)? borde,
@@ -26,74 +37,83 @@ typedef _Estilo = ({
 
 const _relleno = EdgeInsets.symmetric(horizontal: 6, vertical: 2);
 
+const Map<EstadoChip, (String, TonoDeChip)> _estados = {
+  EstadoChip.abierto: ('ABIERTO', TonoDeChip.cuadra),
+  EstadoChip.inactiva: ('INACTIVA', TonoDeChip.inmutable),
+  EstadoChip.especifico: ('ESPECÍFICO', TonoDeChip.contorno),
+  EstadoChip.generico: ('GENÉRICO', TonoDeChip.contornoAccion),
+  EstadoChip.institucional: ('INSTITUCIONAL', TonoDeChip.inmutable),
+  EstadoChip.cebe: ('CEBE', TonoDeChip.contorno),
+  EstadoChip.sinRegla: ('SIN REGLA', TonoDeChip.borrador),
+};
+
 // Guarda funciones y no colores porque el color cambia entre claro y oscuro.
-final Map<EstadoChip, _Estilo> _estilos = {
-  EstadoChip.abierto: (
-    texto: 'ABIERTO',
+final Map<TonoDeChip, _Pintura> _pinturas = {
+  TonoDeChip.cuadra: (
     tinta: (t) => t.cuadra,
     fondo: (t) => t.cuadraFondo,
     borde: null,
   ),
-  EstadoChip.inactiva: (
-    texto: 'INACTIVA',
-    tinta: (t) => t.inmutable,
-    fondo: (t) => t.inmutableFondo,
+  TonoDeChip.descuadre: (
+    tinta: (t) => t.descuadre,
+    fondo: (t) => t.descuadreFondo,
     borde: null,
   ),
-  EstadoChip.especifico: (
-    texto: 'ESPECÍFICO',
-    tinta: (t) => t.texto,
-    fondo: null,
-    borde: (t) => Border.all(color: t.borde),
-  ),
-  EstadoChip.generico: (
-    texto: 'GENÉRICO',
-    tinta: (t) => t.accion,
-    fondo: null,
-    borde: (t) => Border.all(color: t.accion),
-  ),
-  EstadoChip.institucional: (
-    texto: 'INSTITUCIONAL',
-    tinta: (t) => t.inmutable,
-    fondo: (t) => t.inmutableFondo,
-    borde: null,
-  ),
-  EstadoChip.cebe: (
-    texto: 'CEBE',
-    tinta: (t) => t.texto,
-    fondo: null,
-    borde: (t) => Border.all(color: t.borde),
-  ),
-  EstadoChip.sinRegla: (
-    texto: 'SIN REGLA',
+  TonoDeChip.borrador: (
     tinta: (t) => t.borrador,
     fondo: (t) => t.borradorFondo,
     borde: null,
   ),
+  TonoDeChip.inmutable: (
+    tinta: (t) => t.inmutable,
+    fondo: (t) => t.inmutableFondo,
+    borde: null,
+  ),
+  TonoDeChip.info: (
+    tinta: (t) => t.info,
+    fondo: (t) => t.infoFondo,
+    borde: null,
+  ),
+  TonoDeChip.contorno: (
+    tinta: (t) => t.texto,
+    fondo: null,
+    borde: (t) => Border.all(color: t.borde),
+  ),
+  TonoDeChip.contornoAccion: (
+    tinta: (t) => t.accion,
+    fondo: null,
+    borde: (t) => Border.all(color: t.accion),
+  ),
 };
 
-/// Un chip de estado. Su texto y sus colores salen de la tabla `_estilos`:
-/// un estado nuevo es una fila más, no un `if`.
+/// Un chip de estado. Su texto sale de `_estados` y sus colores, de
+/// `_pinturas`: un estado o un tono nuevo es una fila más, no un `if`.
 class MaatChip extends StatelessWidget {
-  const MaatChip(this.estado, {super.key});
+  const MaatChip(EstadoChip this.estado, {super.key}) : _propio = null;
 
-  final EstadoChip estado;
+  const MaatChip.conTexto(String texto, TonoDeChip tono, {super.key})
+    : estado = null,
+      _propio = (texto, tono);
+
+  final EstadoChip? estado;
+  final (String, TonoDeChip)? _propio;
 
   @override
   Widget build(BuildContext context) {
-    final estilo = _estilos[estado]!;
+    final (texto, tono) = _propio ?? _estados[estado]!;
+    final pintura = _pinturas[tono]!;
     final tokens = context.tokens;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: estilo.fondo?.call(tokens),
-        border: estilo.borde?.call(tokens),
+        color: pintura.fondo?.call(tokens),
+        border: pintura.borde?.call(tokens),
         borderRadius: BorderRadius.circular(MedidasMaat.radio),
       ),
       child: Padding(
         padding: _relleno,
         child: Text(
-          estilo.texto,
-          style: TipografiaMaat.chip.copyWith(color: estilo.tinta(tokens)),
+          texto,
+          style: TipografiaMaat.chip.copyWith(color: pintura.tinta(tokens)),
         ),
       ),
     );

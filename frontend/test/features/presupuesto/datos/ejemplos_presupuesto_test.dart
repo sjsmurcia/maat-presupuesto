@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/presupuesto_api.dart';
 
@@ -13,7 +14,7 @@ void main() {
       // Act
       final lineas = await api.listarLineas(
         empresaId: idEmpresaDemo,
-        anio: 2026,
+        anio: anioDemo,
       );
 
       // Assert

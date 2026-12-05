@@ -8,6 +8,7 @@ from presupuesto.distribucion import (
     Pedazo,
     Receptor,
     Regla,
+    alcanza_para_los_fijos,
     distribuir,
     validar_regla,
 )
@@ -180,6 +181,35 @@ def test_distribuir_nota_de_credito_con_fijos_lanza_value_error() -> None:
     with pytest.raises(ValueError, match="no alcanza para los fijos"):
         distribuir(D("-100.00"), VIGILANCIA_FIJOS_Y_RESTO)
 
+
+
+# ---------- alcanza_para_los_fijos ----------
+
+
+@pytest.mark.parametrize("monto", ["500.00", "500.01", "10000.00"])
+def test_alcanza_para_los_fijos_monto_igual_o_mayor_que_los_fijos_alcanza(monto: str) -> None:
+    # Arrange: los fijos de la vigilancia suman L 500.00
+    # Act
+    alcanza = alcanza_para_los_fijos(D(monto), VIGILANCIA_FIJOS_Y_RESTO)
+    # Assert
+    assert alcanza is True
+
+
+@pytest.mark.parametrize("monto", ["499.99", "0.00", "-100.00"])
+def test_alcanza_para_los_fijos_monto_menor_que_los_fijos_no_alcanza(monto: str) -> None:
+    # Act
+    alcanza = alcanza_para_los_fijos(D(monto), VIGILANCIA_FIJOS_Y_RESTO)
+    # Assert
+    assert alcanza is False
+
+
+@pytest.mark.parametrize("monto", ["-100.00", "0.00", "1000.00"])
+def test_alcanza_para_los_fijos_regla_sin_fijos_siempre_alcanza(monto: str) -> None:
+    # Arrange: sin fijos, una nota de crédito se reparte en negativo
+    # Act
+    alcanza = alcanza_para_los_fijos(D(monto), ALQUILER_POR_PORCENTAJE)
+    # Assert
+    assert alcanza is True
 
 # ---------- distribuir: en pedazos ----------
 
