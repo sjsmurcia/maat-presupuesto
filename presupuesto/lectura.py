@@ -17,6 +17,14 @@ class Lectura(enum.StrEnum):
     MENOR_INGRESO = "MENOR_INGRESO"
 
 
+# por naturaleza: la lectura sobre el umbral superior y la de abajo el inferior
+_FUERA_DE_LOS_UMBRALES: dict[Naturaleza, tuple[Lectura, Lectura]] = {
+    Naturaleza.GASTO: (Lectura.SOBREGIRO, Lectura.SUBEJECUCION),
+    Naturaleza.COSTO: (Lectura.SOBREGIRO, Lectura.SUBEJECUCION),
+    Naturaleza.INGRESO: (Lectura.MAYOR_INGRESO, Lectura.MENOR_INGRESO),
+}
+
+
 @dataclass(frozen=True)
 class Umbrales:
     """Los de la empresa, en porcentaje de lo presupuestado; estos son los de inicio (decisión 47)."""
@@ -30,7 +38,9 @@ def porcentaje_ejecutado(presupuesto: Decimal, real: Decimal) -> Decimal | None:
 
     None con presupuesto cero: no se divide entre cero (decisión 100).
     """
-    raise NotImplementedError
+    if presupuesto == 0:
+        return None
+    return real * 100 / presupuesto
 
 
 def leer_ejecucion(
@@ -40,4 +50,14 @@ def leer_ejecucion(
 
     Los ingresos se leen al revés, con sus propias palabras (decisiones 34 y 101).
     """
-    raise NotImplementedError
+    if naturaleza not in _FUERA_DE_LOS_UMBRALES:
+        raise ValueError(f"Una cuenta de {naturaleza} no se presupuesta")
+    arriba, abajo = _FUERA_DE_LOS_UMBRALES[naturaleza]
+    porcentaje = porcentaje_ejecutado(presupuesto, real)
+    if porcentaje is None:
+        return arriba if real > 0 else Lectura.DENTRO
+    if porcentaje > umbrales.superior:
+        return arriba
+    if porcentaje < umbrales.inferior:
+        return abajo
+    return Lectura.DENTRO
