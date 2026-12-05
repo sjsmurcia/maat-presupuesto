@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/http/empresa_demo.dart';
+import 'package:maat_presupuesto/core/sesion/sesion.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
+import 'package:maat_presupuesto/features/cierre/datos/cierre_api.dart';
+import 'package:maat_presupuesto/features/cierre/datos/ejemplos_cierre.dart';
+import 'package:maat_presupuesto/features/cierre/presentacion/pantalla_cierre.dart';
+
+import '../../../core/montar_pantalla.dart';
+
+final String _octubre = rutaDelCierre(idEmpresaDemo, anioDemo, mesAbiertoDemo);
+const _boton = 'Cerrar octubre 2026';
+const _verbo = 'Cerrar octubre';
+
+/// El falso responde lo mismo al GET y al POST de una ruta: cada test
+/// cambia la respuesta de octubre después de cargar su vista previa.
+Future<(ClienteHttpFalso, Map<String, Object?>)> _montar(
+  WidgetTester tester, {
+  EmpresaElegida empresa = empresaDePrueba,
+}) async {
+  final respuestas = {...ejemplosCierre};
+  final cliente = await montarPantalla(
+    tester,
+    const PantallaCierre(),
+    respuestas: respuestas,
+    empresa: empresa,
+  );
+  await tester.pumpAndSettle();
+  return (cliente, respuestas);
+}
+
+Future<void> _cerrarY(WidgetTester tester, String respuesta) async {
+  await tester.tap(find.text(_boton));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(respuesta));
+  await tester.pumpAndSettle();
+}
+
+Finder get _botonCerrar => find.ancestor(
+  of: find.text(_boton),
+  matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+);
+
+void main() {
+  testWidgets('cerrar con permiso envía el POST a la ruta del mes y muestra '
+      'octubre cerrado', (tester) async {
+    // Arrange: después del POST, la API da la foto de octubre cerrada.
+    final (cliente, respuestas) = await _montar(tester);
+    final previa = ejemplosCierre[_octubre]! as Map<String, Object?>;
+    respuestas[_octubre] = {...previa, 'cerrado': true};
+
+    // Act
+    await _cerrarY(tester, _verbo);
+
+    // Assert
+    expect(cliente.enviados, [(metodo: 'POST', ruta: _octubre, cuerpo: null)]);
+    expect(find.text('Octubre 2026 quedó cerrado.'), findsOneWidget);
+    expect(find.text('OCTUBRE 2026 · CERRADO'), findsOneWidget);
+    expect(find.text('Foto del cierre'), findsOneWidget);
+    expect(find.text(_boton), findsNothing);
+  });
+
+  testWidgets('cancelar el diálogo no envía nada', (tester) async {
+    // Arrange
+    final (cliente, _) = await _montar(tester);
+
+    // Act
+    await _cerrarY(tester, 'Cancelar');
+
+    // Assert
+    expect(cliente.enviados, isEmpty);
+    expect(find.text('OCTUBRE 2026 · ABIERTO'), findsOneWidget);
+  });
+
+  testWidgets('un 409 se muestra con su mensaje en un aviso de bloqueo', (
+    tester,
+  ) async {
+    // Arrange
+    const mensaje = 'Carga lo real del mes antes de cerrarlo';
+    final (_, respuestas) = await _montar(tester);
+    respuestas[_octubre] = const ErrorDeApi(409, mensaje);
+
+    // Act
+    await _cerrarY(tester, _verbo);
+
+    // Assert
+    final aviso = tester.widget<MaatBanner>(
+      find.ancestor(of: find.text(mensaje), matching: find.byType(MaatBanner)),
+    );
+    expect(aviso.tono, TonoDeBanner.bloqueo);
+    expect(find.text('OCTUBRE 2026 · ABIERTO'), findsOneWidget);
+  });
+
+  testWidgets('sin cierre.ejecutar el botón se ve atenuado y no se toca', (
+    tester,
+  ) async {
+    // Arrange y Act
+    final permisos = {...permisosDelAnalista}..remove('cierre.ejecutar');
+    await _montar(tester, empresa: empresaCon(permisos: permisos));
+
+    // Assert
+    final opacidad = tester.widget<Opacity>(
+      find.ancestor(of: _botonCerrar, matching: find.byType(Opacity)).first,
+    );
+    expect(opacidad.opacity, 0.45);
+    expect(tester.widget<FilledButton>(_botonCerrar).onPressed, isNull);
+  });
+}

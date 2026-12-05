@@ -23,4 +23,13 @@ void main() {
     // Act y Assert
     expect(estadosDeLosMeses(null), List.filled(12, _cerrado));
   });
+
+  test('estadosDeLosMeses después de cerrar octubre aquí no marca ningún '
+      'mes abierto', () {
+    // Act: la API no dice cuál quedó abierto, así que no se calcula.
+    final estados = estadosDeLosMeses(10, cerradoAqui: 10);
+
+    // Assert
+    expect(estados, [...List.filled(10, _cerrado), _futuro, _futuro]);
+  });
 }
