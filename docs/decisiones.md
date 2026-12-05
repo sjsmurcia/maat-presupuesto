@@ -134,6 +134,7 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 96. **Un mes se cierra solo con lo real del mes cargado**: sin carga, el cierre se rechaza, para que nadie cierre un mes en cero por olvido.
 97. **El presupuesto de cada mes se reparte con la versión de la regla de ese mes, igual que lo real, y los dos quedan en la foto al cerrar**: así cada área compara su parte del presupuesto con su parte de lo real por la misma regla (decisiones 15, 19 y 84). El «cuando se aprueba» de la decisión 15 dice qué presupuesto se reparte, no cuándo se calcula.
 98. **El reparto a mano antes de cerrar (decisión 45) queda para el final de la v1, si hay tiempo**: sin él, el cierre avisa y deja en el genérico el monto que no alcanza para los fijos, como ya dice la 45.
+99. **La foto del cierre guarda el área que tenía cada centro el día del cierre**: si después un centro pasa a otra área, el tablero de un mes cerrado no cambia (decisión 21).
 
 ## Infraestructura
 48. **El sitio y la API van en Vercel, en el mismo dominio, y la base en PostgreSQL gestionado de Azure.** Vercel sirve el Flutter web y FastAPI como función con Python 3.12, mientras que las funciones de Azure Static Web Apps llegan solo a 3.11. La base es un servidor flexible B1MS de la cuenta de estudiante, gratis el primer año, en una de las regiones que esa cuenta permite, y guarda solo datos ficticios.
