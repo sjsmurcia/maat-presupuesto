@@ -44,9 +44,18 @@ class Base(DeclarativeBase):
 
 class Empresa(Base):
     __tablename__ = "empresas"
+    __table_args__ = (
+        CheckConstraint(
+            "0 <= umbral_inferior AND umbral_inferior <= umbral_superior",
+            name="ck_empresas_umbrales",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
     nombre: Mapped[str] = mapped_column(String(200))
+    # los de la lectura, en porcentaje de lo presupuestado (decisiones 47 y 104)
+    umbral_superior: Mapped[Decimal] = mapped_column(Numeric(), server_default=text("100"))
+    umbral_inferior: Mapped[Decimal] = mapped_column(Numeric(), server_default=text("90"))
 
 
 class Area(Base):
