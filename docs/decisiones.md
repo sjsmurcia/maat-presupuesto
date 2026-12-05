@@ -118,7 +118,10 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 84. **Cada versión de una regla o de una base vale desde su mes hasta la siguiente.** Una versión nueva desde julio no toca la que ya había desde septiembre: vale de julio a agosto, como en SAP cada ciclo vale en su rango de períodos.
 85. **Una regla es de una cuenta de gasto o de costo, de detalle y activa.** Los ingresos no se reparten: van a los CeBe (decisión 10).
 86. **Una versión nueva solo acepta centros activos**, el genérico y los que reciben, como lo real (decisión 74).
-87. **Las reglas y las bases las ve quien tiene `reglas.editar` o `tablero.ver`**, para que el responsable vea con qué regla le tocó su parte de un gasto compartido, aunque no la pueda cambiar.
+87. **Las reglas y las bases las ve quien tiene `reglas.editar` o `tablero.ver`, filtradas por sus áreas.** Cada usuario ve las reglas que le reparten algo a las áreas y sub-áreas que esos permisos le dan, completas, con los porcentajes de todos, para que el responsable entienda por qué le tocó su parte; y las bases que incluyen a sus centros. Es el mismo filtro del año anterior (decisión 67): quien tiene todas las áreas ve todo.
+89. **Una versión de una base no puede tener todos sus valores en cero**: se rechaza al guardarla, porque al cierre no habría con qué repartir.
+90. **En el archivo de una base, un valor vacío es un error de su fila**: en una base, un número que falta suele ser un olvido, no como en el real, donde el lado que no se usa viene vacío (decisión 75).
+91. **Quién recibe de una regla (decisión 81) y qué cuentas se reparten (decisión 85) son funciones del dominio**, y la API solo las llama (decisión 88). El CeBe es un tipo de centro del dominio: no recibe de una regla, y su movimiento se queda donde cayó, porque los ingresos no se reparten (decisiones 10 y 85).
 
 ## Cierre y tablero
 45. **Un monto que no alcanza para los fijos (decisión 17) se avisa, pero no bloquea el cierre.** Antes de cerrar se puede repartir a mano, con motivo; si se cierra sin repartir, queda centralizado en el genérico, como uno sin regla (decisión 12), y lo explica su dueño.
