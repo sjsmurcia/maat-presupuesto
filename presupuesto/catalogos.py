@@ -24,21 +24,37 @@ class FilaDeCentro:
     area: str  # el código de su área (decisiones 26 y 49)
 
 
-def buscar_errores_de_areas(
-    filas: Sequence[FilaDeArea], existentes: Mapping[str, str]
-) -> tuple[ErrorDeFila, ...]:
-    """Un error por fila, en el orden de las filas; `existentes` va del código al nombre.
+@dataclass(frozen=True)
+class AreaDelCatalogo:
+    nombre: str
+    superior: str | None  # el código de su área superior
+    esta_activa: bool
 
-    El superior puede estar en el archivo, antes o después de su sub-área, o ya existir.
+
+@dataclass(frozen=True)
+class CentroDelCatalogo:
+    superior: str | None  # el código de su centro superior
+    area: str  # el código de su área
+    esta_activo: bool
+
+
+def buscar_errores_de_areas(
+    filas: Sequence[FilaDeArea], existentes: Mapping[str, AreaDelCatalogo]
+) -> tuple[ErrorDeFila, ...]:
+    """Un error por fila, en el orden de las filas, contra las áreas que ya existen, por código.
+
+    Un área inactiva sigue ocupando su código y su nombre, pero no recibe sub-áreas (120).
     """
     raise NotImplementedError
 
 
 def buscar_errores_de_centros(
-    filas: Sequence[FilaDeCentro], existentes: frozenset[str], areas: frozenset[str]
+    filas: Sequence[FilaDeCentro],
+    existentes: Mapping[str, CentroDelCatalogo],
+    areas: Mapping[str, AreaDelCatalogo],
 ) -> tuple[ErrorDeFila, ...]:
-    """Un error por fila, en el orden de las filas, contra los códigos de centros y de áreas.
+    """Un error por fila, en el orden de las filas, contra los centros y las áreas, por código.
 
-    La API decide qué áreas y qué centros pueden recibir uno nuevo: la regla no sabe de activos.
+    Un centro inactivo sigue ocupando su código; lo inactivo no recibe centros nuevos (120).
     """
     raise NotImplementedError

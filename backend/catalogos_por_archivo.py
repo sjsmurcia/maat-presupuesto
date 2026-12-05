@@ -15,7 +15,7 @@ from backend.cargas_del_real import contenido_del_archivo, errores_a_json, recha
 from backend.db.modelos import Area
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
-from presupuesto.catalogos import FilaDeArea, buscar_errores_de_areas
+from presupuesto.catalogos import AreaDelCatalogo, FilaDeArea, buscar_errores_de_areas
 from presupuesto.real import ErrorDeFila
 
 CatalogoEditar = Annotated[Session, Depends(requiere_permiso("catalogo.editar"))]
@@ -82,11 +82,25 @@ def areas_de(sesion: Session, empresa_id: uuid.UUID) -> list[Area]:
     return list(sesion.scalars(select(Area).where(Area.empresa_id == empresa_id)))
 
 
+def areas_del_catalogo(sesion: Session, empresa_id: uuid.UUID) -> dict[str, AreaDelCatalogo]:
+    """Cada área por su código, activa o no, con el código de su superior, para el dominio."""
+    areas = areas_de(sesion, empresa_id)
+    codigos = {area.id: area.codigo for area in areas}
+    return {
+        area.codigo: AreaDelCatalogo(
+            area.nombre,
+            codigos[area.area_superior_id] if area.area_superior_id is not None else None,
+            area.activa,
+        )
+        for area in areas
+    }
+
+
 def _leer_las_areas(
     sesion: Session, empresa_id: uuid.UUID, archivo: UploadFile
 ) -> tuple[tuple[FilaDeArea, ...], list[ErrorDeFila]]:
     filas, de_las_celdas = leer_el_archivo(archivo, leer_areas, "ninguna área")
-    existentes = {area.codigo: area.nombre for area in areas_de(sesion, empresa_id)}
+    existentes = areas_del_catalogo(sesion, empresa_id)
     return filas, juntar(de_las_celdas, buscar_errores_de_areas(filas, existentes))
 
 

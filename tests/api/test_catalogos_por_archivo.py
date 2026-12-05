@@ -1,4 +1,4 @@
-"""Las áreas por archivo: plantilla, vista previa y todo o nada (decisiones 39, 40 y 49)."""
+"""Las áreas por archivo: plantilla, vista previa y todo o nada (decisiones 39, 40, 49 y 120)."""
 
 import io
 import uuid
@@ -6,8 +6,16 @@ import uuid
 from fastapi.testclient import TestClient
 from httpx import Response
 from openpyxl import load_workbook
+from sqlalchemy import Engine
 
-from tests.api.datos_de_prueba import ANALISTA, EMPRESA_C, EMPRESA_D, RESPONSABLE, encabezado_de
+from tests.api.datos_de_prueba import (
+    ANALISTA,
+    EMPRESA_C,
+    EMPRESA_D,
+    RESPONSABLE,
+    encabezado_de,
+    ejecutar_sql,
+)
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -82,6 +90,22 @@ def test_importar_areas_que_ya_existen_es_error_de_su_fila(cliente: TestClient) 
     assert respuesta.status_code == 422
     assert [error["fila"] for error in respuesta.json()["errores"]] == [3]
     assert _areas_de_c(cliente) == ["TI"]
+
+
+def test_importar_areas_bajo_una_superior_inactiva_es_error_de_su_fila(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el código y el nombre de un área inactiva siguen ocupados
+    _subir(cliente, "archivo", _csv("TI,Tecnología,"))
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE empresa_id = :c", c=EMPRESA_C)
+    # Act
+    respuesta = _subir(cliente, "archivo", _csv("SOP,Soporte,TI", "SIS,Tecnología,"))
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    assert respuesta.status_code == 422
+    errores = respuesta.json()["errores"]
+    assert [error["fila"] for error in errores] == [2, 3]
+    assert "superior TI está inactiva" in errores[0]["mensaje"]
+    assert "«Tecnología» ya es de otra área" in errores[1]["mensaje"]
 
 
 def test_ver_vista_previa_de_areas_muestra_las_filas_y_los_errores_sin_guardar(
