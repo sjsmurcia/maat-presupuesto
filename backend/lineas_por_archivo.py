@@ -95,8 +95,10 @@ def _areas_de_la_empresa(sesion: Session, empresa_id: uuid.UUID) -> list[Area]:
 
 
 def _centros(sesion: Session, empresa_id: uuid.UUID) -> dict[str, TipoCeco]:
-    """Todos los centros con su tipo, para saber de qué genérico es una línea (decisión 29)."""
-    consulta = select(Centro.codigo, Centro.tipo).where(Centro.empresa_id == empresa_id)
+    """Los activos con su tipo: un centro inactivo no recibe (decisiones 74 y 86)."""
+    consulta = select(Centro.codigo, Centro.tipo).where(
+        Centro.empresa_id == empresa_id, Centro.activo
+    )
     return {codigo: TipoCeco(tipo) for codigo, tipo in sesion.execute(consulta)}
 
 

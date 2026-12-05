@@ -116,6 +116,18 @@ def test_vista_previa_de_las_lineas_no_guarda_nada(con_borrador: TestClient, mot
     assert _contar_lineas(motor) == 0
 
 
+def test_vista_previa_de_las_lineas_con_un_generico_inactivo_es_error_de_su_fila(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange: un centro inactivo no recibe (decisiones 74 y 86)
+    ejecutar_sql(motor, "UPDATE centros SET activo = false WHERE empresa_id = :c", c=EMPRESA_C)
+    # Act
+    vista = _subir(con_borrador, "/vista-previa", _csv(_fila(generico="CC-1920"))).json()
+    # Assert
+    assert [error["fila"] for error in vista["errores"]] == [2]
+    assert "El centro CC-1920 no es un genérico activo" in vista["errores"][0]["mensaje"]
+
+
 def test_vista_previa_de_las_lineas_de_un_area_que_no_es_del_usuario_es_error_de_su_fila(
     con_borrador: TestClient, motor: Engine
 ) -> None:
