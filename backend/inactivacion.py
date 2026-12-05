@@ -47,13 +47,16 @@ def inactivar_area(
 
 @rutas.post("/centros/{codigo}/inactivar")
 def inactivar_centro(empresa_id: uuid.UUID, codigo: str, sesion: CatalogoEditar) -> dict[str, Any]:
-    """Una regla o una línea que lo usa se corrige antes, para no trabar un cierre (124)."""
+    """Sus sub-centros se inactivan antes, y una regla o una línea que lo usa se corrige (124)."""
     centro = sesion.get(Centro, (empresa_id, codigo))
     if centro is None:
         raise ErrorDeLaApi(404, f"No existe el centro {codigo}")
-    lineas = _lineas_del(sesion, empresa_id, codigo)
+    centros = centros_del_catalogo(sesion, empresa_id)
+    reglas = reglas_por_aplicar(sesion, empresa_id)
     with como_conflicto():
-        validar_inactivacion_del_centro(codigo, reglas_por_aplicar(sesion, empresa_id), lineas)
+        validar_inactivacion_del_centro(
+            codigo, centros, reglas, lineas_del_generico(sesion, empresa_id, codigo)
+        )
     centro.activo = False
     sesion.flush()
     return centro_a_json(centro)
@@ -98,7 +101,9 @@ def _receptores(
     return frozenset(centros)
 
 
-def _lineas_del(sesion: Session, empresa_id: uuid.UUID, generico: str) -> list[LineaConGenerico]:
+def lineas_del_generico(
+    sesion: Session, empresa_id: uuid.UUID, generico: str
+) -> list[LineaConGenerico]:
     """Las líneas de los ejercicios con algún mes abierto; las de uno cerrado salen de su foto."""
     consulta = (
         select(Linea, Ejercicio.anio, Area.codigo)

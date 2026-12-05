@@ -137,6 +137,23 @@ def test_inactivar_centro_en_una_regla_por_aplicar_devuelve_409_y_la_nombra(
     assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
 
 
+def test_inactivar_centro_con_sub_centros_activos_devuelve_409_y_los_nombra(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    ejecutar_sql(
+        motor,
+        "UPDATE centros SET codigo_superior = 'CC-1600'"
+        " WHERE empresa_id = :c AND codigo = 'CC-1700'",
+        c=EMPRESA_C,
+    )
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1600")
+    # Assert: el árbol se cierra de abajo hacia arriba (decisión 123)
+    mensaje = "El centro CC-1600 todavía tiene los sub-centros activos CC-1700"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
 def test_inactivar_centro_que_solo_estaba_en_meses_cerrados_lo_deja_inactivo(
     con_catalogo: TestClient, motor: Engine
 ) -> None:
