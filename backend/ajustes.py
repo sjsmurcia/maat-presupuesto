@@ -17,7 +17,7 @@ from backend.auth import UsuarioActual
 from backend.db.modelos import Ajuste, Area, Cuenta, Ejercicio, Linea, MovimientoDeAjuste, Usuario
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
-from backend.lineas import Dinero, dinero_a_texto, montos_por_linea
+from backend.lineas import CERO, Dinero, dinero_a_texto, montos_por_linea
 from backend.permisos import requiere_permiso
 from presupuesto.ajustes import Ajuste as AjusteDelDominio
 from presupuesto.ajustes import (
@@ -29,6 +29,7 @@ from presupuesto.ajustes import (
 )
 from presupuesto.ajustes import MovimientoDeAjuste as MovimientoDelDominio
 from presupuesto.cuentas import Naturaleza
+from presupuesto.meses import MESES
 
 PresupuestoAjustar = Annotated[Session, Depends(requiere_permiso("presupuesto.ajustar"))]
 # Los ve quien los registra o los aprueba; qué ve el responsable de los ajustes está por decidir.
@@ -133,6 +134,36 @@ def calcular_el_vigente(
     return calcular_vigente(
         original, [al_dominio(ajuste, movimientos[ajuste.id], claves) for ajuste in guardados]
     )
+
+
+def vigente_por_linea(
+    sesion: Session, ejercicio: Ejercicio, lineas: Mapping[str, Linea]
+) -> dict[uuid.UUID, list[Decimal]]:
+    """Los 12 meses del vigente de cada línea: lo usan el cierre y la pantalla (decisión 118)."""
+    vigente = calcular_el_vigente(sesion, ejercicio, lineas)
+    return {
+        linea.id: [vigente.get((clave, mes), CERO) for mes in range(1, MESES + 1)]
+        for clave, linea in lineas.items()
+    }
+
+
+def ajustes_aprobados_por_linea(
+    sesion: Session, ejercicio: Ejercicio
+) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """Los movimientos aprobados de cada línea, con su ajuste y su motivo (decisión 118)."""
+    consulta = (
+        select(MovimientoDeAjuste, Ajuste)
+        .join(Ajuste, Ajuste.id == MovimientoDeAjuste.ajuste_id)
+        .where(Ajuste.ejercicio_id == ejercicio.id, Ajuste.estado == "APROBADO")
+        .order_by(Ajuste.aprobado_en, Ajuste.id, MovimientoDeAjuste.orden)
+    )
+    por_linea: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    for movimiento, ajuste in sesion.execute(consulta):
+        por_linea.setdefault(movimiento.linea_id, []).append({
+            "ajuste_id": str(ajuste.id), "tipo": ajuste.tipo, "motivo": ajuste.motivo,
+            "mes": movimiento.mes, "monto": dinero_a_texto(movimiento.monto),
+        })
+    return por_linea
 
 
 def validar_contra_el_vigente(
