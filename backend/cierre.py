@@ -65,14 +65,25 @@ def ver_cierre(
 ) -> dict[str, Any]:
     """Un mes cerrado devuelve su foto (21); el abierto se calcula sin guardar nada."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
-    if mes <= ejercicio.ultimo_mes_cerrado:
-        return foto_a_json(mes, True, foto_guardada(sesion, ejercicio, mes))
+    exigir_hasta_el_mes_abierto(ejercicio, mes)
+    cerrado = mes <= ejercicio.ultimo_mes_cerrado
+    return foto_a_json(mes, cerrado, foto_del_mes(sesion, ejercicio, mes))
+
+
+def exigir_hasta_el_mes_abierto(ejercicio: Ejercicio, mes: int) -> None:
+    """Un mes posterior al abierto todavía no tiene foto (decisión 46)."""
     abierto = ejercicio.ultimo_mes_cerrado + 1
     if mes > abierto:
         raise ErrorDeLaApi(
             409, f"El mes {mes} todavía no está abierto: el mes abierto es el {abierto}"
         )
-    return foto_a_json(mes, False, calcular_la_foto(sesion, ejercicio, mes))
+
+
+def foto_del_mes(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[FilaDeLaFoto]:
+    """La guardada de un mes cerrado (21); la del abierto se calcula sin guardar nada."""
+    if mes <= ejercicio.ultimo_mes_cerrado:
+        return foto_guardada(sesion, ejercicio, mes)
+    return calcular_la_foto(sesion, ejercicio, mes)
 
 
 @rutas_del_cierre.post("", status_code=201)
