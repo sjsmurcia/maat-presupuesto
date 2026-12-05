@@ -32,6 +32,8 @@ IDS = {
 DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable)"
 # Lo que crean los tests del presupuesto, de la hoja a la raíz para respetar las llaves.
 TABLAS_DEL_PRESUPUESTO = (
+    "reglas_destinos", "reglas_pedazos", "reglas_fijos", "reglas",
+    "bases_valores", "bases_vigencias", "bases",
     "movimientos_reales", "cargas", "montos", "lineas", "periodos", "ejercicios", "centros",
 )
 
@@ -94,6 +96,13 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
     )
     # Borrar solo se puede en el borrador del presupuesto (decisión 59); en Azure se da a mano.
     conexion.execute(text(f"GRANT DELETE ON lineas, montos, periodos TO {ROL_DE_LA_API}"))
+    # De las reglas y las bases solo se marca la versión reemplazada (decisión 79), como en Azure.
+    conexion.execute(
+        text(
+            "REVOKE UPDATE ON bases_valores, reglas_fijos, reglas_pedazos, reglas_destinos"
+            f" FROM {ROL_DE_LA_API}"
+        )
+    )
 
 
 def _limpiar(conexion: Connection) -> None:
