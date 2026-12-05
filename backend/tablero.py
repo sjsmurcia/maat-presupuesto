@@ -21,6 +21,7 @@ from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.lineas import CERO, areas_visibles, dinero_a_texto
 from backend.permisos import requiere_permiso
+from backend.reglas import agrupar
 from presupuesto.cuentas import Naturaleza
 from presupuesto.lectura import Umbrales, leer_ejecucion, porcentaje_ejecutado
 
@@ -69,18 +70,29 @@ def ver_tablero(
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     _validar_el_tablero(ejercicio, mes)
     rangos = _rangos(sesion, ejercicio, mes)
-    visibles = set(areas_visibles(sesion, usuario, empresa_id))
+    areas = _areas_que_ve(sesion, usuario, empresa_id)
     fotos = {
         del_mes: [fila for fila in foto_del_mes(sesion, ejercicio, del_mes)
-                  if not visibles or fila.area_id in visibles]
+                  if fila.area_id in areas]
         for del_mes in rangos["acumulado"]
     }
     return {
         "mes": mes,
         "cerrado": mes <= ejercicio.ultimo_mes_cerrado,
         **{columna: _rango_a_json(rangos[columna]) for columna in ("periodo", "acumulado")},
-        "areas": _areas_a_json(sesion, empresa_id, fotos, rangos),
+        "areas": _areas_a_json(sesion, empresa_id, areas, fotos, rangos),
     }
+
+
+def _areas_que_ve(
+    sesion: Session, usuario: uuid.UUID, empresa_id: uuid.UUID
+) -> dict[uuid.UUID, Area]:
+    """Las de sus accesos con sus sub-áreas, por código; sin áreas, las ve todas (52)."""
+    visibles = areas_visibles(sesion, usuario, empresa_id)
+    consulta = select(Area).where(Area.empresa_id == empresa_id)
+    if visibles:
+        consulta = consulta.where(Area.id.in_(visibles))
+    return {area.id: area for area in sesion.scalars(consulta.order_by(Area.codigo))}
 
 
 def _validar_el_tablero(ejercicio: Ejercicio, mes: int) -> None:
@@ -137,23 +149,65 @@ def _vacias(rangos: Rangos) -> Columnas:
 
 
 def _areas_a_json(
-    sesion: Session, empresa_id: uuid.UUID, fotos: Fotos, rangos: Rangos
+    sesion: Session, empresa_id: uuid.UUID, areas: Mapping[uuid.UUID, Area], fotos: Fotos,
+    rangos: Rangos,
 ) -> list[dict[str, Any]]:
+    """Cada área con algo, propio o de abajo; cada sub-área sale como su propia área (109)."""
     por_area = _sumar_por(fotos, rangos, _cuenta)
     avisos = _sumar_por(fotos, rangos, _aviso)
+    catalogo = _catalogo(sesion, empresa_id, por_area, rangos)
+    hijas = agrupar(areas.values(), lambda area: area.area_superior_id)
+    abajo = {area_id: _de_abajo(area_id, hijas) for area_id in areas}
+    return [
+        {
+            **_area_a_json(area, por_area.get(area.id, {}), avisos.get(area.id, {}), catalogo),
+            "totales_con_sub_areas": _con_sub_areas(area.id, abajo[area.id], por_area, catalogo),
+        }
+        for area in areas.values()
+        if any(area_id in por_area for area_id in (area.id, *abajo[area.id]))
+    ]
+
+
+def _catalogo(
+    sesion: Session, empresa_id: uuid.UUID, por_area: Mapping[uuid.UUID, dict[str, Columnas]],
+    rangos: Rangos,
+) -> Catalogo:
     empresa = sesion.get_one(Empresa, empresa_id)
     codigos = {codigo for cuentas in por_area.values() for codigo in cuentas}
     consulta = select(Cuenta).where(Cuenta.empresa_id == empresa_id, Cuenta.codigo.in_(codigos))
-    catalogo = Catalogo(
+    return Catalogo(
         {cuenta.codigo: cuenta for cuenta in sesion.scalars(consulta)},
         Umbrales(empresa.umbral_superior, empresa.umbral_inferior),
         rangos,
     )
-    areas = sesion.scalars(select(Area).where(Area.id.in_(por_area)).order_by(Area.codigo))
-    return [
-        _area_a_json(area, por_area[area.id], avisos.get(area.id, {}), catalogo)
-        for area in areas
+
+
+def _de_abajo(
+    area_id: uuid.UUID, hijas: Mapping[uuid.UUID | None, list[Area]]
+) -> set[uuid.UUID]:
+    """Todas sus sub-áreas, a cualquier nivel (decisión 25)."""
+    abajo: set[uuid.UUID] = set()
+    pendientes = [area_id]
+    while pendientes:
+        nuevas = [h.id for h in hijas.get(pendientes.pop(), []) if h.id not in abajo | {area_id}]
+        abajo.update(nuevas)
+        pendientes.extend(nuevas)
+    return abajo
+
+
+def _con_sub_areas(
+    area_id: uuid.UUID, abajo: set[uuid.UUID],
+    por_area: Mapping[uuid.UUID, dict[str, Columnas]], catalogo: Catalogo,
+) -> list[dict[str, Any]] | None:
+    """Lo propio más todo lo de abajo, por naturaleza; None si no tiene sub-áreas (109)."""
+    if not abajo:
+        return None
+    cuentas = [
+        cuenta
+        for de_un_area in (area_id, *abajo)
+        for cuenta in por_area.get(de_un_area, {}).items()
     ]
+    return _totales(cuentas, catalogo)
 
 
 def _area_a_json(
