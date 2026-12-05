@@ -178,3 +178,74 @@ def test_crear_regla_sin_reglas_editar_devuelve_403(cliente: TestClient) -> None
     # Assert
     mensaje = "Te falta el permiso reglas.editar en esta empresa"
     assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
+
+
+def _empleados(cliente: TestClient) -> str:
+    return cliente.post(
+        f"/api/empresas/{EMPRESA_C}/bases", json={"nombre": "Empleados"},
+        headers=encabezado_de(ANALISTA),
+    ).json()["id"]
+
+
+def _por_base(base_id: str, toda_la_base: bool, destinos: list[str]) -> dict[str, Any]:
+    return {
+        "porcentaje": "100", "base_id": base_id, "toda_la_base": toda_la_base,
+        "destinos": destinos,
+    }
+
+
+@pytest.mark.parametrize(
+    ("toda_la_base", "destinos"), [(True, []), (False, ["CC-1600", "CC-1700"])]
+)
+def test_crear_regla_con_un_pedazo_que_se_reparte_por_una_base(
+    con_catalogo: TestClient, toda_la_base: bool, destinos: list[str]
+) -> None:
+    # Arrange: toda la base o solo algunos destinos (decisión 80)
+    pedazos = [_por_base(_empleados(con_catalogo), toda_la_base, destinos)]
+    # Act
+    respuesta = _crear_regla(con_catalogo, _regla(fijos=[], pedazos=pedazos))
+    # Assert
+    assert (respuesta.status_code, respuesta.json()["pedazos"]) == (201, pedazos)
+
+
+@pytest.mark.parametrize(
+    ("pedazo", "mensaje"),
+    [
+        (
+            {"porcentaje": "100"},
+            "Un pedazo va entero a un centro o se reparte por una base: uno de los dos",
+        ),
+        (
+            {"porcentaje": "100", "centro": "CC-1600", "base_id": "{base}"},
+            "Un pedazo va entero a un centro o se reparte por una base: uno de los dos",
+        ),
+        (
+            _por_base("{base}", True, ["CC-1600"]),
+            "Un pedazo con toda la base no lleva destinos",
+        ),
+        (
+            _por_base("{base}", False, []),
+            "Un pedazo con algunos destinos de la base necesita al menos uno",
+        ),
+        (
+            _por_base(str(uuid.UUID(int=1)), True, []),
+            f"No existe la base {uuid.UUID(int=1)}",
+        ),
+        (_por_base("{base}", False, ["CC-1900"]), f"El centro CC-1900 {NO_RECIBE}"),
+        (
+            _por_base("{base}", False, ["CC-1600", "CC-1600"]),
+            "Un Centro de Costo Repetido en un pedazo",
+        ),
+    ],
+)
+def test_crear_regla_con_un_pedazo_por_base_que_no_sirve_devuelve_422(
+    con_catalogo: TestClient, pedazo: dict[str, Any], mensaje: str
+) -> None:
+    # Arrange: {base} es la base que se acaba de crear
+    base_id = _empleados(con_catalogo)
+    if "base_id" in pedazo:
+        pedazo = {**pedazo, "base_id": pedazo["base_id"].format(base=base_id)}
+    # Act
+    respuesta = _crear_regla(con_catalogo, _regla(fijos=[], pedazos=[pedazo]))
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
