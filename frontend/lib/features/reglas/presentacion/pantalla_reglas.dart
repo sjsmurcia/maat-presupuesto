@@ -8,6 +8,7 @@ import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
+import 'package:maat_presupuesto/features/reglas/presentacion/detalle_de_regla.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/lista_de_reglas.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -164,8 +165,13 @@ class _ListaYDetalleState extends State<_ListaYDetalle> {
           ),
         ),
         VerticalDivider(width: 1, color: context.tokens.bordeVar),
-        // El detalle de la regla elegida llega en el PR siguiente.
-        const Spacer(),
+        Expanded(
+          child: DetalleDeRegla(
+            key: ValueKey(elegida.clave),
+            regla: elegida,
+            nombresDeBases: widget.datos.nombresDeBases,
+          ),
+        ),
       ],
     );
   }

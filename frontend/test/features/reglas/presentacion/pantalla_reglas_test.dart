@@ -38,6 +38,78 @@ void main() {
     expect(find.text('desde ene'), findsNWidgets(2));
   });
 
+  testWidgets('al abrir, el detalle muestra la vigente más nueva del primero', (
+    tester,
+  ) async {
+    // Act
+    await _abrir(tester);
+
+    // Assert
+    expect(find.text('Regla del gasto 5201 en CC-1910'), findsOneWidget);
+    expect(find.text('desde octubre'), findsOneWidget);
+    expect(
+      find.text(
+        'se reparte por la base «Metros cuadrados», solo entre CC-1000 y '
+        'CC-1600',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Sin montos fijos: todo el gasto va a los pedazos.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('al elegir un gasto se ven sus fijos y sus pedazos exactos', (
+    tester,
+  ) async {
+    // Arrange
+    await _abrir(tester);
+
+    // Act
+    await tester.tap(find.text('5203'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('CC-1990'), findsOneWidget);
+    expect(find.text('15,000.00'), findsOneWidget);
+    expect(find.text('40 %'), findsOneWidget);
+    expect(find.text('va entero a CC-1000'), findsOneWidget);
+    expect(find.text('60 %'), findsOneWidget);
+    expect(
+      find.text('se reparte por toda la base «Metros cuadrados»'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Creada por analista@ejemplo.test el 20 ene 2026'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('una versión reemplazada se ve con su chip y su aviso', (
+    tester,
+  ) async {
+    // Arrange
+    await _abrir(tester);
+    await tester.tap(find.text('5203'));
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.text('REEMPLAZADA'));
+    await tester.pumpAndSettle();
+
+    // Assert: la anterior se sigue consultando (D79).
+    expect(find.text('12,000.00'), findsOneWidget);
+    expect(find.text('50 %'), findsNWidgets(2));
+    expect(
+      find.text(
+        'Esta versión quedó reemplazada el 20 ene 2026 por otra del mismo '
+        'mes: ya no reparte y se guarda para consultarla.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('sin reglas muestra el estado vacío', (tester) async {
     // Act
     await _abrir(
