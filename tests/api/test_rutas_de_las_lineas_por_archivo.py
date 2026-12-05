@@ -175,6 +175,18 @@ def test_importar_lineas_que_ya_estan_en_el_borrador_es_error_de_su_fila(
 
 
 @pytest.mark.parametrize("ruta", ["/vista-previa", "/archivo"])
+@pytest.mark.parametrize("contenido", [_csv(), _csv(",,,", "")])
+def test_importar_lineas_de_un_archivo_sin_lineas_devuelve_422(
+    con_borrador: TestClient, ruta: str, contenido: bytes
+) -> None:
+    # Act: solo el encabezado, o con filas en blanco
+    respuesta = _subir(con_borrador, ruta, contenido)
+    # Assert
+    mensaje = "El archivo no trae líneas, solo el encabezado"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+@pytest.mark.parametrize("ruta", ["/vista-previa", "/archivo"])
 def test_importar_lineas_en_un_ejercicio_aprobado_devuelve_409(
     con_borrador: TestClient, motor: Engine, ruta: str
 ) -> None:

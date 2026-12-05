@@ -80,6 +80,8 @@ def _leer_las_lineas(
         )
     except ValueError as error:
         raise ErrorDeLaApi(422, str(error)) from error
+    if not filas and not de_las_celdas:
+        raise ErrorDeLaApi(422, "El archivo no trae líneas, solo el encabezado")
     empresa_id = ejercicio.empresa_id
     areas = _areas_de_la_empresa(sesion, empresa_id)
     lectura = leer_presupuesto(
