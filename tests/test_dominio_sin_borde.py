@@ -27,7 +27,7 @@ def _paquetes_importados(codigo: str) -> set[str]:
     for nodo in ast.walk(ast.parse(codigo)):
         if isinstance(nodo, ast.Import):
             nombres.update(alias.name for alias in nodo.names)
-        elif isinstance(nodo, ast.ImportFrom) and True:
+        elif isinstance(nodo, ast.ImportFrom) and nodo.level == 0:
             nombres.add(nodo.module)
     return {nombre.split(".")[0] for nombre in nombres}
 
