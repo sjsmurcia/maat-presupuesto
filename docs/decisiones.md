@@ -130,6 +130,10 @@ Lo decidido y su porqué, en una línea cada una. La discusión completa está e
 45. **Un monto que no alcanza para los fijos (decisión 17) se avisa, pero no bloquea el cierre.** Antes de cerrar se puede repartir a mano, con motivo; si se cierra sin repartir, queda centralizado en el genérico, como uno sin regla (decisión 12), y lo explica su dueño.
 46. **Los meses se cierran en orden**: solo se cierra el mes abierto más antiguo. Un mes cerrado no se reabre (decisión 21); lo que aparezca después entra en el mes abierto.
 47. **Los umbrales de la lectura los configura cada empresa.** De inicio: sobregiro arriba del 100 % de lo presupuestado, subejecución abajo del 90 % y dentro entre los dos. En la v1 valen para todas las cuentas de la empresa, y la lectura la calcula una función pura que recibe los dos umbrales.
+95. **Un mes se cierra solo con el presupuesto del ejercicio aprobado**: sin presupuesto aprobado no hay contra qué medir a nadie (decisiones 19 y 31).
+96. **Un mes se cierra solo con lo real del mes cargado**: sin carga, el cierre se rechaza, para que nadie cierre un mes en cero por olvido.
+97. **El presupuesto de cada mes se reparte con la versión de la regla de ese mes, igual que lo real, y los dos quedan en la foto al cerrar**: así cada área compara su parte del presupuesto con su parte de lo real por la misma regla (decisiones 15, 19 y 84). El «cuando se aprueba» de la decisión 15 dice qué presupuesto se reparte, no cuándo se calcula.
+98. **El reparto a mano antes de cerrar (decisión 45) queda para el final de la v1, si hay tiempo**: sin él, el cierre avisa y deja en el genérico el monto que no alcanza para los fijos, como ya dice la 45.
 
 ## Infraestructura
 48. **El sitio y la API van en Vercel, en el mismo dominio, y la base en PostgreSQL gestionado de Azure.** Vercel sirve el Flutter web y FastAPI como función con Python 3.12, mientras que las funciones de Azure Static Web Apps llegan solo a 3.11. La base es un servidor flexible B1MS de la cuenta de estudiante, gratis el primer año, en una de las regiones que esa cuenta permite, y guarda solo datos ficticios.
