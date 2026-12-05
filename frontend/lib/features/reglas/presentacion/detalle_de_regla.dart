@@ -56,14 +56,7 @@ class _DetalleDeReglaState extends State<DetalleDeRegla> {
             elegida: _version,
             alElegir: (version) => setState(() => _version = version),
           ),
-          if (reemplazada != null)
-            MaatBanner(
-              tono: TonoDeBanner.contexto,
-              mensaje:
-                  'Esta versión quedó reemplazada el '
-                  '${formatearFecha(reemplazada)} por otra del mismo mes: ya '
-                  'no reparte y se guarda para consultarla.',
-            ),
+          if (reemplazada != null) _AvisoDeReemplazo(reemplazada),
           _Autoria(_version),
           TramosDeLaVersion(
             version: _version,
@@ -150,6 +143,23 @@ class _ChipDeLaVersion extends StatelessWidget {
   Widget build(BuildContext context) {
     final (texto, tono) = _chipPorReemplazo[version.estaReemplazada]!;
     return MaatChip.conTexto(texto, tono);
+  }
+}
+
+class _AvisoDeReemplazo extends StatelessWidget {
+  const _AvisoDeReemplazo(this.reemplazada);
+
+  final DateTime reemplazada;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaatBanner(
+      tono: TonoDeBanner.contexto,
+      mensaje:
+          'Esta versión quedó reemplazada el ${formatearFecha(reemplazada)} '
+          'por otra del mismo mes: ya no reparte y se guarda para '
+          'consultarla.',
+    );
   }
 }
 
