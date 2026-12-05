@@ -1,5 +1,5 @@
 """El tablero de cada área: lo ejecutado contra lo presupuestado por cuenta, en el mes, el período
-y el acumulado (decisiones 7, 19, 21, 47, 99, 100, 101 y 105 a 108)."""
+y el acumulado (decisiones 7, 12, 19 a 21, 47, 99 a 101, 105 a 108 y 110)."""
 
 import uuid
 from collections.abc import Iterator
@@ -220,6 +220,38 @@ def test_tablero_de_un_mes_cerrado_sale_de_su_foto_guardada(con_el_tablero: Test
     assert _cuenta(ti, "5204")["acumulado"] == _celda(
         "200.00", "135.00", "-65.00", "67.50", "SUBEJECUCION"
     )
+
+
+def _aviso(mes: tuple[str, str], periodo: tuple[str, str], acumulado: tuple[str, str]) -> Any:
+    """Lo que se quedó en CC-1920, que no tiene regla, en cada rango (decisión 110)."""
+    columnas = {"mes": mes, "periodo": periodo, "acumulado": acumulado}
+    return {
+        "generico": "CC-1920", "cuenta": "5204", "motivo": "SIN_REGLA",
+        **{columna: {"presupuesto": p, "real": r} for columna, (p, r) in columnas.items()},
+    }
+
+
+def test_tablero_avisa_en_el_area_del_generico_lo_que_quedo_ahi_con_su_motivo(
+    con_el_tablero: TestClient,
+) -> None:
+    # Act
+    tablero = _ver_tablero(con_el_tablero).json()
+    # Assert: lo explica el dueño del genérico (12 y 20); lo de enero sigue en el acumulado (110)
+    assert _area(tablero, TI)["avisos"] == [
+        _aviso(("40.00", "50.00"), ("40.00", "50.00"), ("40.00", "80.00"))
+    ]
+    assert _area(tablero, VENTAS)["avisos"] == []
+
+
+def test_tablero_trae_el_aviso_de_otro_mes_del_acumulado_en_cero_en_el_mes(
+    con_el_tablero: TestClient,
+) -> None:
+    # Act: en febrero el genérico no tuvo nada; en enero se quedó con 30.00
+    tablero = _ver_tablero(con_el_tablero, mes=2).json()
+    # Assert (110)
+    assert _area(tablero, TI)["avisos"] == [
+        _aviso(("0.00", "0.00"), ("0.00", "0.00"), ("0.00", "30.00"))
+    ]
 
 
 def test_tablero_lee_con_los_umbrales_de_la_empresa(
