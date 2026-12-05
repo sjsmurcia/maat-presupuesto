@@ -1,28 +1,47 @@
-"""Las bases de reparto y sus versiones por ejercicio (decisiones 44, 79 y 87)."""
+"""Las bases de reparto y sus versiones por ejercicio (decisiones 44, 79, 84 y 87)."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.db.modelos import BaseDeReparto, Ejercicio, Usuario, ValorDeBase, VigenciaDeBase
+from backend.auth import UsuarioActual
+from backend.db.modelos import (
+    BaseDeReparto, Centro, Ejercicio, Usuario, ValorDeBase, VigenciaDeBase,
+)
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
+from presupuesto.clasificacion import TipoCeco
+from presupuesto.meses import MESES
 
 ReglasEditar = Annotated[Session, Depends(requiere_permiso("reglas.editar"))]
 ReglasVer = Annotated[Session, Depends(requiere_permiso("reglas.editar", "tablero.ver"))]
+# De una regla, y por eso de una base, reciben solo estos (decisión 81).
+RECEPTORES = frozenset({TipoCeco.ESPECIFICO, TipoCeco.INSTITUCIONAL})
+NO_RECIBE = "no recibe: solo reciben los específicos y los institucionales"
 
 rutas_de_las_bases = APIRouter(prefix="/empresas/{empresa_id}")
 
 
 class BaseNueva(BaseModel):
     nombre: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class ValorNuevo(BaseModel):
+    destino: str = Field(min_length=1, max_length=30)
+    valor: Decimal
+
+
+class VigenciaNueva(BaseModel):
+    mes_desde: int = Field(ge=1, le=MESES)
+    valores: list[ValorNuevo]
 
 
 @rutas_de_las_bases.get("/bases")
@@ -50,6 +69,99 @@ def crear_base(empresa_id: uuid.UUID, datos: BaseNueva, sesion: ReglasEditar) ->
     sesion.add(base)
     sesion.flush()
     return {"id": str(base.id), "nombre": base.nombre}
+
+
+@rutas_de_las_bases.post("/ejercicios/{anio}/bases/{base_id}/vigencias", status_code=201)
+def crear_vigencia(
+    empresa_id: uuid.UUID, anio: int, base_id: uuid.UUID, datos: VigenciaNueva,
+    usuario: UsuarioActual, sesion: ReglasEditar,
+) -> dict[str, Any]:
+    """Una versión nueva desde un mes; no toca las de los meses siguientes (decisión 84)."""
+    ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    base = buscar_base(sesion, empresa_id, base_id)
+    valores = [(valor.destino, valor.valor) for valor in datos.valores]
+    if not valores:
+        raise ErrorDeLaApi(422, "La base necesita al menos un valor")
+    errores = errores_de_los_valores(valores, centros_activos(sesion, empresa_id))
+    if errores:
+        raise ErrorDeLaApi(422, errores[0][1])
+    vigencia = guardar_vigencia(sesion, base, ejercicio, datos.mes_desde, usuario, valores)
+    email = sesion.scalar(select(Usuario.email).where(Usuario.id == usuario))
+    return vigencia_a_json(vigencia, email, sorted(valores))  # por destino, como en la lista
+
+
+def buscar_base(sesion: Session, empresa_id: uuid.UUID, base_id: uuid.UUID) -> BaseDeReparto:
+    base = sesion.get(BaseDeReparto, base_id)
+    if base is None or base.empresa_id != empresa_id:
+        raise ErrorDeLaApi(404, f"No existe la base {base_id}")
+    return base
+
+
+def centros_activos(sesion: Session, empresa_id: uuid.UUID) -> dict[str, str]:
+    """El tipo de cada centro activo: una versión nueva solo acepta activos (decisión 86)."""
+    consulta = select(Centro.codigo, Centro.tipo).where(
+        Centro.empresa_id == empresa_id, Centro.activo
+    )
+    return {fila.codigo: fila.tipo for fila in sesion.execute(consulta)}
+
+
+def errores_de_los_valores(
+    valores: Sequence[tuple[str, Decimal]], centros: Mapping[str, str]
+) -> list[tuple[int, str]]:
+    """La posición y el mensaje de cada valor que no puede entrar a la base."""
+    errores: list[tuple[int, str]] = []
+    vistos: set[str] = set()
+    for posicion, (destino, valor) in enumerate(valores):
+        mensaje = _error_del_valor(destino, valor, centros, vistos)
+        if mensaje is not None:
+            errores.append((posicion, mensaje))
+        vistos.add(destino)
+    return errores
+
+
+def _error_del_valor(
+    destino: str, valor: Decimal, centros: Mapping[str, str], vistos: set[str]
+) -> str | None:
+    if destino in vistos:
+        return f"El destino {destino} está repetido"
+    if destino not in centros:
+        return f"El centro {destino} no existe o está inactivo"
+    if centros[destino] not in RECEPTORES:
+        return f"El centro {destino} {NO_RECIBE}"
+    if valor < 0:
+        return f"El valor de {destino} no puede ser negativo"
+    return None
+
+
+def guardar_vigencia(
+    sesion: Session, base: BaseDeReparto, ejercicio: Ejercicio, mes_desde: int,
+    usuario: uuid.UUID, valores: Sequence[tuple[str, Decimal]],
+) -> VigenciaDeBase:
+    """La vigente del mismo mes queda reemplazada en la misma transacción (decisión 79)."""
+    anterior = sesion.scalar(
+        select(VigenciaDeBase).where(
+            VigenciaDeBase.base_id == base.id, VigenciaDeBase.ejercicio_id == ejercicio.id,
+            VigenciaDeBase.mes_desde == mes_desde, VigenciaDeBase.reemplazada_en.is_(None),
+        )
+    )
+    if anterior is not None:
+        anterior.reemplazada_en = datetime.now(UTC)
+        sesion.flush()  # la base deja una sola vigente por mes
+    vigencia = VigenciaDeBase(
+        empresa_id=base.empresa_id, base_id=base.id, ejercicio_id=ejercicio.id,
+        mes_desde=mes_desde, creada_por=usuario,
+    )
+    sesion.add(vigencia)
+    sesion.flush()
+    sesion.add_all(
+        ValorDeBase(
+            vigencia_id=vigencia.id, centro=destino, empresa_id=base.empresa_id, valor=valor
+        )
+        for destino, valor in valores
+    )
+    sesion.flush()
+    sesion.refresh(vigencia)  # la fecha de creación sale de la base
+    return vigencia
 
 
 def vigencia_a_json(
