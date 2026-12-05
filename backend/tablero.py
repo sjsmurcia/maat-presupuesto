@@ -199,7 +199,10 @@ def _con_sub_areas(
     area_id: uuid.UUID, abajo: set[uuid.UUID],
     por_area: Mapping[uuid.UUID, dict[str, Columnas]], catalogo: Catalogo,
 ) -> list[dict[str, Any]] | None:
-    """Lo propio más todo lo de abajo, por naturaleza; None si no tiene sub-áreas (109)."""
+    """Lo propio más todo lo de abajo, por naturaleza; None si no tiene sub-áreas (109).
+
+    Baja por el árbol de hoy, aun en un mes cerrado; lo propio sí sale de su foto (113).
+    """
     if not abajo:
         return None
     cuentas = [
