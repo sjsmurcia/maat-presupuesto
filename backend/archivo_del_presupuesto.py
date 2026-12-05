@@ -1,10 +1,14 @@
-"""El archivo del presupuesto (CSV o XLSX) leído como filas, con las columnas de la decisión 35.
+"""El archivo del presupuesto (CSV o XLSX) y su plantilla, con las columnas de la decisión 35.
 
-Es un adaptador del borde: lee celdas, y qué fila entra lo decide `leer_presupuesto`.
+Es un adaptador del borde: lee y escribe celdas, y qué fila entra lo decide `leer_presupuesto`.
 """
 
+import io
+from collections.abc import Sequence
 from decimal import Decimal
 from functools import partial
+
+from openpyxl import Workbook
 
 from backend.archivo_del_real import Celda, Celdas, leer_filas, numero_de_la_celda, texto_de
 from presupuesto.importacion import FilaDelPresupuesto
@@ -32,6 +36,18 @@ def leer_archivo_del_presupuesto(
 ) -> tuple[tuple[FilaDelPresupuesto, ...], tuple[ErrorDeFila, ...]]:
     """Las filas del archivo y sus errores; lanza ValueError si no se lee entero."""
     return leer_filas(nombre, contenido, COLUMNAS, _fila)
+
+
+def escribir_plantilla(filas: Sequence[Sequence[Celda]]) -> bytes:
+    """La plantilla en XLSX: el encabezado y las filas que trae llenas (decisión 36)."""
+    libro = Workbook()
+    hoja = libro.active
+    hoja.append(COLUMNAS)
+    for fila in filas:
+        hoja.append(list(fila))
+    contenido = io.BytesIO()
+    libro.save(contenido)
+    return contenido.getvalue()
 
 
 def _fila(numero: int, celdas: Celdas) -> FilaDelPresupuesto:

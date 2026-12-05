@@ -1,11 +1,14 @@
-"""Las líneas del presupuesto por archivo: la vista previa y la importación (35 y 40)."""
+"""Las líneas del presupuesto por archivo: la plantilla, la vista previa y la importación (35)."""
 
+import io
 import uuid
 from collections.abc import Iterator, Sequence
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from openpyxl import load_workbook
 from sqlalchemy import Engine, text
 
 from backend.archivo_del_presupuesto import COLUMNAS
@@ -20,7 +23,9 @@ from tests.api.datos_de_prueba import (
 
 TI = uuid.UUID("00000000-0000-0000-0000-0000000000c1")
 VENTAS = uuid.UUID("00000000-0000-0000-0000-0000000000c4")
+EJERCICIO_2026 = uuid.UUID("00000000-0000-0000-0000-0000000000e6")
 CIEN = ("100.00",) * 12
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @pytest.fixture
@@ -55,11 +60,11 @@ def _csv(*filas: str) -> bytes:
 
 def _subir(
     cliente: TestClient, ruta: str, contenido: bytes, usuario: uuid.UUID = ANALISTA,
-    empresa: uuid.UUID = EMPRESA_C,
+    empresa: uuid.UUID = EMPRESA_C, nombre: str = "presupuesto.csv",
 ) -> Response:
     return cliente.post(
         f"/api/empresas/{empresa}/ejercicios/2027/lineas{ruta}",
-        files={"archivo": ("presupuesto.csv", contenido, "application/octet-stream")},
+        files={"archivo": (nombre, contenido, "application/octet-stream")},
         headers=encabezado_de(usuario),
     )
 
@@ -198,3 +203,87 @@ def test_importar_lineas_sin_el_permiso_devuelve_403(cliente: TestClient, ruta: 
     # Assert
     assert respuesta.status_code == 403
     assert respuesta.json() == {"mensaje": "Te falta el permiso presupuesto.editar en esta empresa"}
+
+
+def _sembrar_2026(motor: Engine, estado: str, *lineas: tuple[str, uuid.UUID]) -> None:
+    """El ejercicio 2026 con líneas de L 50.25 al mes; la de TI es un gasto compartido."""
+    ejecutar_sql(
+        motor,
+        "INSERT INTO ejercicios (id, empresa_id, anio, estado, aprobado_en)"
+        " VALUES (:e, :c, 2026, :estado, :en)",
+        e=EJERCICIO_2026, c=EMPRESA_C, estado=estado,
+        en=datetime.now(UTC) if estado == "APROBADO" else None,
+    )
+    for descripcion, area in lineas:
+        ejecutar_sql(
+            motor,
+            "INSERT INTO lineas (empresa_id, ejercicio_id, cuenta, descripcion, area_id, generico)"
+            " VALUES (:c, :e, '5204', :d, :a, :g)",
+            c=EMPRESA_C, e=EJERCICIO_2026, d=descripcion, a=area,
+            g="CC-1920" if area == TI else None,
+        )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO montos (linea_id, mes, empresa_id, monto) SELECT l.id, m, :c, 50.25"
+        " FROM lineas l, generate_series(1, 12) m WHERE l.ejercicio_id = :e",
+        c=EMPRESA_C, e=EJERCICIO_2026,
+    )
+
+
+def _plantilla(cliente: TestClient) -> Response:
+    return cliente.get(
+        f"/api/empresas/{EMPRESA_C}/ejercicios/2027/lineas/plantilla",
+        headers=encabezado_de(ANALISTA),
+    )
+
+
+def _filas_de(respuesta: Response) -> list[tuple[object, ...]]:
+    hoja = load_workbook(io.BytesIO(respuesta.content)).active
+    return [tuple(fila) for fila in hoja.iter_rows(values_only=True)]
+
+
+def test_descargar_plantilla_sin_anio_anterior_aprobado_trae_solo_el_encabezado(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange: 2026 todavía está en borrador (decisión 36)
+    _sembrar_2026(motor, "BORRADOR", ("Nube", TI))
+    # Act
+    respuesta = _plantilla(con_borrador)
+    # Assert
+    assert (respuesta.status_code, respuesta.headers["content-type"]) == (200, XLSX)
+    assert _filas_de(respuesta) == [COLUMNAS]
+
+
+def test_descargar_plantilla_trae_llenas_las_lineas_del_anio_anterior_aprobado(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _sembrar_2026(motor, "APROBADO", ("Nube", TI))
+    # Act
+    filas = _filas_de(_plantilla(con_borrador))
+    # Assert: el responsable va por su código (decisión 49)
+    assert filas[1:] == [("5204", "Nube", "TI", "CC-1920", *[50.25] * 12)]
+
+
+def test_descargar_plantilla_de_un_usuario_con_areas_trae_solo_las_suyas(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange: el año anterior se filtra como el presupuesto (decisión 67)
+    _sembrar_2026(motor, "APROBADO", ("Nube", TI), ("Vallas", VENTAS))
+    _dejar_al_analista_solo_con_ti(motor)
+    # Act
+    filas = _filas_de(_plantilla(con_borrador))
+    # Assert
+    assert [fila[1] for fila in filas[1:]] == ["Nube"]
+
+
+def test_descargar_plantilla_llena_y_subirla_tal_cual_entra(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _sembrar_2026(motor, "APROBADO", ("Nube", TI))
+    plantilla = _plantilla(con_borrador).content
+    # Act
+    respuesta = _subir(con_borrador, "/vista-previa", plantilla, nombre="presupuesto-2027.xlsx")
+    # Assert
+    assert respuesta.json() == {"lineas": 1, "total": "603.00", "errores": []}
