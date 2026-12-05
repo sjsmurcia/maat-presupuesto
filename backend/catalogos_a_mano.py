@@ -1,4 +1,4 @@
-"""Las áreas y los centros a mano después del archivo: agregar y renombrar (decisión 39)."""
+"""Las áreas y los centros a mano después del archivo: agregar y cambiar (decisiones 39 y 125)."""
 
 import uuid
 from collections.abc import Mapping, Sequence
@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from backend.areas import area_a_json
 from backend.catalogos_por_archivo import CatalogoEditar, areas_de, areas_del_catalogo
@@ -14,12 +15,15 @@ from backend.centros import centro_a_json
 from backend.centros_por_archivo import centros_del_catalogo
 from backend.db.modelos import Area, Centro
 from backend.errores import ErrorDeLaApi
+from backend.inactivacion import reglas_por_aplicar
+from presupuesto.cambio_de_centro import CambioDeCentro, validar_cambio_de_centro
 from presupuesto.catalogos import (
     FilaDeArea,
     FilaDeCentro,
     buscar_errores_de_areas,
     buscar_errores_de_centros,
 )
+from presupuesto.clasificacion import TipoCeco, clasificar_movimiento
 from presupuesto.real import ErrorDeFila
 
 Codigo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
@@ -46,6 +50,15 @@ class CentroNuevo(BaseModel):
 
 class NombreNuevo(BaseModel):
     nombre: Nombre
+
+
+class CambiosDeCentro(BaseModel):
+    """Lo que no viene no cambia; `codigo_superior` en null lo deja en la raíz."""
+
+    nombre: Nombre | None = None
+    codigo_superior: Codigo | None = None
+    tipo: TipoCeco | None = None
+    area_id: uuid.UUID | None = None
 
 
 @rutas.post("/areas", status_code=201)
@@ -110,16 +123,37 @@ def agregar_centro(
 
 
 @rutas.patch("/centros/{codigo}")
-def renombrar_centro(
-    empresa_id: uuid.UUID, codigo: str, datos: NombreNuevo, sesion: CatalogoEditar
+def cambiar_centro(
+    empresa_id: uuid.UUID, codigo: str, datos: CambiosDeCentro, sesion: CatalogoEditar
 ) -> dict[str, Any]:
-    """El código no cambia: con él lo amarran lo real, las reglas y las líneas (decisión 70)."""
+    """El código no cambia: con él lo amarran lo real, las reglas y las líneas (70 y 125)."""
     centro = sesion.get(Centro, (empresa_id, codigo))
     if centro is None:
         raise ErrorDeLaApi(404, f"No existe el centro {codigo}")
-    centro.nombre = datos.nombre
+    cambia_el_superior = "codigo_superior" in datos.model_fields_set
+    superior = datos.codigo_superior if cambia_el_superior else centro.codigo_superior
+    area_id = datos.area_id or centro.area_id
+    tipo = datos.tipo or TipoCeco(centro.tipo)
+    codigos = {area.id: area.codigo for area in areas_de(sesion, empresa_id)}
+    cambio = CambioDeCentro(superior, _codigo_del_area(codigos, area_id))
+    _validar_el_cambio(sesion, empresa_id, codigo, cambio, tipo)
+    centro.nombre = datos.nombre or centro.nombre
+    centro.codigo_superior, centro.area_id, centro.tipo = superior, area_id, tipo.value
     sesion.flush()
     return centro_a_json(centro)
+
+
+def _validar_el_cambio(
+    sesion: Session, empresa_id: uuid.UUID, codigo: str, cambio: CambioDeCentro, tipo: TipoCeco
+) -> None:
+    """El área y el superior, contra el catálogo (125); el tipo, contra sus reglas (12)."""
+    tiene_regla = any(regla.generico == codigo for regla in reglas_por_aplicar(sesion, empresa_id))
+    areas = areas_del_catalogo(sesion, empresa_id)
+    try:
+        validar_cambio_de_centro(codigo, cambio, centros_del_catalogo(sesion, empresa_id), areas)
+        clasificar_movimiento(tipo, tiene_regla)
+    except ValueError as error:
+        raise ErrorDeLaApi(422, str(error)) from error
 
 
 def _codigo_del_area(
