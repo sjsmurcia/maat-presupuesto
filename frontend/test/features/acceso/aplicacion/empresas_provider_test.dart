@@ -53,9 +53,11 @@ void main() {
         // Act
         await contenedor.read(empresasProvider.notifier).cerrarSesion();
 
-        // Assert
+        // Assert: el logout va sin cuerpo; el refresco viaja en la cookie.
         final enviado = cliente.enviados.single;
-        expect((enviado.metodo, enviado.ruta), ('POST', '/auth/logout'));
+        expect(enviado.metodo, 'POST');
+        expect(enviado.ruta, '/auth/logout');
+        expect(enviado.cuerpo, isNull);
         expect(contenedor.read(sesionProvider), isNull);
       },
     );
