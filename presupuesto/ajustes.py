@@ -88,4 +88,11 @@ def calcular_vigente(
 
     Una línea creada por un ajuste no tiene original: parte de cero (decisión 114).
     """
-    raise NotImplementedError
+    vigente = dict(original)
+    for ajuste in ajustes:
+        if ajuste.estado != EstadoDelAjuste.APROBADO:
+            continue
+        for movimiento in ajuste.movimientos:
+            clave = (movimiento.linea, movimiento.mes)
+            vigente[clave] = vigente.get(clave, Decimal("0.00")) + movimiento.monto
+    return vigente
