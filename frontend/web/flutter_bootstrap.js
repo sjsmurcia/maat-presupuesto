@@ -9,10 +9,4 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-_flutter.loader.load({
-  config: {
-    // CanvasKit sale del mismo sitio y no del CDN de Google, para que el
-    // service worker lo guarde y la app abra sin red.
-    canvasKitBaseUrl: 'canvaskit/',
-  },
-});
+_flutter.loader.load();
