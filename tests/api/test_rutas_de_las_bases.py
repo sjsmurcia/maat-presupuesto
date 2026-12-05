@@ -16,6 +16,7 @@ from tests.api.datos_de_prueba import (
     EMPRESA_C,
     EMPRESA_D,
     RESPONSABLE,
+    cerrar_hasta,
     encabezado_de,
     ejecutar_sql,
     sembrar_un_responsable_en_c,
@@ -185,6 +186,46 @@ def test_crear_vigencia_con_un_valor_que_no_entra_devuelve_422(
     respuesta = _crear_vigencia(con_centros, base_id, 1, valores)
     # Assert
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+UNA_VERSION_NUEVA = "una versión nueva vale desde el mes abierto"
+
+
+@pytest.mark.parametrize(
+    ("cerrados", "mes_desde", "codigo", "mensaje"),
+    [
+        (3, 1, 422, f"El mes 1 ya está cerrado: {UNA_VERSION_NUEVA} (4)"),
+        (3, 3, 422, f"El mes 3 ya está cerrado: {UNA_VERSION_NUEVA} (4)"),
+        (
+            12, 12, 409,
+            "El ejercicio 2027 tiene los 12 meses cerrados: ya no recibe versiones nuevas",
+        ),
+    ],
+)
+def test_crear_vigencia_desde_un_mes_cerrado_devuelve_su_error(
+    con_centros: TestClient, motor: Engine, cerrados: int, mes_desde: int, codigo: int,
+    mensaje: str,
+) -> None:
+    # Arrange: un mes cerrado ya tiene su foto (decisiones 21 y 46)
+    cerrar_hasta(motor, cerrados)
+    valores = [{"destino": "CC-1600", "valor": "1"}]
+    # Act
+    respuesta = _crear_vigencia(con_centros, _empleados(con_centros), mes_desde, valores)
+    # Assert: una versión vale desde un mes abierto (decisión 79)
+    assert (respuesta.status_code, respuesta.json()) == (codigo, {"mensaje": mensaje})
+
+
+def test_crear_vigencia_desde_el_mes_abierto_responde_201(
+    con_centros: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = _crear_vigencia(
+        con_centros, _empleados(con_centros), 4, [{"destino": "CC-1600", "valor": "1"}]
+    )
+    # Assert
+    assert respuesta.status_code == 201
 
 
 def test_crear_vigencia_de_un_mes_que_no_existe_devuelve_422(con_centros: TestClient) -> None:
@@ -406,6 +447,20 @@ def test_cargar_la_base_que_no_se_puede_leer_entera_devuelve_su_error(
     respuesta = _subir_la_base(con_centros, _empleados(con_centros), "/archivo", contenido)
     # Assert
     assert (respuesta.status_code, respuesta.json()) == (codigo, {"mensaje": mensaje})
+
+
+def test_cargar_la_base_desde_un_mes_cerrado_devuelve_422(
+    con_centros: TestClient, motor: Engine
+) -> None:
+    # Arrange: el formulario manda abril, que ya está cerrado
+    cerrar_hasta(motor, 4)
+    # Act
+    respuesta = _subir_la_base(
+        con_centros, _empleados(con_centros), "/archivo", b"destino,valor\nCC-1600,12\n"
+    )
+    # Assert
+    mensaje = f"El mes 4 ya está cerrado: {UNA_VERSION_NUEVA} (5)"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 
 def test_vista_previa_de_la_base_sin_reglas_editar_devuelve_403(cliente: TestClient) -> None:

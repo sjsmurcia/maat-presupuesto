@@ -15,7 +15,7 @@ from backend.auth import UsuarioActual
 from backend.db.modelos import (
     BaseDeReparto, Centro, Ejercicio, Usuario, ValorDeBase, VigenciaDeBase,
 )
-from backend.ejercicios import buscar_ejercicio
+from backend.ejercicios import buscar_ejercicio, exigir_mes_abierto
 from backend.errores import ErrorDeLaApi
 from backend.lineas import areas_visibles
 from backend.permisos import requiere_permiso
@@ -126,6 +126,7 @@ def crear_vigencia(
     """Una versión nueva desde un mes; no toca las de los meses siguientes (decisión 84)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     base = buscar_base(sesion, empresa_id, base_id)
+    exigir_mes_abierto(ejercicio, datos.mes_desde)
     valores = [(valor.destino, valor.valor) for valor in datos.valores]
     if not valores:
         raise ErrorDeLaApi(422, SIN_VALORES)

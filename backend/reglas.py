@@ -26,7 +26,7 @@ from backend.db.modelos import (
     BaseDeReparto, Cuenta, DestinoDePedazo, Ejercicio, FijoDeRegla, PedazoDeRegla, Regla,
     Usuario,
 )
-from backend.ejercicios import buscar_ejercicio
+from backend.ejercicios import buscar_ejercicio, exigir_mes_abierto
 from backend.errores import ErrorDeLaApi
 from backend.lineas import dinero_a_texto
 from presupuesto.clasificacion import TipoCeco
@@ -140,6 +140,7 @@ def crear_regla(
 ) -> dict[str, Any]:
     """Una versión nueva desde un mes; no toca las de los meses siguientes (decisión 84)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    exigir_mes_abierto(ejercicio, datos.mes_desde)
     for pedazo in datos.pedazos:
         _validar_forma(pedazo)
     _validar_referencias(sesion, empresa_id, datos)
