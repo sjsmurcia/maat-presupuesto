@@ -72,7 +72,7 @@ def agregar_area(empresa_id: uuid.UUID, datos: AreaNueva, sesion: CatalogoEditar
         del_superior = _codigo_del_area(codigos, superior, "El área superior")
     fila = FilaDeArea(1, datos.codigo, datos.nombre, del_superior)
     existentes = areas_del_catalogo(sesion, empresa_id)
-    _exigir_sin_errores(buscar_errores_de_areas([fila], existentes))
+    exigir_sin_errores(buscar_errores_de_areas([fila], existentes))
     area = Area(
         id=uuid.uuid4(), empresa_id=empresa_id, codigo=datos.codigo, nombre=datos.nombre,
         area_superior_id=superior, activa=True,
@@ -112,7 +112,7 @@ def agregar_centro(
     fila = FilaDeCentro(1, datos.codigo, datos.nombre, datos.codigo_superior, datos.tipo, del_area)
     existentes = centros_del_catalogo(sesion, empresa_id)
     areas = areas_del_catalogo(sesion, empresa_id)
-    _exigir_sin_errores(buscar_errores_de_centros([fila], existentes, areas))
+    exigir_sin_errores(buscar_errores_de_centros([fila], existentes, areas))
     centro = Centro(
         empresa_id=empresa_id, codigo=datos.codigo, nombre=datos.nombre,
         codigo_superior=datos.codigo_superior, tipo=datos.tipo, area_id=datos.area_id, activo=True,
@@ -165,6 +165,6 @@ def _codigo_del_area(
     return codigos[area_id]
 
 
-def _exigir_sin_errores(errores: Sequence[ErrorDeFila]) -> None:
+def exigir_sin_errores(errores: Sequence[ErrorDeFila]) -> None:
     if errores:
         raise ErrorDeLaApi(422, errores[0].mensaje)
