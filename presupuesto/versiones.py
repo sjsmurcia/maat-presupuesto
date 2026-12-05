@@ -16,4 +16,11 @@ def version_del_mes[V: ConMesDesde](versiones: Sequence[V], mes: int) -> V | Non
 
     Recibe solo las vigentes; sin ninguna desde ese mes o antes devuelve None (12 y 82).
     """
-    raise NotImplementedError
+    _validar_mes(mes)
+    ya_empezaron = [version for version in versiones if version.mes_desde <= mes]
+    return max(ya_empezaron, key=lambda version: version.mes_desde, default=None)
+
+
+def _validar_mes(mes: int) -> None:
+    if not 1 <= mes <= MESES:
+        raise ValueError(f"El mes {mes} tiene que estar entre 1 y {MESES}")
