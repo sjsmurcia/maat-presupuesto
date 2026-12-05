@@ -19,13 +19,11 @@ from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.lineas import areas_visibles
 from backend.permisos import requiere_permiso
-from presupuesto.clasificacion import TipoCeco
+from presupuesto.clasificacion import TipoCeco, recibe_de_una_regla
 from presupuesto.meses import MESES
 
 ReglasEditar = Annotated[Session, Depends(requiere_permiso("reglas.editar"))]
 ReglasVer = Annotated[Session, Depends(requiere_permiso("reglas.editar", "tablero.ver"))]
-# De una regla, y por eso de una base, reciben solo estos (decisión 81).
-RECEPTORES = frozenset({TipoCeco.ESPECIFICO, TipoCeco.INSTITUCIONAL})
 NO_RECIBE = "no recibe: solo reciben los específicos y los institucionales"
 SIN_VALORES = "La base necesita al menos un valor"
 # Al cierre no habría con qué repartir (decisión 89).
@@ -182,10 +180,10 @@ def _error_del_valor(
 
 
 def error_del_receptor(codigo: str, centros: Mapping[str, str]) -> str | None:
-    """Recibe un centro activo (decisión 86), específico o institucional (decisión 81)."""
+    """Recibe un centro activo (decisión 86) de los que reciben según el dominio (81 y 91)."""
     if codigo not in centros:
         return f"El centro {codigo} no existe o está inactivo"
-    if centros[codigo] not in RECEPTORES:
+    if not recibe_de_una_regla(TipoCeco(centros[codigo])):
         return f"El centro {codigo} {NO_RECIBE}"
     return None
 
