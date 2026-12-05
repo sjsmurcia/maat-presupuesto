@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
 import 'package:maat_presupuesto/features/cuentas/presentacion/pantalla_cuentas.dart';
 
@@ -73,5 +75,104 @@ void main() {
     expect(_estilo(tester, '5299').color, _t.inmutable);
     expect(_estilo(tester, 'Papelería (en desuso)').color, _t.inmutable);
     expect(_estilo(tester, '5204').color, _t.texto);
+  });
+
+  testWidgets('con datos, la cabecera cuenta las de detalle y el total', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, ejemplo);
+
+    // Assert
+    expect(find.text('10 cuentas de detalle · 15 en total'), findsOneWidget);
+  });
+
+  final tintas = {
+    'INGRESO': _t.natIngreso,
+    'COSTO': _t.natCosto,
+    'GASTO': _t.natGasto,
+  };
+  for (final MapEntry(key: naturaleza, value: tinta) in tintas.entries) {
+    testWidgets('con datos, la naturaleza $naturaleza va en su token', (
+      tester,
+    ) async {
+      // Arrange y Act
+      await _montar(tester, ejemplo);
+
+      // Assert
+      expect(_estilo(tester, naturaleza).color, tinta);
+    });
+  }
+
+  testWidgets('con datos, una naturaleza sin token va en chip de contorno', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, ejemplo);
+
+    // Assert: 1 y 1101 son de activo; 2 y 2101, de pasivo
+    final contorno = find.byWidgetPredicate(
+      (widget) => widget is MaatChip && widget.estado == null,
+    );
+    expect(contorno, findsNWidgets(4));
+    expect(_estilo(tester, 'ACTIVO').color, _t.texto);
+  });
+
+  testWidgets('con datos, recibe presupuesto dice Sí o No según la API', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, ejemplo);
+
+    // Assert: 4101, 5101, 5201 a 5204 y 6101 reciben; 5299 está inactiva
+    expect(find.text('Sí'), findsNWidgets(7));
+    expect(find.text('No'), findsNWidgets(8));
+  });
+
+  testWidgets('con datos, solo la cuenta inactiva lleva el chip INACTIVA', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, ejemplo);
+
+    // Assert
+    final inactivas = find.byWidgetPredicate(
+      (widget) => widget is MaatChip && widget.estado == EstadoChip.inactiva,
+    );
+    expect(inactivas, findsOneWidget);
+    expect(find.text('INACTIVA'), findsOneWidget);
+  });
+
+  testWidgets('sin cuentas, muestra el catálogo vacío de la empresa', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, const <Object?>[]);
+
+    // Assert
+    expect(
+      find.text('Empresa Demo todavía no tiene catálogo de cuentas'),
+      findsOneWidget,
+    );
+    expect(find.text('Sin cuentas todavía'), findsOneWidget);
+    expect(find.text('CÓDIGO'), findsNothing);
+  });
+
+  testWidgets('si la API falla, muestra su mensaje y ofrece reintentar', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      const ErrorDeApi(404, 'No existe la empresa emp-demo'),
+    );
+
+    // Assert
+    expect(
+      find.text('No se pudo cargar el catálogo de cuentas'),
+      findsOneWidget,
+    );
+    expect(find.text('No existe la empresa emp-demo'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Reintentar'), findsOneWidget);
   });
 }
