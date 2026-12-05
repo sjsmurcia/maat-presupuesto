@@ -179,7 +179,7 @@ def test_vista_previa_con_una_celda_de_mas_de_128_kb_devuelve_422(
     # Act
     respuesta = _vista_previa(con_catalogo, contenido)
     # Assert
-    mensaje = "Una celda del archivo pasa de 128 KB; revisa que sea el archivo del real"
+    mensaje = "No se pudo leer el archivo CSV"
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 

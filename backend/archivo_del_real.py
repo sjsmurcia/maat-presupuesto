@@ -93,7 +93,7 @@ def _filas_del_csv(contenido: bytes) -> list[tuple[Celda, ...]]:
         # csv.Error no trae un código: el límite de la celda se reconoce por su texto.
         if "field limit" not in str(error):
             raise
-        mensaje = "Una celda del archivo pasa de 128 KB; revisa que sea el archivo del real"
+        mensaje = "No se pudo leer el archivo CSV"
         raise ValueError(mensaje) from error
 
 

@@ -199,7 +199,7 @@ def test_leer_archivo_sin_columnas_obligatorias_lanza_error() -> None:
         (
             "real.csv",
             _csv(f"P-001,2027-03-10,{'x' * 200_000},5201,CC-1910,10.00,0.00"),
-            "Una celda del archivo pasa de 128 KB; revisa que sea el archivo del real",
+            "No se pudo leer el archivo CSV",
         ),
         ("real.xlsx", b"no es un excel", "No se pudo abrir el archivo XLSX"),
         ("real.csv", b"", "El archivo está vacío"),
