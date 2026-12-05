@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import Connection, Engine, text
@@ -9,6 +10,7 @@ from scripts.semilla_demo import EMPRESA_DEMO, sembrar
 # Argon2 barato: los parámetros de verdad pagan 64 MiB por hash.
 HASHER = crear_hasher(tiempo=1, memoria_kib=8, paralelismo=1)
 PASSWORD = "contraseña-de-prueba-larga"  # noqa: S105
+DEL_EJERCICIO = ("ejercicios", "lineas", "bases", "reglas", "cargas", "cierres", "cierres_foto")
 CONTEOS = {
     "empresas": "SELECT count(*) FROM empresas WHERE id = :e",
     "areas": "SELECT count(*) FROM areas WHERE empresa_id = :e",
@@ -17,7 +19,18 @@ CONTEOS = {
     "usuarios": "SELECT count(*) FROM usuarios WHERE email LIKE '%@ejemplo.edu'",
     "accesos": "SELECT count(*) FROM accesos WHERE empresa_id = :e",
     "accesos_areas": "SELECT count(*) FROM accesos_areas WHERE empresa_id = :e",
+    **{tabla: f"SELECT count(*) FROM {tabla} WHERE empresa_id = :e" for tabla in DEL_EJERCICIO},
 }
+SQL_FOTOS = (
+    "SELECT c.mes, sum(f.presupuesto), sum(f.real) FROM cierres c"
+    " JOIN cierres_foto f ON f.cierre_id = c.id"
+    " WHERE c.empresa_id = :e GROUP BY c.mes ORDER BY c.mes"
+)
+SQL_REAL_VIGENTE = (
+    "SELECT g.mes, count(m.id), g.ignoradas, sum(m.monto) FROM cargas g"
+    " JOIN movimientos_reales m ON m.carga_id = g.id"
+    " WHERE g.empresa_id = :e AND g.reemplazada_en IS NULL GROUP BY g.id ORDER BY g.mes"
+)
 
 
 @pytest.fixture
@@ -39,7 +52,41 @@ def test_semilla_corrida_dos_veces_deja_una_sola_empresa_demo(transaccion: Conne
     assert conteos == {
         "empresas": 1, "areas": 5, "cuentas": 15, "centros": 7,
         "usuarios": 2, "accesos": 2, "accesos_areas": 1,
+        "ejercicios": 1, "lineas": 9, "bases": 2, "reglas": 3, "cargas": 3, "cierres": 2,
+        "cierres_foto": 46,
     }
+
+
+def test_semilla_deja_el_2026_aprobado_con_enero_y_febrero_cerrados_y_su_foto(
+    transaccion: Connection,
+) -> None:
+    # Act
+    sembrar(transaccion, PASSWORD, HASHER)
+    # Assert
+    ejercicio = transaccion.execute(
+        text("SELECT estado, ultimo_mes_cerrado FROM ejercicios WHERE empresa_id = :e"),
+        {"e": EMPRESA_DEMO},
+    ).one()
+    fotos = transaccion.execute(text(SQL_FOTOS), {"e": EMPRESA_DEMO}).all()
+    assert tuple(ejercicio) == ("APROBADO", 2)
+    assert [tuple(foto) for foto in fotos] == [
+        (1, Decimal("1307000.00"), Decimal("1102398.11")),
+        (2, Decimal("1307000.00"), Decimal("1126212.79")),
+    ]
+
+
+def test_semilla_deja_lo_real_de_enero_a_marzo_sin_las_lineas_de_balance(
+    transaccion: Connection,
+) -> None:
+    # Act
+    sembrar(transaccion, PASSWORD, HASHER)
+    # Assert: (mes, movimientos, líneas de balance ignoradas, total con su saldo natural)
+    vigentes = transaccion.execute(text(SQL_REAL_VIGENTE), {"e": EMPRESA_DEMO}).all()
+    assert [tuple(carga) for carga in vigentes] == [
+        (1, 9, 9, Decimal("1102398.11")),
+        (2, 9, 9, Decimal("1126212.79")),
+        (3, 10, 10, Decimal("1332488.15")),
+    ]
 
 
 def test_semilla_el_usuario_demo_entra_con_la_contraseña_sembrada(transaccion: Connection) -> None:
