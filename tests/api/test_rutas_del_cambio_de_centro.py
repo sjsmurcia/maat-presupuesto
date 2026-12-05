@@ -1,4 +1,4 @@
-"""Un centro cambia de área, de superior y de tipo, pero no de código (decisiones 12, 120 y 125)."""
+"""Un centro cambia de área, de superior y de tipo, pero no de código (12, 29, 81, 120 y 125)."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -45,6 +45,17 @@ def _cambiar(cliente: TestClient, codigo: str, cuerpo: dict[str, Any]) -> Respon
     return cliente.patch(
         f"{RUTA_C}/centros/{codigo}", json=cuerpo, headers=encabezado_de(ANALISTA)
     )
+
+
+def _crear_regla_de_servicios_generales(cliente: TestClient) -> None:
+    regla = {
+        "generico": "CC-1910", "cuenta": "5204", "mes_desde": 1,
+        "pedazos": [{"porcentaje": "100", "centro": "CC-1600"}],
+    }
+    creada = cliente.post(
+        f"{RUTA_C}/ejercicios/2027/reglas", json=regla, headers=encabezado_de(ANALISTA)
+    )
+    assert creada.status_code == 201
 
 
 def test_cambiar_centro_de_area_de_superior_y_de_tipo_guarda_los_tres(
@@ -94,24 +105,59 @@ def test_cambiar_centro_a_lo_inactivo_o_en_un_ciclo_devuelve_422_y_no_lo_cambia(
     ]
 
 
-@pytest.mark.parametrize("tipo", ["ESPECIFICO", "INSTITUCIONAL"])
-def test_cambiar_el_tipo_de_un_generico_con_regla_devuelve_422(
-    con_catalogo: TestClient, tipo: str
+@pytest.mark.parametrize(
+    ("codigo", "tipo"),
+    [
+        ("CC-1910", "ESPECIFICO"),  # el genérico de la regla
+        ("CC-1910", "INSTITUCIONAL"),
+        ("CC-1910", "CEBE"),
+        ("CC-1600", "GENERICO"),  # quien recibe de ella
+        ("CC-1600", "CEBE"),
+    ],
+)
+def test_cambiar_el_tipo_de_un_centro_de_una_regla_que_queda_mal_devuelve_422_y_la_nombra(
+    con_catalogo: TestClient, codigo: str, tipo: str
 ) -> None:
     # Arrange
-    regla = {
-        "generico": "CC-1910", "cuenta": "5204", "mes_desde": 1,
-        "pedazos": [{"porcentaje": "100", "centro": "CC-1600"}],
-    }
-    creada = con_catalogo.post(
-        f"{RUTA_C}/ejercicios/2027/reglas", json=regla, headers=encabezado_de(ANALISTA)
-    )
-    assert creada.status_code == 201
+    _crear_regla_de_servicios_generales(con_catalogo)
     # Act
-    respuesta = _cambiar(con_catalogo, "CC-1910", {"tipo": tipo})
-    # Assert: un específico o un institucional con regla es un error de catálogo (decisión 12)
-    mensaje = f"Un CeCo {tipo} no puede tener regla de distribucion"
+    respuesta = _cambiar(con_catalogo, codigo, {"tipo": tipo})
+    # Assert: se corrige antes la regla, con una versión nueva (decisiones 12, 81 y 86)
+    mensaje = (
+        f"El centro {codigo} no pasa a {tipo}: sigue en la regla de CC-1910 en 5204 desde 1/2027"
+    )
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_cambiar_el_tipo_del_generico_de_una_linea_devuelve_422_y_la_nombra(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    ejecutar_sql(
+        motor,
+        "INSERT INTO lineas (empresa_id, ejercicio_id, cuenta, descripcion, area_id, generico)"
+        " SELECT :c, id, '5204', 'Nube', :adm, 'CC-1910' FROM ejercicios"
+        " WHERE empresa_id = :c AND anio = 2027",
+        c=EMPRESA_C, adm=ADMINISTRACION,
+    )
+    # Act
+    respuesta = _cambiar(con_catalogo, "CC-1910", {"tipo": "ESPECIFICO"})
+    # Assert: sin genérico, la línea no sabe con qué regla partirse (decisión 29)
+    mensaje = (
+        "El centro CC-1910 no pasa a ESPECIFICO: sigue en la línea «Nube» de 5204 y ADM en 2027"
+    )
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_cambiar_el_tipo_de_un_receptor_a_otro_que_recibe_lo_guarda(
+    con_catalogo: TestClient,
+) -> None:
+    # Arrange
+    _crear_regla_de_servicios_generales(con_catalogo)
+    # Act
+    respuesta = _cambiar(con_catalogo, "CC-1600", {"tipo": "INSTITUCIONAL"})
+    # Assert: de una regla reciben los específicos y los institucionales (decisión 81)
+    assert (respuesta.status_code, respuesta.json()["tipo"]) == (200, "INSTITUCIONAL")
 
 
 def test_cambiar_el_tipo_de_un_generico_sin_regla_lo_guarda(con_catalogo: TestClient) -> None:
