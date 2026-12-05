@@ -45,9 +45,11 @@ def validar_ajuste(
     naturalezas: Mapping[str, Naturaleza],
     vigente: Mapping[LineaYMes, Decimal],
     ultimo_mes_cerrado: int,
+    inactivas: Mapping[str, str],
 ) -> None:
-    """Lanza ValueError si el ajuste no se puede registrar ni aprobar (decisiones 111, 112 y 117).
+    """Lanza ValueError si el ajuste no se puede registrar ni aprobar (58, 111, 112 y 117).
 
+    `inactivas` nombra lo inactivo de cada línea que ya no recibe, como «el área VEN» (120).
     Al aprobar se vuelve a llamar con el vigente de ese día: otro ajuste pudo cambiarlo (116).
     """
     raise NotImplementedError
