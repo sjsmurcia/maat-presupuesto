@@ -81,7 +81,9 @@ def test_repartir_monto_generico_con_regla_se_distribuye(
     monto: str, a_ventas: str, a_bodega: str
 ) -> None:
     # Act
-    reparto = repartir_monto(TECNOLOGIA_COMPARTIDA, TipoCeco.GENERICO, D(monto), AWS_60_40)
+    reparto = repartir_monto(
+        TECNOLOGIA_COMPARTIDA, TipoCeco.GENERICO, D(monto), AWS_60_40
+    )
     # Assert
     assert reparto == Reparto(
         Destino.DISTRIBUIDO,
@@ -131,4 +133,15 @@ def test_repartir_monto_centro_que_no_es_generico_con_regla_lanza_error(
 def test_repartir_monto_con_una_regla_sin_pedazos_lanza_error() -> None:
     # Arrange: una regla rota no se esconde como un monto que no alcanza
     with pytest.raises(ValueError, match="al menos un pedazo"):
-        repartir_monto(TECNOLOGIA_COMPARTIDA, TipoCeco.GENERICO, D("1000.00"), Regla(()))
+        repartir_monto(
+            TECNOLOGIA_COMPARTIDA, TipoCeco.GENERICO, D("1000.00"), Regla(())
+        )
+
+
+def test_repartir_monto_con_una_regla_rota_que_tiene_fijos_lanza_error() -> None:
+    # Arrange: sin pedazos y con un fijo mayor que el monto; sigue siendo una regla rota
+    regla_rota = Regla((), (MontoFijo(VENTAS, D("1000.00")),))
+    with pytest.raises(ValueError, match="al menos un pedazo"):
+        repartir_monto(
+            TECNOLOGIA_COMPARTIDA, TipoCeco.GENERICO, D("500.00"), regla_rota
+        )

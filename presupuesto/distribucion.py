@@ -112,13 +112,13 @@ def distribuir(monto: Decimal, regla: Regla) -> tuple[Asignacion, ...]:
     return tuple(Asignacion(ceco, total) for ceco, total in por_ceco.items())
 
 
-
 def alcanza_para_los_fijos(monto: Decimal, regla: Regla) -> bool:
     """Dice si `monto` cubre los montos fijos de la regla (decisión 17).
 
     Sin fijos siempre alcanza: una nota de crédito se reparte en negativo.
     """
-    raise NotImplementedError
+    return not regla.fijos or monto >= _sumar_fijos(regla.fijos)
+
 
 def _sumar_pedazo(por_ceco: dict[str, Decimal], pedazo: Pedazo, parte: Decimal) -> None:
     valores = [receptor.valor for receptor in pedazo.receptores]
