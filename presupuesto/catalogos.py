@@ -75,6 +75,7 @@ def buscar_errores_de_cuentas(
 ) -> tuple[ErrorDeFila, ...]:
     """Un error por fila, en el orden de las filas, contra las cuentas que ya existen, por código.
 
-    Su superior, del archivo o de las que ya existen, es de grupo y de su naturaleza (122).
+    Su superior, del archivo o de las que ya existen, es de grupo, de su naturaleza (122) y
+    activo: lo inactivo no recibe cuentas nuevas, aunque su código siga ocupado (120).
     """
     raise NotImplementedError
