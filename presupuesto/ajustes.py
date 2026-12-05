@@ -1,7 +1,7 @@
 """Los ajustes del presupuesto aprobado: traslados, aumentos y rebajas (32 y 111 a 118)."""
 
 import enum
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
@@ -42,6 +42,25 @@ class Ajuste:
     estado: EstadoDelAjuste = EstadoDelAjuste.PENDIENTE
 
 
+# cuándo cuadran los montos con su tipo, y qué se dice si no cuadran (decisión 111)
+_CUADRE_DEL_TIPO: dict[
+    TipoDeAjuste, tuple[Callable[[Sequence[Decimal]], bool], str]
+] = {
+    TipoDeAjuste.TRASLADO: (
+        lambda montos: sum(montos) == 0,
+        "Los movimientos de un traslado suman cero",
+    ),
+    TipoDeAjuste.AUMENTO: (
+        lambda montos: all(monto > 0 for monto in montos),
+        "En un aumento todos los movimientos suben",
+    ),
+    TipoDeAjuste.REBAJA: (
+        lambda montos: all(monto < 0 for monto in montos),
+        "En una rebaja todos los movimientos bajan",
+    ),
+}
+
+
 def validar_ajuste(
     ajuste: Ajuste,
     naturalezas: Mapping[str, Naturaleza],
@@ -54,7 +73,26 @@ def validar_ajuste(
     `inactivas` nombra lo inactivo de cada línea que ya no recibe, como «el área VEN» (120).
     Al aprobar se vuelve a llamar con el vigente de ese día: otro ajuste pudo cambiarlo (116).
     """
-    raise NotImplementedError
+    _validar_montos(ajuste)
+    _validar_una_sola_naturaleza(ajuste.movimientos, naturalezas)
+
+
+def _validar_montos(ajuste: Ajuste) -> None:
+    if not ajuste.movimientos:
+        raise ValueError("Un ajuste lleva al menos un movimiento")
+    montos = [movimiento.monto for movimiento in ajuste.movimientos]
+    cuadra, mensaje = _CUADRE_DEL_TIPO[ajuste.tipo]
+    if not cuadra(montos):
+        raise ValueError(mensaje)
+    if any(monto == 0 for monto in montos):
+        raise ValueError("Un movimiento en cero no mueve nada")
+
+
+def _validar_una_sola_naturaleza(
+    movimientos: Sequence[MovimientoDeAjuste], naturalezas: Mapping[str, Naturaleza]
+) -> None:
+    if len({naturalezas[movimiento.linea] for movimiento in movimientos}) > 1:
+        raise ValueError("Los movimientos de un ajuste son de una sola naturaleza")
 
 
 def validar_cuatro_ojos(registrado_por: str, usuario: str) -> None:
