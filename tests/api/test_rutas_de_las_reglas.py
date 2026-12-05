@@ -15,6 +15,7 @@ from tests.api.datos_de_prueba import (
     EMPRESA_C,
     EMPRESA_D,
     RESPONSABLE,
+    cerrar_hasta,
     encabezado_de,
     ejecutar_sql,
     sembrar_un_responsable_en_c,
@@ -177,6 +178,18 @@ def test_crear_regla_con_la_estructura_mal_devuelve_422_con_el_mensaje_del_domin
     # Act: la estructura la valida validar_regla, la misma del cierre
     respuesta = _crear_regla(con_catalogo, _regla(**cambios))
     # Assert
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_regla_desde_un_mes_cerrado_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: la regla vale desde marzo, que ya tiene su foto (decisiones 21 y 46)
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = _crear_regla(con_catalogo, _regla())
+    # Assert: una versión vale desde un mes abierto (decisión 79)
+    mensaje = "El mes 3 ya está cerrado: una versión nueva vale desde el mes abierto (4)"
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 

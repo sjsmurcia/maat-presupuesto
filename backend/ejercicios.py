@@ -13,7 +13,7 @@ from backend.auth import UsuarioActual
 from backend.db.modelos import Ejercicio, Linea, Periodo
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
-from presupuesto.meses import validar_periodos
+from presupuesto.meses import MESES, validar_periodos
 
 PresupuestoVer = Annotated[Session, Depends(requiere_permiso("presupuesto.ver"))]
 PresupuestoEditar = Annotated[Session, Depends(requiere_permiso("presupuesto.editar"))]
@@ -59,6 +59,23 @@ def exigir_borrador(ejercicio: Ejercicio) -> None:
     if ejercicio.estado != "BORRADOR":
         raise ErrorDeLaApi(
             409, f"El ejercicio {ejercicio.anio} ya está aprobado: lo que cambie entra como ajuste"
+        )
+
+
+def exigir_mes_abierto(ejercicio: Ejercicio, mes_desde: int) -> None:
+    """Una versión de una regla o de una base vale desde un mes abierto (21, 46 y 79)."""
+    if ejercicio.ultimo_mes_cerrado >= MESES:
+        raise ErrorDeLaApi(
+            409,
+            f"El ejercicio {ejercicio.anio} tiene los 12 meses cerrados:"
+            " ya no recibe versiones nuevas",
+        )
+    abierto = ejercicio.ultimo_mes_cerrado + 1
+    if mes_desde < abierto:
+        raise ErrorDeLaApi(
+            422,
+            f"El mes {mes_desde} ya está cerrado:"
+            f" una versión nueva vale desde el mes abierto ({abierto})",
         )
 
 

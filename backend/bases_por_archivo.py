@@ -24,7 +24,7 @@ from backend.bases import (
     vigencia_creada,
 )
 from backend.cargas_del_real import contenido_del_archivo, errores_a_json, rechazo_del_archivo
-from backend.ejercicios import buscar_ejercicio
+from backend.ejercicios import buscar_ejercicio, exigir_mes_abierto
 from backend.errores import ErrorDeLaApi
 from presupuesto.meses import MESES
 from presupuesto.real import ErrorDeFila
@@ -62,6 +62,7 @@ def cargar_la_base(
     """Entra entera o no entra; la vigente del mismo mes queda reemplazada (decisión 79)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     base = buscar_base(sesion, empresa_id, base_id)
+    exigir_mes_abierto(ejercicio, mes_desde)
     leida = _leer_la_base(sesion, empresa_id, archivo)
     if leida.errores:
         return rechazo_del_archivo(leida.errores)
