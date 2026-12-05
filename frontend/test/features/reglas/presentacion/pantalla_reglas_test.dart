@@ -93,7 +93,7 @@ void main() {
     expect(find.text(mensaje), findsOneWidget);
   });
 
-  testWidgets('sin ejercicio lo dice en vez de llamar a la API', (
+  testWidgets('sin ejercicio dice que todavía no hay ejercicio', (
     tester,
   ) async {
     // Act
