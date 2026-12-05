@@ -79,6 +79,31 @@ def test_leer_archivo_csv_en_windows_1252_lee_las_tildes_y_la_enie() -> None:
     assert fila.descripcion == "Peña y Tecnología"
 
 
+def test_leer_archivo_csv_con_fin_de_linea_de_mac_da_las_mismas_filas() -> None:
+    # Arrange: el «CSV (Macintosh)» de Excel termina cada línea solo en \r
+    lineas = (
+        ENCABEZADO,
+        "P-001,2027-03-10,Pago de la luz,5201,CC-1910,1000.00,0.00",
+        "P-001,2027-03-10,Pago de la luz,1101,,0.00,1000.00",
+    )
+    # Act
+    de_mac = leer_archivo("real.csv", "".join(f"{linea}\r" for linea in lineas).encode())
+    de_windows = leer_archivo("real.csv", "".join(f"{linea}\r\n" for linea in lineas).encode())
+    # Assert
+    assert de_mac == de_windows
+    assert [fila.real.numero for fila in de_mac.filas] == [2, 3]
+
+
+def test_leer_archivo_csv_de_mac_elige_el_separador_por_el_encabezado() -> None:
+    # Arrange: punto y coma, y en todo el archivo hay más comas que puntos y comas
+    descripcion = ", ".join(f"servicio {numero}" for numero in range(1, 15))
+    lineas = (ENCABEZADO.replace(",", ";"), f"P-001;2027-03-10;{descripcion};5201;CC-1910;10.00;0")
+    # Act
+    fila = leer_archivo("real.csv", "".join(f"{linea}\r" for linea in lineas).encode()).filas[0]
+    # Assert
+    assert fila.descripcion == descripcion
+
+
 @pytest.mark.parametrize(
     ("debe", "haber", "esperado"),
     [("", "1000.00", ("0", "1000.00")), ("1000.00", "", ("1000.00", "0")), ("", "", ("0", "0"))],
@@ -170,6 +195,12 @@ def test_leer_archivo_sin_columnas_obligatorias_lanza_error() -> None:
         ("real.pdf", b"%PDF", "El archivo tiene que ser CSV o XLSX"),
         # 0x81 no es un carácter ni en UTF-8 ni en Windows-1252
         ("real.csv", b"comprobante,fecha\nP-001,\x81", "en UTF-8 o en Windows-1252"),
+        # El lector de CSV de Python no lee una celda de más de 128 KB (decisión 77)
+        (
+            "real.csv",
+            _csv(f"P-001,2027-03-10,{'x' * 200_000},5201,CC-1910,10.00,0.00"),
+            "No se pudo leer el archivo CSV",
+        ),
         ("real.xlsx", b"no es un excel", "No se pudo abrir el archivo XLSX"),
         ("real.csv", b"", "El archivo está vacío"),
     ],

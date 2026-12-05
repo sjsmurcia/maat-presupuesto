@@ -81,11 +81,20 @@ def _tabla(nombre: str, contenido: bytes) -> list[tuple[Celda, ...]]:
 
 
 def _filas_del_csv(contenido: bytes) -> list[tuple[Celda, ...]]:
-    texto = _decodificar(contenido)
-    primera = texto.split("\n", 1)[0]
+    # Con newline="" la línea termina en \n, en \r\n o solo en \r, como el CSV de Mac.
+    lineas = io.StringIO(_decodificar(contenido), newline="")
+    primera = lineas.readline()
+    lineas.seek(0)
     # Excel en español separa con punto y coma; si no, con coma.
     separador = ";" if primera.count(";") > primera.count(",") else ","
-    return [tuple(fila) for fila in csv.reader(io.StringIO(texto), delimiter=separador)]
+    try:
+        return [tuple(fila) for fila in csv.reader(lineas, delimiter=separador)]
+    except csv.Error as error:
+        # csv.Error no trae un código: el límite de la celda se reconoce por su texto.
+        if "field limit" not in str(error):
+            raise
+        mensaje = "No se pudo leer el archivo CSV"
+        raise ValueError(mensaje) from error
 
 
 def _decodificar(contenido: bytes) -> str:
