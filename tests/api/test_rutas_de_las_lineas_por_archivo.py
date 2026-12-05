@@ -13,12 +13,14 @@ from sqlalchemy import Engine, text
 
 from backend.archivo_del_presupuesto import COLUMNAS
 from tests.api.datos_de_prueba import (
+    ADMINISTRACION,
     ANALISTA,
     EMPRESA_C,
     EMPRESA_D,
     RESPONSABLE,
     encabezado_de,
     ejecutar_sql,
+    sembrar_un_responsable_en_c,
 )
 
 TI = uuid.UUID("00000000-0000-0000-0000-0000000000c1")
@@ -230,10 +232,10 @@ def _sembrar_2026(motor: Engine, estado: str, *lineas: tuple[str, uuid.UUID]) ->
     )
 
 
-def _plantilla(cliente: TestClient) -> Response:
+def _plantilla(cliente: TestClient, usuario: uuid.UUID = ANALISTA) -> Response:
     return cliente.get(
         f"/api/empresas/{EMPRESA_C}/ejercicios/2027/lineas/plantilla",
-        headers=encabezado_de(ANALISTA),
+        headers=encabezado_de(usuario),
     )
 
 
@@ -275,6 +277,19 @@ def test_descargar_plantilla_de_un_usuario_con_areas_trae_solo_las_suyas(
     filas = _filas_de(_plantilla(con_borrador))
     # Assert
     assert [fila[1] for fila in filas[1:]] == ["Nube"]
+
+
+def test_descargar_plantilla_con_solo_ver_el_presupuesto_trae_sus_areas(
+    con_borrador: TestClient, motor: Engine
+) -> None:
+    # Arrange: el responsable tiene presupuesto.ver y sus áreas (decisiones 35, 52 y 67)
+    sembrar_un_responsable_en_c(motor)
+    _sembrar_2026(motor, "APROBADO", ("Nube", TI), ("Papelería", ADMINISTRACION))
+    # Act
+    respuesta = _plantilla(con_borrador, usuario=RESPONSABLE)
+    # Assert
+    assert respuesta.status_code == 200
+    assert [fila[1] for fila in _filas_de(respuesta)[1:]] == ["Papelería"]
 
 
 def test_descargar_plantilla_llena_y_subirla_tal_cual_entra(

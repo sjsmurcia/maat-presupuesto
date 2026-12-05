@@ -24,6 +24,7 @@ from backend.cargas_del_real import (
 from backend.db.modelos import Area, Centro, Ejercicio, Linea, Monto
 from backend.ejercicios import (
     PresupuestoEditar,
+    PresupuestoVer,
     buscar_ejercicio,
     ejercicio_anterior_aprobado,
     exigir_borrador,
@@ -55,9 +56,12 @@ rutas_de_las_lineas_por_archivo = APIRouter(
 
 @rutas_de_las_lineas_por_archivo.get("/plantilla")
 def descargar_plantilla(
-    empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: PresupuestoEditar
+    empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: PresupuestoVer
 ) -> Response:
-    """Trae llenas las líneas del año anterior aprobado de las áreas del usuario (36 y 67)."""
+    """Trae llenas las líneas del año anterior aprobado de las áreas del usuario (36 y 67).
+
+    Basta con ver el presupuesto: cada área prepara su archivo con ella (decisión 35).
+    """
     buscar_ejercicio(sesion, empresa_id, anio)
     anterior = ejercicio_anterior_aprobado(sesion, empresa_id, anio)
     filas = [] if anterior is None else _filas_del_anterior(sesion, anterior, usuario)
