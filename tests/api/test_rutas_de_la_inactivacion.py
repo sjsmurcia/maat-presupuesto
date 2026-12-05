@@ -67,6 +67,33 @@ def _crear_regla(cliente: TestClient, mes_desde: int, receptor: str) -> None:
     assert respuesta.status_code == 201
 
 
+def _crear_base(cliente: TestClient, vigencias: dict[int, list[str]]) -> str:
+    """La base «Empleados» de 2027 con sus centros desde cada mes."""
+    encabezado = encabezado_de(ANALISTA)
+    base = cliente.post(f"{RUTA_C}/bases", json={"nombre": "Empleados"}, headers=encabezado)
+    for mes_desde, centros in vigencias.items():
+        valores = [{"destino": centro, "valor": "3"} for centro in centros]
+        vigencia = {"mes_desde": mes_desde, "valores": valores}
+        ruta = f"{RUTA_C}/ejercicios/2027/bases/{base.json()['id']}/vigencias"
+        assert cliente.post(ruta, json=vigencia, headers=encabezado).status_code == 201
+    return base.json()["id"]
+
+
+def _crear_regla_por_la_base(
+    cliente: TestClient, base_id: str, destinos: list[str] | None = None
+) -> None:
+    """Sin destinos, por toda la base; con destinos, solo por esos (decisión 80)."""
+    pedazo = {
+        "porcentaje": "100", "base_id": base_id, "toda_la_base": destinos is None,
+        "destinos": destinos or [],
+    }
+    regla = {"generico": "CC-1910", "cuenta": "5204", "mes_desde": 1, "pedazos": [pedazo]}
+    respuesta = cliente.post(
+        f"{RUTA_C}/ejercicios/2027/reglas", json=regla, headers=encabezado_de(ANALISTA)
+    )
+    assert respuesta.status_code == 201
+
+
 def _agregar_linea_de_la_nube(motor: Engine) -> None:
     ejecutar_sql(
         motor,
@@ -134,6 +161,63 @@ def test_inactivar_centro_en_una_regla_por_aplicar_devuelve_409_y_la_nombra(
     respuesta = _inactivar(con_catalogo, f"centros/{codigo}")
     # Assert: se corrige antes con una versión nueva sin él (decisiones 86 y 124)
     mensaje = f"El centro {codigo} sigue en la regla de CC-1910 en 5204 desde 1/2027"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_inactivar_centro_que_recibe_por_toda_la_base_devuelve_409_y_nombra_la_base(
+    con_catalogo: TestClient,
+) -> None:
+    # Arrange
+    _crear_regla_por_la_base(con_catalogo, _crear_base(con_catalogo, {1: ["CC-1700"]}))
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1700")
+    # Assert: con toda la base recibe sin estar escrito en la regla (decisión 80)
+    mensaje = (
+        "El centro CC-1700 sigue en la regla de CC-1910 en 5204 desde 1/2027"
+        " por la base «Empleados»"
+    )
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_inactivar_centro_que_solo_estaba_en_la_base_de_meses_cerrados_lo_deja_inactivo(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: desde abril la base ya no lo tiene, y enero a marzo están cerrados
+    base = _crear_base(con_catalogo, {1: ["CC-1700"], 4: ["CC-1600"]})
+    _crear_regla_por_la_base(con_catalogo, base)
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1700")
+    # Assert: la versión de enero de la base ya no se aplica (decisiones 21 y 124)
+    assert respuesta.status_code == 200
+
+
+def test_inactivar_centro_de_una_base_que_la_regla_usa_con_otros_destinos_lo_deja_inactivo(
+    con_catalogo: TestClient,
+) -> None:
+    # Arrange: la regla reparte solo a CC-1600, aunque la base también tenga a CC-1700
+    base = _crear_base(con_catalogo, {1: ["CC-1600", "CC-1700"]})
+    _crear_regla_por_la_base(con_catalogo, base, destinos=["CC-1600"])
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1700")
+    # Assert: con algunos destinos, uno nuevo de la base no recibe (decisión 80)
+    assert respuesta.status_code == 200
+
+
+def test_inactivar_centro_con_sub_centros_activos_devuelve_409_y_los_nombra(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    ejecutar_sql(
+        motor,
+        "UPDATE centros SET codigo_superior = 'CC-1600'"
+        " WHERE empresa_id = :c AND codigo = 'CC-1700'",
+        c=EMPRESA_C,
+    )
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1600")
+    # Assert: el árbol se cierra de abajo hacia arriba (decisión 123)
+    mensaje = "El centro CC-1600 todavía tiene los sub-centros activos CC-1700"
     assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
 
 

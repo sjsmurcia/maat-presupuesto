@@ -1,7 +1,7 @@
-"""Cuándo un área o un centro se inactiva sin dejar a medias un cierre (decisiones 123 y 124)."""
+"""Cuándo un área, un centro o una cuenta se inactiva sin dejar a medias un cierre (123 y 124)."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from presupuesto.catalogos import AreaDelCatalogo, CentroDelCatalogo
 
@@ -13,6 +13,14 @@ class VersionDeRegla:
     cuenta: str
     mes_desde: int
     receptores: frozenset[str]  # los centros de sus montos fijos, de sus pedazos y sus destinos
+    # los centros que reciben por «toda la base», con el nombre de esa base (80)
+    por_base: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class CuentaConSuperior:
+    superior: str | None  # el código de su cuenta superior
+    esta_activa: bool
 
 
 @dataclass(frozen=True)
@@ -35,10 +43,24 @@ def validar_inactivacion_del_area(
 
 
 def validar_inactivacion_del_centro(
-    codigo: str, reglas: Sequence[VersionDeRegla], lineas: Sequence[LineaConGenerico]
+    codigo: str,
+    centros: Mapping[str, CentroDelCatalogo],
+    reglas: Sequence[VersionDeRegla],
+    lineas: Sequence[LineaConGenerico],
 ) -> None:
-    """Lanza ValueError si el centro está en una regla o es el genérico de una línea, y las nombra.
+    """Lanza ValueError si el centro tiene sub-centros activos o está en una regla o una línea.
 
-    Recibe las versiones por aplicar y las líneas de los ejercicios con algún mes abierto (124).
+    Recibe las versiones por aplicar y las líneas con algún mes abierto (124); quien recibe
+    por toda la base está en la regla (80). El rechazo nombra lo que lo detiene.
+    """
+    raise NotImplementedError
+
+
+def validar_inactivacion_de_la_cuenta(
+    codigo: str, cuentas: Mapping[str, CuentaConSuperior]
+) -> None:
+    """Lanza ValueError si la cuenta todavía tiene cuentas activas debajo, y las nombra.
+
+    Sus líneas se quedan, como las de un área inactiva (58 y 123).
     """
     raise NotImplementedError

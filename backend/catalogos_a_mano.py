@@ -15,15 +15,19 @@ from backend.centros import centro_a_json
 from backend.centros_por_archivo import centros_del_catalogo
 from backend.db.modelos import Area, Centro
 from backend.errores import ErrorDeLaApi
-from backend.inactivacion import reglas_por_aplicar
-from presupuesto.cambio_de_centro import CambioDeCentro, validar_cambio_de_centro
+from backend.inactivacion import lineas_del_generico, reglas_por_aplicar
+from presupuesto.cambio_de_centro import (
+    CambioDeCentro,
+    validar_cambio_de_centro,
+    validar_cambio_de_tipo,
+)
 from presupuesto.catalogos import (
     FilaDeArea,
     FilaDeCentro,
     buscar_errores_de_areas,
     buscar_errores_de_centros,
 )
-from presupuesto.clasificacion import TipoCeco, clasificar_movimiento
+from presupuesto.clasificacion import TipoCeco
 from presupuesto.real import ErrorDeFila
 
 Codigo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
@@ -146,12 +150,14 @@ def cambiar_centro(
 def _validar_el_cambio(
     sesion: Session, empresa_id: uuid.UUID, codigo: str, cambio: CambioDeCentro, tipo: TipoCeco
 ) -> None:
-    """El área y el superior, contra el catálogo (125); el tipo, contra sus reglas (12)."""
-    tiene_regla = any(regla.generico == codigo for regla in reglas_por_aplicar(sesion, empresa_id))
+    """El área y el superior, contra el catálogo (125); el tipo, contra sus reglas y líneas."""
     areas = areas_del_catalogo(sesion, empresa_id)
+    centros = centros_del_catalogo(sesion, empresa_id)
+    reglas = reglas_por_aplicar(sesion, empresa_id)
+    lineas = lineas_del_generico(sesion, empresa_id, codigo)
     try:
-        validar_cambio_de_centro(codigo, cambio, centros_del_catalogo(sesion, empresa_id), areas)
-        clasificar_movimiento(tipo, tiene_regla)
+        validar_cambio_de_centro(codigo, cambio, centros, areas)
+        validar_cambio_de_tipo(codigo, tipo, reglas, lineas)
     except ValueError as error:
         raise ErrorDeLaApi(422, str(error)) from error
 
