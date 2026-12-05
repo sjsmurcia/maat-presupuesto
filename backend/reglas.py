@@ -78,7 +78,7 @@ def listar_reglas(
         .order_by(Regla.generico, Regla.cuenta, Regla.mes_desde, Regla.creada_en.desc())
     )
     filas = sesion.execute(consulta).all()
-    fijos, pedazos, destinos = _partes(sesion, [regla.id for regla, _ in filas])
+    fijos, pedazos, destinos = partes_de_las_reglas(sesion, [regla.id for regla, _ in filas])
     visibles = centros_visibles(sesion, usuario, empresa_id)
     por_base = centros_por_base(sesion, ejercicio)
     reglas: list[dict[str, Any]] = []
@@ -105,7 +105,7 @@ def _centros_que_reciben(
     return centros
 
 
-def _partes(sesion: Session, ids: list[uuid.UUID]) -> tuple[
+def partes_de_las_reglas(sesion: Session, ids: list[uuid.UUID]) -> tuple[
     dict[uuid.UUID, list[FijoDeRegla]], dict[uuid.UUID, list[PedazoDeRegla]],
     dict[uuid.UUID, list[str]],
 ]:
@@ -120,12 +120,12 @@ def _partes(sesion: Session, ids: list[uuid.UUID]) -> tuple[
     destinos: dict[uuid.UUID, list[str]] = {}
     for destino in sesion.scalars(consulta):
         destinos.setdefault(destino.pedazo_id, []).append(destino.centro)
-    por_regla = _agrupar(pedazos, lambda pedazo: pedazo.regla_id)
-    return _agrupar(fijos, lambda fijo: fijo.regla_id), por_regla, destinos
+    por_regla = agrupar(pedazos, lambda pedazo: pedazo.regla_id)
+    return agrupar(fijos, lambda fijo: fijo.regla_id), por_regla, destinos
 
 
-def _agrupar[T](filas: Iterable[T], llave: Callable[[T], uuid.UUID]) -> dict[uuid.UUID, list[T]]:
-    grupos: dict[uuid.UUID, list[T]] = {}
+def agrupar[T, K](filas: Iterable[T], llave: Callable[[T], K]) -> dict[K, list[T]]:
+    grupos: dict[K, list[T]] = {}
     for fila in filas:
         grupos.setdefault(llave(fila), []).append(fila)
     return grupos
