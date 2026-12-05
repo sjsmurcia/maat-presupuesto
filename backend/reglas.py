@@ -1,7 +1,7 @@
 """Las reglas de distribución: un genérico y una cuenta, por versiones (42, 43 y 79)."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -14,7 +14,10 @@ from sqlalchemy.orm import Session
 import presupuesto.distribucion as distribucion
 from backend.auth import UsuarioActual
 from backend.bases import ReglasEditar, centros_activos, error_del_receptor
-from backend.db.modelos import Cuenta, Ejercicio, FijoDeRegla, PedazoDeRegla, Regla, Usuario
+from backend.db.modelos import (
+    BaseDeReparto, Cuenta, DestinoDePedazo, Ejercicio, FijoDeRegla, PedazoDeRegla, Regla,
+    Usuario,
+)
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
 from backend.lineas import dinero_a_texto
@@ -25,6 +28,7 @@ from presupuesto.meses import MESES
 # Los ingresos no se reparten: van a los CeBe (decisión 85).
 SE_REPARTEN = frozenset({Naturaleza.GASTO, Naturaleza.COSTO})
 UNO = Decimal(1)
+UNO_DE_LOS_DOS = "Un pedazo va entero a un centro o se reparte por una base: uno de los dos"
 
 rutas_de_las_reglas = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/reglas")
 
@@ -35,8 +39,13 @@ class FijoNuevo(BaseModel):
 
 
 class PedazoNuevo(BaseModel):
+    """Entero a un centro, o por una base: toda o algunos destinos (decisiones 43 y 80)."""
+
     porcentaje: Decimal
-    centro: str = Field(min_length=1, max_length=30)
+    centro: str | None = Field(default=None, min_length=1, max_length=30)
+    base_id: uuid.UUID | None = None
+    toda_la_base: bool = False
+    destinos: list[str] = []
 
 
 class ReglaNueva(BaseModel):
@@ -54,11 +63,25 @@ def crear_regla(
 ) -> dict[str, Any]:
     """Una versión nueva desde un mes; no toca las de los meses siguientes (decisión 84)."""
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
+    for pedazo in datos.pedazos:
+        _validar_forma(pedazo)
     _validar_referencias(sesion, empresa_id, datos)
     _validar_estructura(datos)
-    regla, fijos, pedazos = _guardar_regla(sesion, ejercicio, datos, usuario)
+    regla, fijos, pedazos, destinos = _guardar_regla(sesion, ejercicio, datos, usuario)
     email = sesion.scalar(select(Usuario.email).where(Usuario.id == usuario))
-    return regla_a_json(regla, email, fijos, pedazos)
+    return regla_a_json(regla, email, fijos, pedazos, destinos)
+
+
+def _validar_forma(pedazo: PedazoNuevo) -> None:
+    if (pedazo.centro is None) == (pedazo.base_id is None):
+        raise ErrorDeLaApi(422, UNO_DE_LOS_DOS)
+    if pedazo.centro is not None and (pedazo.toda_la_base or pedazo.destinos):
+        raise ErrorDeLaApi(422, UNO_DE_LOS_DOS)
+    if pedazo.base_id is not None and pedazo.toda_la_base and pedazo.destinos:
+        raise ErrorDeLaApi(422, "Un pedazo con toda la base no lleva destinos")
+    if pedazo.base_id is not None and not pedazo.toda_la_base and not pedazo.destinos:
+        mensaje = "Un pedazo con algunos destinos de la base necesita al menos uno"
+        raise ErrorDeLaApi(422, mensaje)
 
 
 def _validar_referencias(sesion: Session, empresa_id: uuid.UUID, datos: ReglaNueva) -> None:
@@ -68,11 +91,22 @@ def _validar_referencias(sesion: Session, empresa_id: uuid.UUID, datos: ReglaNue
         mensaje = f"El centro {datos.generico} no es un genérico activo de esta empresa"
         raise ErrorDeLaApi(422, mensaje)
     _validar_cuenta(sesion, empresa_id, datos.cuenta)
-    receptores = [fijo.centro for fijo in datos.fijos] + [p.centro for p in datos.pedazos]
-    for codigo in receptores:
+    for base_id in {p.base_id for p in datos.pedazos if p.base_id is not None}:
+        base = sesion.get(BaseDeReparto, base_id)
+        if base is None or base.empresa_id != empresa_id:
+            raise ErrorDeLaApi(422, f"No existe la base {base_id}")
+    for codigo in _receptores(datos):
         error = error_del_receptor(codigo, centros)
         if error is not None:
             raise ErrorDeLaApi(422, error)
+
+
+def _receptores(datos: ReglaNueva) -> list[str]:
+    """Los centros que reciben: los fijos, los pedazos enteros y los destinos elegidos."""
+    receptores = [fijo.centro for fijo in datos.fijos]
+    for pedazo in datos.pedazos:
+        receptores += [pedazo.centro] if pedazo.centro is not None else pedazo.destinos
+    return receptores
 
 
 def _validar_cuenta(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> None:
@@ -88,8 +122,7 @@ def _validar_estructura(datos: ReglaNueva) -> None:
     """La revisa el dominio, igual que al repartir: la regla vive en un solo lugar."""
     regla = distribucion.Regla(
         pedazos=tuple(
-            distribucion.Pedazo(p.porcentaje, (distribucion.Receptor(p.centro, UNO),))
-            for p in datos.pedazos
+            distribucion.Pedazo(p.porcentaje, _receptores_del_dominio(p)) for p in datos.pedazos
         ),
         fijos=tuple(distribucion.MontoFijo(fijo.centro, fijo.monto) for fijo in datos.fijos),
     )
@@ -99,9 +132,23 @@ def _validar_estructura(datos: ReglaNueva) -> None:
         raise ErrorDeLaApi(422, str(error)) from error
 
 
+def _receptores_del_dominio(pedazo: PedazoNuevo) -> tuple[distribucion.Receptor, ...]:
+    """Cada receptor vale 1: los valores de la base salen de ella al cierre (decisión 44).
+
+    Con toda la base, la base cuenta como un receptor, porque sus destinos pueden cambiar (80).
+    """
+    if pedazo.centro is not None:
+        codigos = [pedazo.centro]
+    elif pedazo.toda_la_base:
+        codigos = [str(pedazo.base_id)]
+    else:
+        codigos = pedazo.destinos
+    return tuple(distribucion.Receptor(codigo, UNO) for codigo in codigos)
+
+
 def _guardar_regla(
     sesion: Session, ejercicio: Ejercicio, datos: ReglaNueva, usuario: uuid.UUID
-) -> tuple[Regla, list[FijoDeRegla], list[PedazoDeRegla]]:
+) -> tuple[Regla, list[FijoDeRegla], list[PedazoDeRegla], dict[uuid.UUID, list[str]]]:
     _reemplazar_la_vigente(sesion, ejercicio, datos)
     regla = Regla(
         empresa_id=ejercicio.empresa_id, ejercicio_id=ejercicio.id, generico=datos.generico,
@@ -113,17 +160,33 @@ def _guardar_regla(
         FijoDeRegla(regla_id=regla.id, centro=f.centro, empresa_id=regla.empresa_id, monto=f.monto)
         for f in datos.fijos
     ]
+    sesion.add_all(fijos)
+    pedazos, destinos = _guardar_pedazos(sesion, regla, datos.pedazos)
+    sesion.refresh(regla)  # la fecha de creación sale de la base
+    return regla, fijos, pedazos, destinos
+
+
+def _guardar_pedazos(
+    sesion: Session, regla: Regla, nuevos: Sequence[PedazoNuevo]
+) -> tuple[list[PedazoDeRegla], dict[uuid.UUID, list[str]]]:
     pedazos = [
         PedazoDeRegla(
             empresa_id=regla.empresa_id, regla_id=regla.id, orden=orden,
-            porcentaje=pedazo.porcentaje, centro=pedazo.centro,
+            porcentaje=nuevo.porcentaje, centro=nuevo.centro, base_id=nuevo.base_id,
+            toda_la_base=nuevo.toda_la_base if nuevo.base_id is not None else None,
         )
-        for orden, pedazo in enumerate(datos.pedazos, start=1)
+        for orden, nuevo in enumerate(nuevos, start=1)
     ]
-    sesion.add_all([*fijos, *pedazos])
+    sesion.add_all(pedazos)
     sesion.flush()
-    sesion.refresh(regla)  # la fecha de creación sale de la base
-    return regla, fijos, pedazos
+    destinos = {pedazo.id: sorted(nuevo.destinos) for pedazo, nuevo in zip(pedazos, nuevos)}
+    sesion.add_all(
+        DestinoDePedazo(pedazo_id=pedazo_id, centro=centro, empresa_id=regla.empresa_id)
+        for pedazo_id, centros in destinos.items()
+        for centro in centros
+    )
+    sesion.flush()
+    return pedazos, destinos
 
 
 def _reemplazar_la_vigente(sesion: Session, ejercicio: Ejercicio, datos: ReglaNueva) -> None:
@@ -142,7 +205,7 @@ def _reemplazar_la_vigente(sesion: Session, ejercicio: Ejercicio, datos: ReglaNu
 
 def regla_a_json(
     regla: Regla, creada_por: str | None, fijos: Sequence[FijoDeRegla],
-    pedazos: Sequence[PedazoDeRegla],
+    pedazos: Sequence[PedazoDeRegla], destinos: Mapping[uuid.UUID, list[str]],
 ) -> dict[str, Any]:
     reemplazada = regla.reemplazada_en
     return {
@@ -158,7 +221,18 @@ def regla_a_json(
             for fijo in sorted(fijos, key=lambda fijo: fijo.centro)
         ],
         "pedazos": [
-            {"porcentaje": f"{pedazo.porcentaje:f}", "centro": pedazo.centro}
+            _pedazo_a_json(pedazo, destinos.get(pedazo.id, []))
             for pedazo in sorted(pedazos, key=lambda pedazo: pedazo.orden)
         ],
+    }
+
+
+def _pedazo_a_json(pedazo: PedazoDeRegla, destinos: list[str]) -> dict[str, Any]:
+    """Como llegó: el centro, o la base con toda la base o sus destinos."""
+    porcentaje = f"{pedazo.porcentaje:f}"
+    if pedazo.centro is not None:
+        return {"porcentaje": porcentaje, "centro": pedazo.centro}
+    return {
+        "porcentaje": porcentaje, "base_id": str(pedazo.base_id),
+        "toda_la_base": pedazo.toda_la_base, "destinos": destinos,
     }
