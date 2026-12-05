@@ -334,6 +334,10 @@ def test_cargar_la_base_con_un_error_devuelve_422_y_no_guarda_nada(
         (b"destino\nCC-1600\n", 422, "Al archivo le faltan las columnas: valor"),
         (b"destino,valor\n", 422, "La base necesita al menos un valor"),
         (
+            b"destino,valor\nCC-1600,0\nCC-1700,0\n", 422,
+            "Los valores de la base no pueden ser todos cero",  # decisión 89
+        ),
+        (
             b"x" * (4 * 1024 * 1024 + 1), 413,
             "El archivo pesa más de 4 MB, que es lo máximo que se puede subir",
         ),

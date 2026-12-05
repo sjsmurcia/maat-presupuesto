@@ -13,11 +13,13 @@ from backend.archivo_de_la_base import leer_base
 from backend.auth import UsuarioActual
 from backend.bases import (
     SIN_VALORES,
+    TODOS_CERO,
     ReglasEditar,
     buscar_base,
     centros_activos,
     errores_de_los_valores,
     guardar_vigencia,
+    son_todos_cero,
     valores_a_json,
     vigencia_creada,
 )
@@ -82,4 +84,6 @@ def _leer_la_base(sesion: Session, empresa_id: uuid.UUID, archivo: UploadFile) -
         for posicion, mensaje in errores_de_los_valores(valores, centros)
     ]
     juntos = sorted((*errores, *de_los_destinos), key=lambda error: error.fila)
+    if not juntos and son_todos_cero(valores):
+        raise ErrorDeLaApi(422, TODOS_CERO)
     return BaseDelArchivo(valores, tuple(juntos))
