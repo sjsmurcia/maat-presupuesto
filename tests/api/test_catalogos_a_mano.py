@@ -157,6 +157,27 @@ def test_agregar_centro_que_no_puede_entrar_devuelve_422(
     assert subcadena in respuesta.json()["mensaje"]
 
 
+@pytest.mark.parametrize(
+    ("cambios", "mensaje"),
+    [
+        ({"area_id": str(NOMINA)}, "El área NOM está inactiva"),
+        ({"codigo_superior": "CC-1600"}, "El centro superior CC-1600 está inactivo"),
+    ],
+)
+def test_agregar_centro_en_lo_inactivo_devuelve_422(
+    con_catalogo: TestClient, motor: Engine, cambios: dict[str, str], mensaje: str
+) -> None:
+    # Arrange: Nómina y CC-1600 quedan inactivos
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE id = :nom", nom=NOMINA)
+    ejecutar_sql(motor, "UPDATE centros SET activo = false WHERE empresa_id = :c", c=EMPRESA_C)
+    # Act
+    cuerpo = {"codigo": "CC-1610", "nombre": "Nómina", "tipo": "ESPECIFICO",
+              "area_id": str(ADMINISTRACION), **cambios}
+    respuesta = _enviar(con_catalogo, "POST", f"{RUTA_C}/centros", cuerpo)
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
 def test_renombrar_centro_cambia_el_nombre_y_nada_mas(con_catalogo: TestClient) -> None:
     # Act
     ruta = f"{RUTA_C}/centros/CC-1600"
