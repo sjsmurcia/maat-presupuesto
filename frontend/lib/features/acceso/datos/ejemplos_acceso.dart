@@ -9,6 +9,7 @@ const ejemplosAcceso = <String, Object?>{
     'token_type': 'bearer',
     'expires_in': 900,
   },
+  '/auth/logout': null,
   '/empresas': [
     {
       'id': idEmpresaDemo,

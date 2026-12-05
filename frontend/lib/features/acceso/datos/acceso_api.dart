@@ -29,6 +29,11 @@ class AccesoApi {
     return json['access_token']! as String;
   }
 
+  /// Revoca la sesión y borra la cookie del refresco (D54).
+  Future<void> cerrarSesion() async {
+    await _cliente.enviar('/auth/logout');
+  }
+
   /// Las empresas a las que el usuario tiene acceso: la base no deja ver
   /// otras (D24).
   Future<List<EmpresaConAcceso>> listarEmpresas() async {
