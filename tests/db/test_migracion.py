@@ -13,6 +13,7 @@ TABLAS = {
     "ejercicios", "lineas", "montos", "periodos", "cargas", "movimientos_reales",
     "bases", "bases_vigencias", "bases_valores",
     "reglas", "reglas_fijos", "reglas_pedazos", "reglas_destinos",
+    "cierres", "cierres_foto",
 }
 
 

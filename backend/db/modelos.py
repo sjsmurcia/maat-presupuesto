@@ -28,6 +28,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 NATURALEZAS = ("ACTIVO", "PASIVO", "PATRIMONIO", "INGRESO", "COSTO", "GASTO")
 TIPOS_DE_CENTRO = ("ESPECIFICO", "GENERICO", "INSTITUCIONAL", "CEBE")
 ESTADOS_DEL_EJERCICIO = ("BORRADOR", "APROBADO")
+DESTINOS = ("DIRECTO", "DISTRIBUIDO", "CENTRALIZADO")  # los de presupuesto.clasificacion
+# Por qué un genérico se quedó con su monto (decisiones 12, 45 y 82).
+MOTIVOS = ("SIN_REGLA", "NO_ALCANZA_PARA_LOS_FIJOS", "BASE_SIN_VALORES")
 UUID_NUEVO = text("gen_random_uuid()")
 
 
@@ -504,3 +507,70 @@ class DestinoDePedazo(Base):
     pedazo_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     centro: Mapped[str] = mapped_column(String(30), primary_key=True)
     empresa_id: Mapped[uuid.UUID]
+
+
+class Cierre(Base):
+    """Un mes cerrado: se cierra una vez, en orden, y no se reabre (decisiones 21 y 46)."""
+
+    __tablename__ = "cierres"
+    __table_args__ = (
+        UniqueConstraint("ejercicio_id", "mes"),
+        UniqueConstraint("empresa_id", "id"),
+        ForeignKeyConstraint(
+            ["empresa_id", "ejercicio_id"], ["ejercicios.empresa_id", "ejercicios.id"]
+        ),
+        CheckConstraint("mes BETWEEN 1 AND 12", name="ck_cierres_mes"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    ejercicio_id: Mapped[uuid.UUID]
+    mes: Mapped[int] = mapped_column(SmallInteger)
+    cerrado_por: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuarios.id"))
+    cerrado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+
+
+class FotoDelCierre(Base):
+    """Una fila de la foto del cierre: lo que le tocó de una cuenta a un centro o a un área.
+
+    Guarda el área del centro ese día, para que un cambio después no reescriba el mes (99).
+    """
+
+    __tablename__ = "cierres_foto"
+    __table_args__ = (
+        # un centro recibe la misma cuenta de dos genéricos: cada origen es su fila
+        UniqueConstraint(
+            "cierre_id", "cuenta", "area_id", "centro", "origen", "motivo",
+            name="uq_cierres_foto_fila", postgresql_nulls_not_distinct=True,
+        ),
+        ForeignKeyConstraint(["empresa_id", "cierre_id"], ["cierres.empresa_id", "cierres.id"]),
+        ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
+        ForeignKeyConstraint(["empresa_id", "area_id"], ["areas.empresa_id", "areas.id"]),
+        ForeignKeyConstraint(["empresa_id", "centro"], ["centros.empresa_id", "centros.codigo"]),
+        ForeignKeyConstraint(["empresa_id", "origen"], ["centros.empresa_id", "centros.codigo"]),
+        CheckConstraint(f"destino IN ({_valores_sql(DESTINOS)})", name="ck_cierres_foto_destino"),
+        CheckConstraint(
+            f"motivo IS NULL OR (destino = 'CENTRALIZADO' AND motivo IN ({_valores_sql(MOTIVOS)}))",
+            name="ck_cierres_foto_motivo",
+        ),
+        # sin centro solo va el presupuesto directo, que es del área
+        CheckConstraint(
+            "(centro IS NOT NULL AND origen IS NOT NULL) OR "
+            "(centro IS NULL AND origen IS NULL AND destino = 'DIRECTO' AND real = 0)",
+            name="ck_cierres_foto_centro",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    cierre_id: Mapped[uuid.UUID]
+    cuenta: Mapped[str] = mapped_column(String(30))
+    area_id: Mapped[uuid.UUID]
+    centro: Mapped[str | None] = mapped_column(String(30))
+    origen: Mapped[str | None] = mapped_column(String(30))  # donde cayó lo real, o el genérico
+    destino: Mapped[str] = mapped_column(String(12))
+    motivo: Mapped[str | None] = mapped_column(String(30))
+    presupuesto: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default=text("0"))
+    real: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default=text("0"))
