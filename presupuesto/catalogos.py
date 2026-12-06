@@ -113,8 +113,7 @@ def buscar_errores_de_centros(
 
     Un centro inactivo sigue ocupando su código; lo inactivo no recibe centros nuevos (120).
     """
-    activos = frozenset(codigo for codigo, centro in existentes.items() if centro.esta_activo)
-    arbol = _arbol(filas, existentes, activos, _CENTRO)
+    arbol = _arbol(filas, existentes, _centros_activos(existentes), _CENTRO)
     propios = [_error_del_centro(fila, areas) for fila in filas]
     return _juntar(filas, _errores_del_arbol(filas, arbol), propios)
 
@@ -177,7 +176,7 @@ def _error_en_el_arbol(fila: _FilaDelArbol, arbol: _Arbol, vistos: set[str]) -> 
     del_superior = _error_del_superior(fila.superior, arbol)
     if del_superior is not None:
         return del_superior
-    if _esta_en_un_ciclo(fila.codigo, arbol.del_archivo):
+    if esta_en_un_ciclo(fila.codigo, arbol.del_archivo):
         return f"{sujeto} {fila.codigo} forma un ciclo con sus superiores"
     return None
 
@@ -190,7 +189,7 @@ def _error_del_superior(superior: str | None, arbol: _Arbol) -> str | None:
     return f"{arbol.palabras.sujeto} superior {superior} no existe"
 
 
-def _esta_en_un_ciclo(codigo: str, superiores: Mapping[str, str | None]) -> bool:
+def esta_en_un_ciclo(codigo: str, superiores: Mapping[str, str | None]) -> bool:
     """Sube por los superiores hasta la raíz; si vuelve a `codigo`, está en un ciclo."""
     vistos: set[str] = set()
     actual = superiores.get(codigo)
@@ -223,6 +222,18 @@ def _error_del_centro(fila: FilaDeCentro, areas: Mapping[str, AreaDelCatalogo]) 
     if fila.tipo not in _TIPOS:
         return f"El tipo «{fila.tipo}» no existe: va {', '.join(sorted(_TIPOS))}"
     return error_del_area(fila.area, areas)
+
+
+def error_del_centro_superior(
+    superior: str, centros: Mapping[str, CentroDelCatalogo]
+) -> str | None:
+    """Un centro va bajo uno que existe y está activo (decisiones 8 y 120)."""
+    arbol = _Arbol(frozenset(centros), _centros_activos(centros), {}, _CENTRO)
+    return _error_del_superior(superior, arbol)
+
+
+def _centros_activos(centros: Mapping[str, CentroDelCatalogo]) -> frozenset[str]:
+    return frozenset(codigo for codigo, centro in centros.items() if centro.esta_activo)
 
 
 def error_del_area(codigo: str, areas: Mapping[str, AreaDelCatalogo]) -> str | None:
