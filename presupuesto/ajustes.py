@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from presupuesto.cuentas import Naturaleza
+from presupuesto.meses import MESES
 
 LineaYMes = tuple[str, int]  # una línea de detalle en un mes del ejercicio
 
@@ -75,6 +76,40 @@ def validar_ajuste(
     """
     _validar_montos(ajuste)
     _validar_una_sola_naturaleza(ajuste.movimientos, naturalezas)
+    _validar_que_reciben(ajuste.movimientos, inactivas)
+    _validar_meses_abiertos(ajuste.movimientos, ultimo_mes_cerrado)
+    _validar_sin_negativos(ajuste.movimientos, vigente)
+
+
+def _validar_que_reciben(
+    movimientos: Sequence[MovimientoDeAjuste], inactivas: Mapping[str, str]
+) -> None:
+    for movimiento in movimientos:
+        linea = movimiento.linea
+        if movimiento.monto > 0 and linea in inactivas:
+            raise ValueError(
+                f"La línea {linea} puede dar, pero no recibir: {inactivas[linea]} está inactiva"
+            )
+
+
+def _validar_meses_abiertos(
+    movimientos: Sequence[MovimientoDeAjuste], ultimo_mes_cerrado: int
+) -> None:
+    for movimiento in movimientos:
+        if not ultimo_mes_cerrado < movimiento.mes <= MESES:
+            raise ValueError(f"El mes {movimiento.mes} no está abierto")
+
+
+def _validar_sin_negativos(
+    movimientos: Sequence[MovimientoDeAjuste], vigente: Mapping[LineaYMes, Decimal]
+) -> None:
+    cambios: dict[LineaYMes, Decimal] = {}
+    for movimiento in movimientos:
+        clave = (movimiento.linea, movimiento.mes)
+        cambios[clave] = cambios.get(clave, Decimal("0.00")) + movimiento.monto
+    for (linea, mes), cambio in cambios.items():
+        if vigente.get((linea, mes), Decimal("0.00")) + cambio < 0:
+            raise ValueError(f"La línea {linea} quedaría en negativo en el mes {mes}")
 
 
 def _validar_montos(ajuste: Ajuste) -> None:
