@@ -1,7 +1,7 @@
 """Inactivar un área o un centro en vez de borrarlo (decisiones 39, 123 y 124)."""
 
 import uuid
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -13,7 +13,18 @@ from backend.areas import area_a_json
 from backend.catalogos_por_archivo import CatalogoEditar, areas_del_catalogo
 from backend.centros import centro_a_json
 from backend.centros_por_archivo import centros_del_catalogo
-from backend.db.modelos import Area, Centro, Ejercicio, FijoDeRegla, Linea, PedazoDeRegla, Regla
+from backend.bases import valores_por_vigencia
+from backend.db.modelos import (
+    Area,
+    BaseDeReparto,
+    Centro,
+    Ejercicio,
+    FijoDeRegla,
+    Linea,
+    PedazoDeRegla,
+    Regla,
+    VigenciaDeBase,
+)
 from backend.errores import ErrorDeLaApi
 from backend.reglas import agrupar, partes_de_las_reglas
 from presupuesto.inactivacion import (
@@ -26,6 +37,9 @@ from presupuesto.meses import MESES
 from presupuesto.versiones import versiones_por_aplicar
 
 rutas_de_la_inactivacion = APIRouter(prefix="/empresas/{empresa_id}")
+
+# por ejercicio y base: el nombre de la base y los centros de sus versiones por aplicar
+type _BasesPorAplicar = dict[tuple[uuid.UUID, uuid.UUID], tuple[str, frozenset[str]]]
 rutas = rutas_de_la_inactivacion
 
 
@@ -64,29 +78,71 @@ def inactivar_centro(empresa_id: uuid.UUID, codigo: str, sesion: CatalogoEditar)
 
 def reglas_por_aplicar(sesion: Session, empresa_id: uuid.UUID) -> list[VersionDeRegla]:
     """Las versiones vigentes que todavía vale algún mes abierto de cada ejercicio (124)."""
-    abiertos = {
-        ejercicio.id: ejercicio
-        for ejercicio in sesion.scalars(
-            select(Ejercicio).where(
-                Ejercicio.empresa_id == empresa_id, Ejercicio.ultimo_mes_cerrado < MESES
-            )
-        )
-    }
+    abiertos = _ejercicios_abiertos(sesion, empresa_id)
     vigentes = sesion.scalars(
         select(Regla).where(Regla.ejercicio_id.in_(list(abiertos)), Regla.reemplazada_en.is_(None))
     )
-    por_aplicar: list[Regla] = []
-    for grupo in agrupar(vigentes, lambda r: (r.ejercicio_id, r.generico, r.cuenta)).values():
-        ultimo_mes_cerrado = abiertos[grupo[0].ejercicio_id].ultimo_mes_cerrado
-        por_aplicar += versiones_por_aplicar(grupo, ultimo_mes_cerrado)
+    por_aplicar = _por_aplicar(vigentes, lambda r: (r.ejercicio_id, r.generico, r.cuenta), abiertos)
     fijos, pedazos, destinos = partes_de_las_reglas(sesion, [regla.id for regla in por_aplicar])
+    bases = _centros_de_las_bases(sesion, abiertos)
     return [
         VersionDeRegla(
             abiertos[regla.ejercicio_id].anio, regla.generico, regla.cuenta, regla.mes_desde,
             _receptores(fijos.get(regla.id, []), pedazos.get(regla.id, []), destinos),
+            _por_base(pedazos.get(regla.id, []), regla.ejercicio_id, bases),
         )
         for regla in sorted(por_aplicar, key=lambda r: (r.generico, r.cuenta, r.mes_desde))
     ]
+
+
+def _ejercicios_abiertos(sesion: Session, empresa_id: uuid.UUID) -> dict[uuid.UUID, Ejercicio]:
+    consulta = select(Ejercicio).where(
+        Ejercicio.empresa_id == empresa_id, Ejercicio.ultimo_mes_cerrado < MESES
+    )
+    return {ejercicio.id: ejercicio for ejercicio in sesion.scalars(consulta)}
+
+
+def _por_aplicar[V: (Regla, VigenciaDeBase)](
+    vigentes: Iterable[V], llave: Callable[[V], object], abiertos: Mapping[uuid.UUID, Ejercicio]
+) -> list[V]:
+    """Las vigentes de cada grupo que todavía vale algún mes abierto de su ejercicio."""
+    por_aplicar: list[V] = []
+    for grupo in agrupar(vigentes, llave).values():
+        ejercicio = abiertos[grupo[0].ejercicio_id]
+        por_aplicar += versiones_por_aplicar(grupo, ejercicio.ultimo_mes_cerrado)
+    return por_aplicar
+
+
+def _centros_de_las_bases(
+    sesion: Session, abiertos: Mapping[uuid.UUID, Ejercicio]
+) -> _BasesPorAplicar:
+    """El nombre de cada base y sus centros por aplicar en cada ejercicio, aun en cero (80 y 92)."""
+    consulta = (
+        select(VigenciaDeBase, BaseDeReparto.nombre)
+        .join(BaseDeReparto, BaseDeReparto.id == VigenciaDeBase.base_id)
+        .where(
+            VigenciaDeBase.ejercicio_id.in_(list(abiertos)), VigenciaDeBase.reemplazada_en.is_(None)
+        )
+    )
+    filas = sesion.execute(consulta).all()
+    nombres = {vigencia.base_id: nombre for vigencia, nombre in filas}
+    por_aplicar = _por_aplicar(
+        [vigencia for vigencia, _ in filas], lambda v: (v.ejercicio_id, v.base_id), abiertos
+    )
+    valores = valores_por_vigencia(sesion, [vigencia.id for vigencia in por_aplicar])
+    centros: dict[tuple[uuid.UUID, uuid.UUID], set[str]] = {}
+    for vigencia in por_aplicar:
+        de_la_base = centros.setdefault((vigencia.ejercicio_id, vigencia.base_id), set())
+        de_la_base.update(centro for centro, _ in valores.get(vigencia.id, []))
+    return {llave: (nombres[llave[1]], frozenset(de_base)) for llave, de_base in centros.items()}
+
+
+def _por_base(
+    pedazos: Sequence[PedazoDeRegla], ejercicio_id: uuid.UUID, bases: _BasesPorAplicar
+) -> dict[str, frozenset[str]]:
+    """Los centros de cada base que un pedazo usa completa, por su nombre (80)."""
+    llaves = [(ejercicio_id, pedazo.base_id) for pedazo in pedazos if pedazo.toda_la_base]
+    return dict(bases[llave] for llave in llaves if llave in bases)
 
 
 def _receptores(
