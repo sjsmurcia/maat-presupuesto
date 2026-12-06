@@ -9,47 +9,8 @@ const _ventas = 'a0000000-0000-0000-0000-000000000005';
 /// Las respuestas de ejemplo del cierre para `MP_CLIENTE=falso`, con datos
 /// ficticios de la empresa demo: octubre abierto y septiembre cerrado. Los
 /// widget tests las usan, así que sus montos son los que esperan.
-///
-/// Las áreas son las de los ejemplos de centros, iguales a la semilla de la
-/// demo (`scripts/semilla_demo.py`): las dos pantallas leen la misma ruta.
 const ejemplosCierre = <String, Object?>{
-  '$_empresa/areas': [
-    {
-      'id': 'a0000000-0000-0000-0000-000000000001',
-      'codigo': 'ADM',
-      'nombre': 'Administración',
-      'area_superior_id': null,
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000002',
-      'codigo': 'COM',
-      'nombre': 'Comercial',
-      'area_superior_id': null,
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000004',
-      'codigo': 'CON',
-      'nombre': 'Contabilidad',
-      'area_superior_id': 'a0000000-0000-0000-0000-000000000001',
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000003',
-      'codigo': 'TI',
-      'nombre': 'Tecnología',
-      'area_superior_id': null,
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000005',
-      'codigo': 'VTA',
-      'nombre': 'Ventas',
-      'area_superior_id': 'a0000000-0000-0000-0000-000000000002',
-      'activa': true,
-    },
-  ],
+  '$_empresa/areas': areasDemo,
   '$_ejercicio/meses/$mesAbiertoDemo/cierre': {
     'mes': mesAbiertoDemo,
     'cerrado': false,

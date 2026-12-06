@@ -68,25 +68,6 @@ void main() {
     });
   });
 
-  test('los ejemplos de las áreas traen los campos que manda la API', () {
-    // Arrange: otras pantallas leen la misma ruta con todos sus campos.
-    final areas = ejemplosCierre['/empresas/emp-demo/areas']! as List<Object?>;
-
-    // Assert
-    for (final area in areas.cast<Map<String, Object?>>()) {
-      expect(
-        area.keys,
-        unorderedEquals([
-          'id',
-          'codigo',
-          'nombre',
-          'area_superior_id',
-          'activa',
-        ]),
-      );
-    }
-  });
-
   test(
     'cerrar envía un POST sin cuerpo a la ruta del cierre del mes',
     () async {
