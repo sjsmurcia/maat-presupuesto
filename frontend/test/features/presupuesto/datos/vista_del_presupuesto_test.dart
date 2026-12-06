@@ -105,6 +105,36 @@ void main() {
     expect(leidas.first.fila.anterior, isNull);
   });
 
+  test('desdeJson con una línea ajustada lee sus ajustes aprobados con su '
+      'motivo y su vigente', () {
+    // Act
+    final lineas = VistaDelPresupuesto.desdeJson(_vistaDeEjemplo).lineas;
+    final sueldosDeTecnologia = lineas[3];
+
+    // Assert: el traslado de diciembre baja esta línea (D118).
+    expect(sueldosDeTecnologia.ajustes, [
+      (
+        ajusteId: 'aj-1',
+        tipo: 'TRASLADO',
+        motivo: motivoDelTraslado,
+        mes: 12,
+        monto: Decimal.parse('-10000.00'),
+      ),
+    ]);
+    expect(sueldosDeTecnologia.vigente.meses.last, Decimal.parse('210000'));
+    expect(sueldosDeTecnologia.vigente.total, Decimal.parse('1530000'));
+  });
+
+  test('desdeJson con una línea sin ajustes lee su vigente igual al '
+      'original', () {
+    // Act
+    final ventas = VistaDelPresupuesto.desdeJson(_vistaDeEjemplo).lineas.first;
+
+    // Assert
+    expect(ventas.ajustes, isEmpty);
+    expect(ventas.vigente.total, Decimal.parse('5400000'));
+  });
+
   for (final (cuentas, esperado) in [
     (const <Object?>[], true),
     // Una cuenta del año anterior sin líneas este año sale igual (D66).

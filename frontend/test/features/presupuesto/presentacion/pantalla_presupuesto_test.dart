@@ -92,6 +92,22 @@ void main() {
     expect(find.text('Reintentar'), findsOneWidget);
   });
 
+  testWidgets('un fallo al leer las áreas muestra su mensaje y reintentar', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      cambios: {
+        rutaDeLasAreas: const ErrorDeApi(404, 'No existe la empresa emp-demo'),
+      },
+    );
+
+    // Assert
+    expect(find.text('No existe la empresa emp-demo'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
   testWidgets(
     'un fallo de carga se ve enseguida, sin reintentos que lo demoren',
     (

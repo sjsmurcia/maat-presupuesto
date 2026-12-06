@@ -119,12 +119,13 @@ class _Aviso extends StatelessWidget {
 
 /// La cabecera con el estado del ejercicio y la tira de cifras.
 class _Contenido extends StatelessWidget {
-  const _Contenido(this.vista);
+  const _Contenido(this.presupuesto);
 
-  final VistaDelPresupuesto vista;
+  final PresupuestoEnPantalla presupuesto;
 
   @override
   Widget build(BuildContext context) {
+    final vista = presupuesto.vista;
     final titulo = 'Presupuesto ${vista.anio}';
     final chip = MaatChip.conTexto(
       vista.estado,
