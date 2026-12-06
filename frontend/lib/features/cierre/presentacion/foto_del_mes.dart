@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
@@ -6,7 +7,6 @@ import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/features/cierre/aplicacion/vista_del_mes.dart';
 import 'package:maat_presupuesto/features/cierre/datos/foto_del_cierre.dart';
-import 'package:maat_presupuesto/features/cierre/presentacion/nombres_de_mes.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/tabla_de_la_foto.dart';
 
 const _relleno = EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral);

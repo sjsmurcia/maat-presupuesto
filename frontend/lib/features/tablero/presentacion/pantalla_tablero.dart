@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
@@ -12,7 +13,6 @@ import 'package:maat_presupuesto/features/tablero/aplicacion/tablero_provider.da
 import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
 import 'package:maat_presupuesto/features/tablero/datos/tablero_api.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/estados_del_tablero.dart';
-import 'package:maat_presupuesto/features/tablero/presentacion/meses.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/tabla_del_tablero.dart';
 
 const _separacion = 12.0;
@@ -109,7 +109,7 @@ class _Cabecera extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estado = _estadosDelMes[estaCerrado];
-    final mes = '${nombreDelMes(consulta.mes)} ${consulta.anio}'.toUpperCase();
+    final mes = mesYAnio(consulta.mes, consulta.anio).toUpperCase();
     return MaatCabecera(
       titulo: 'Tablero por área',
       estado: estado == null
@@ -127,7 +127,7 @@ class _ConDatos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mes = nombreDelMes(tablero.meses[Rango.mes]!.hasta);
+    final mes = nombreConMayuscula(tablero.meses[Rango.mes]!.hasta);
     return SingleChildScrollView(
       padding: _rellenoDelContenido,
       child: Column(

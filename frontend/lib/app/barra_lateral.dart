@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maat_presupuesto/app/destinos.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
-import 'package:maat_presupuesto/features/acceso/presentacion/ejercicio_en_palabras.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _paddingEmpresa = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
@@ -132,7 +132,7 @@ class _DatosDeLaEmpresa extends StatelessWidget {
           ejercicioActual: final int anio,
           mesAbierto: final int mes,
         ))
-          _MesAbierto(mes: nombrarMes(mes, anio)),
+          _MesAbierto(mes: mesYAnio(mes, anio)),
       ],
     );
   }
