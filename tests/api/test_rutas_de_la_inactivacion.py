@@ -1,7 +1,8 @@
-"""Inactivar un área en vez de borrarla (decisiones 39 y 123)."""
+"""Inactivar un área o un centro en vez de borrarlo (decisiones 39, 123 y 124)."""
 
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +17,7 @@ from tests.api.datos_de_prueba import (
     EMPRESA_D,
     NOMINA,
     RESPONSABLE,
+    cerrar_hasta,
     encabezado_de,
     ejecutar_sql,
 )
@@ -26,7 +28,7 @@ RUTA_C = f"/api/empresas/{EMPRESA_C}"
 
 @pytest.fixture
 def con_catalogo(cliente: TestClient, motor: Engine) -> Iterator[TestClient]:
-    """Administración con Nómina debajo, Soporte sin nada, y sus centros."""
+    """Administración con Nómina debajo, Soporte sin nada, sus centros y el ejercicio 2027."""
     ejecutar_sql(
         motor,
         "INSERT INTO areas (id, empresa_id, codigo, nombre, area_superior_id) VALUES"
@@ -42,6 +44,7 @@ def con_catalogo(cliente: TestClient, motor: Engine) -> Iterator[TestClient]:
         " (:c, 'CC-1700', 'Planillas', 'ESPECIFICO', :nom)",
         c=EMPRESA_C, adm=ADMINISTRACION, nom=NOMINA,
     )
+    ejecutar_sql(motor, "INSERT INTO ejercicios (empresa_id, anio) VALUES (:c, 2027)", c=EMPRESA_C)
     yield cliente
 
 
@@ -50,6 +53,27 @@ def _inactivar(
 ) -> Response:
     return cliente.post(
         f"/api/empresas/{empresa}/{ruta}/inactivar", headers=encabezado_de(usuario)
+    )
+
+
+def _crear_regla(cliente: TestClient, mes_desde: int, receptor: str) -> None:
+    regla: dict[str, Any] = {
+        "generico": "CC-1910", "cuenta": "5204", "mes_desde": mes_desde,
+        "pedazos": [{"porcentaje": "100", "centro": receptor}],
+    }
+    respuesta = cliente.post(
+        f"{RUTA_C}/ejercicios/2027/reglas", json=regla, headers=encabezado_de(ANALISTA)
+    )
+    assert respuesta.status_code == 201
+
+
+def _agregar_linea_de_la_nube(motor: Engine) -> None:
+    ejecutar_sql(
+        motor,
+        "INSERT INTO lineas (empresa_id, ejercicio_id, cuenta, descripcion, area_id, generico)"
+        " SELECT :c, id, '5204', 'Nube', :adm, 'CC-1910' FROM ejercicios"
+        " WHERE empresa_id = :c AND anio = 2027",
+        c=EMPRESA_C, adm=ADMINISTRACION,
     )
 
 
@@ -89,9 +113,96 @@ def test_inactivar_area_de_otra_empresa_devuelve_404(con_catalogo: TestClient) -
     assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
 
 
-def test_inactivar_area_sin_catalogo_editar_devuelve_403(cliente: TestClient) -> None:
+# Centros
+
+
+def test_inactivar_centro_sin_reglas_ni_lineas_lo_deja_inactivo(con_catalogo: TestClient) -> None:
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1700")
+    # Assert
+    assert respuesta.status_code == 200
+    assert (respuesta.json()["codigo"], respuesta.json()["activo"]) == ("CC-1700", False)
+
+
+@pytest.mark.parametrize("codigo", ["CC-1600", "CC-1910"], ids=["receptor", "generico"])
+def test_inactivar_centro_en_una_regla_por_aplicar_devuelve_409_y_la_nombra(
+    con_catalogo: TestClient, codigo: str
+) -> None:
+    # Arrange
+    _crear_regla(con_catalogo, 1, "CC-1600")
+    # Act
+    respuesta = _inactivar(con_catalogo, f"centros/{codigo}")
+    # Assert: se corrige antes con una versión nueva sin él (decisiones 86 y 124)
+    mensaje = f"El centro {codigo} sigue en la regla de CC-1910 en 5204 desde 1/2027"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_inactivar_centro_con_sub_centros_activos_devuelve_409_y_los_nombra(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    ejecutar_sql(
+        motor,
+        "UPDATE centros SET codigo_superior = 'CC-1600'"
+        " WHERE empresa_id = :c AND codigo = 'CC-1700'",
+        c=EMPRESA_C,
+    )
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1600")
+    # Assert: el árbol se cierra de abajo hacia arriba (decisión 123)
+    mensaje = "El centro CC-1600 todavía tiene los sub-centros activos CC-1700"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_inactivar_centro_que_solo_estaba_en_meses_cerrados_lo_deja_inactivo(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: desde abril la regla ya no le reparte, y enero a marzo están cerrados
+    _crear_regla(con_catalogo, 1, "CC-1600")
+    _crear_regla(con_catalogo, 4, "CC-1700")
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1600")
+    # Assert: la versión de enero sigue vigente, pero ya no se aplica (decisiones 21 y 124)
+    assert respuesta.status_code == 200
+
+
+def test_inactivar_centro_generico_de_una_linea_devuelve_409_y_la_nombra(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _agregar_linea_de_la_nube(motor)
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1910")
+    # Assert
+    mensaje = "El centro CC-1910 sigue en la línea «Nube» de 5204 y ADM en 2027"
+    assert (respuesta.status_code, respuesta.json()) == (409, {"mensaje": mensaje})
+
+
+def test_inactivar_centro_generico_de_una_linea_de_un_ejercicio_cerrado_lo_deja_inactivo(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _agregar_linea_de_la_nube(motor)
+    cerrar_hasta(motor, 12)
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-1910")
+    # Assert: los meses cerrados salen de su foto (decisión 21)
+    assert respuesta.status_code == 200
+
+
+def test_inactivar_centro_que_no_existe_devuelve_404(con_catalogo: TestClient) -> None:
+    # Act
+    respuesta = _inactivar(con_catalogo, "centros/CC-9999")
+    # Assert
+    mensaje = "No existe el centro CC-9999"
+    assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
+@pytest.mark.parametrize("ruta", [f"areas/{AREA_D}", "centros/CC-1"])
+def test_inactivar_sin_catalogo_editar_devuelve_403(cliente: TestClient, ruta: str) -> None:
     # Act: el responsable de D solo ve el presupuesto y el tablero (decisión 52)
-    respuesta = _inactivar(cliente, f"areas/{AREA_D}", usuario=RESPONSABLE, empresa=EMPRESA_D)
+    respuesta = _inactivar(cliente, ruta, usuario=RESPONSABLE, empresa=EMPRESA_D)
     # Assert
     mensaje = "Te falta el permiso catalogo.editar en esta empresa"
     assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": mensaje})
