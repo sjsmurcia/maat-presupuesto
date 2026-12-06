@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/arbol/ordenar_en_arbol.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
@@ -7,7 +8,6 @@ import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/features/cuentas/aplicacion/catalogo_de_cuentas.dart';
-import 'package:maat_presupuesto/features/cuentas/aplicacion/ordenar_en_arbol.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
 
 const _sangriaPorNivel = 16.0;
