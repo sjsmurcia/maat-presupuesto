@@ -36,15 +36,39 @@ void main() {
     expect(find.text('3,750.50'), findsOneWidget);
   });
 
-  testWidgets('el origen se nombra solo si el monto llegó de otro centro', (
+  testWidgets('la tabla nombra sus columnas como la API y el lienzo', (
     tester,
   ) async {
     // Act
     await montar(tester, TablaDeLaFoto(foto: _octubre, areas: _areas));
 
-    // Assert: CC-2100 recibió de CC-1900; CC-1920 se quedó en sí mismo.
-    expect(find.text('CC-1900'), findsOneWidget);
-    expect(find.text('CC-1920'), findsOneWidget);
+    // Assert
+    final titulos = [
+      'CUENTA',
+      'DÓNDE CAYÓ',
+      'CENTRO',
+      'ÁREA',
+      'PRESUPUESTO',
+      'REAL DEL MES',
+      'DESTINO',
+    ];
+    final izquierdas = [
+      for (final titulo in titulos) tester.getTopLeft(find.text(titulo)).dx,
+    ];
+    expect(izquierdas, [...izquierdas]..sort());
+    expect(find.text('VIENE DE'), findsNothing);
+  });
+
+  testWidgets('cada fila pone su origen bajo DÓNDE CAYÓ y su centro bajo '
+      'CENTRO', (tester) async {
+    // Act
+    await montar(tester, TablaDeLaFoto(foto: _octubre, areas: _areas));
+
+    // Assert: el monto cayó en CC-1900 y CC-1900 lo repartió a CC-2100.
+    double izquierda(String texto) => tester.getTopLeft(find.text(texto)).dx;
+    expect(izquierda('CC-1900'), izquierda('DÓNDE CAYÓ'));
+    expect(izquierda('CC-2100'), izquierda('CENTRO'));
+    expect(izquierda('Ventas'), izquierda('ÁREA'));
   });
 
   testWidgets('un área sin nombre se muestra con su id', (tester) async {
