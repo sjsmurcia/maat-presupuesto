@@ -86,7 +86,12 @@ def validar_inactivacion_de_la_cuenta(
 
     Sus líneas se quedan, como las de un área inactiva (58 y 123).
     """
-    raise NotImplementedError
+    debajo = sorted(
+        c for c, cuenta in cuentas.items() if cuenta.superior == codigo and cuenta.esta_activa
+    )
+    motivos = _juntar_motivos(("todavía tiene debajo las cuentas activas", debajo, ", "))
+    if motivos:
+        raise ValueError(f"La cuenta {codigo} {motivos}")
 
 
 def _juntar_motivos(*motivos: tuple[str, Sequence[str], str]) -> str:
