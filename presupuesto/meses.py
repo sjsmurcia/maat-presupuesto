@@ -8,18 +8,8 @@ from presupuesto.dominio import repartir_por_pesos
 
 MESES = 12
 NOMBRES_DE_LOS_MESES = (
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 )
 
 # (mes_desde, mes_hasta), los dos incluidos: (1, 4) es de enero a abril.
