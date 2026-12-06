@@ -19,6 +19,7 @@ from backend.cuentas import rutas_de_cuentas
 from backend.ejercicios import rutas_de_ejercicios
 from backend.empresas import rutas_de_empresas
 from backend.errores import ErrorDeLaApi, responder_datos_invalidos, responder_error
+from backend.inactivacion import rutas_de_la_inactivacion
 from backend.lineas import rutas_de_lineas
 from backend.lineas_por_archivo import rutas_de_las_lineas_por_archivo
 from backend.periodos import rutas_de_periodos
@@ -46,6 +47,7 @@ api.include_router(rutas_de_centros)
 api.include_router(rutas_de_los_catalogos_por_archivo)
 api.include_router(rutas_de_los_centros_por_archivo)
 api.include_router(rutas_de_los_catalogos_a_mano)
+api.include_router(rutas_de_la_inactivacion)
 api.include_router(rutas_de_ejercicios)
 api.include_router(rutas_de_lineas)
 api.include_router(rutas_de_las_lineas_por_archivo)
