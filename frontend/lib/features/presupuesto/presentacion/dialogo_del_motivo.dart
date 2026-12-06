@@ -41,6 +41,8 @@ class _DialogoDelMotivo extends StatefulWidget {
   State<_DialogoDelMotivo> createState() => _EstadoDelDialogo();
 }
 
+/// Sin motivo, el verbo se ve atenuado: el rechazo y la anulación lo
+/// llevan (D115 y D116).
 class _EstadoDelDialogo extends State<_DialogoDelMotivo> {
   final _motivo = TextEditingController();
 
@@ -50,8 +52,6 @@ class _EstadoDelDialogo extends State<_DialogoDelMotivo> {
     super.dispose();
   }
 
-  /// Sin motivo, el verbo se ve atenuado: el rechazo y la anulación lo
-  /// llevan (D115 y D116).
   @override
   Widget build(BuildContext context) {
     final motivo = _motivo.text.trim();
