@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
@@ -74,6 +77,26 @@ Future<void> _llenarTraslado(
   await tester.pump();
 }
 
+double _opacidadDe(WidgetTester tester, String texto) => tester
+    .widget<Opacity>(
+      find.ancestor(of: find.text(texto), matching: find.byType(Opacity)).first,
+    )
+    .opacity;
+
+/// El falso con el registro en camino hasta que el test complete [_enCamino].
+class _ConElRegistroEnCamino extends ClienteHttpFalso {
+  _ConElRegistroEnCamino(super._respuestas, this._enCamino);
+
+  final Completer<void> _enCamino;
+
+  @override
+  Future<Object?> enviar(String ruta, {Object? cuerpo}) async {
+    final respuesta = await super.enviar(ruta, cuerpo: cuerpo);
+    await _enCamino.future;
+    return respuesta;
+  }
+}
+
 void main() {
   testWidgets('abierto muestra su ejercicio y los dos lados del traslado, en '
       'el mes abierto', (tester) async {
@@ -130,6 +153,64 @@ void main() {
       expect(find.text(sale), findsNothing);
     });
   }
+
+  testWidgets('un rechazo de la API muestra su mensaje y deja el diálogo '
+      'abierto', (tester) async {
+    // Arrange
+    const mensaje = 'La línea 5101 quedaría en negativo en el mes 10';
+    final cliente = ClienteHttpFalso({
+      rutaDeLosAjustes: const ErrorDeApi(422, mensaje),
+    });
+    await _abrir(tester, cliente);
+    await _llenarTraslado(tester);
+
+    // Act
+    await tester.tap(find.text(_registrar));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(mensaje), findsOneWidget);
+    expect(find.text('Ajuste presupuestario'), findsOneWidget);
+  });
+
+  testWidgets('sin el motivo, «Registrar el ajuste» se ve a 0.45 y no envía '
+      'nada', (tester) async {
+    // Arrange
+    final cliente = ClienteHttpFalso({rutaDeLosAjustes: const <Object?>[]});
+    await _abrir(tester, cliente);
+    await _llenarTraslado(tester, motivo: '');
+
+    // Act
+    await tester.tap(find.text(_registrar));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(_opacidadDe(tester, _registrar), 0.45);
+    expect(cliente.enviados, isEmpty);
+  });
+
+  testWidgets('mientras va en camino, «Registrar el ajuste» se ve a 0.45 y no '
+      'envía otro', (tester) async {
+    // Arrange
+    final enCamino = Completer<void>();
+    final cliente = _ConElRegistroEnCamino({
+      rutaDeLosAjustes: const <Object?>[],
+    }, enCamino);
+    await _abrir(tester, cliente);
+    await _llenarTraslado(tester);
+    await tester.tap(find.text(_registrar));
+    await tester.pump();
+
+    // Act
+    await tester.tap(find.text(_registrar));
+    await tester.pump();
+
+    // Assert
+    expect(_opacidadDe(tester, _registrar), 0.45);
+    expect(cliente.enviados, hasLength(1));
+    enCamino.complete();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('cancelar cierra el diálogo con false y no envía nada', (
     tester,
