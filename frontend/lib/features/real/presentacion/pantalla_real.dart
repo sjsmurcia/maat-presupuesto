@@ -77,13 +77,7 @@ class _Paso extends ConsumerWidget {
         ? () => _elegirArchivo(ref)
         : null;
     return switch (paso) {
-      EnVistaPrevia() => VistaPreviaDelReal(
-        nombre: paso.archivo.nombre,
-        vista: paso.vista,
-        anio: anio,
-        alElegirOtro: alElegir,
-        alConfirmar: () => _confirmar(context, ref, paso),
-      ),
+      EnVistaPrevia() => _vistaPrevia(context, ref, paso, alElegir),
       SinArchivo(:final rechazo) => _Inicio(
         empresa: empresa,
         anio: anio,
@@ -99,6 +93,24 @@ class _Paso extends ConsumerWidget {
         aviso: _AvisoDeCargado(paso: paso, anio: anio),
       ),
     };
+  }
+
+  /// Mientras la carga va en camino, el pie no deja subir otro archivo ni
+  /// confirmar de nuevo.
+  Widget _vistaPrevia(
+    BuildContext context,
+    WidgetRef ref,
+    EnVistaPrevia paso,
+    VoidCallback? alElegir,
+  ) {
+    final estaLibre = !paso.estaConfirmando;
+    return VistaPreviaDelReal(
+      nombre: paso.archivo.nombre,
+      vista: paso.vista,
+      anio: anio,
+      alElegirOtro: estaLibre ? alElegir : null,
+      alConfirmar: estaLibre ? () => _confirmar(context, ref, paso) : null,
+    );
   }
 
   /// El puerto se lee aquí, en la pantalla, que es donde un test lo cambia.
