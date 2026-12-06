@@ -8,13 +8,10 @@ from functools import partial
 
 from backend.archivo_del_real import Celda, Celdas, leer_filas, numero_de_la_celda, texto_de
 from presupuesto.importacion import FilaDelPresupuesto
+from presupuesto.meses import NOMBRES_DE_LOS_MESES
 from presupuesto.real import ErrorDeFila
 
-MESES_DEL_ARCHIVO = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
-)
-COLUMNAS = ("cuenta", "descripcion", "responsable", "generico", *MESES_DEL_ARCHIVO)
+COLUMNAS = ("cuenta", "descripcion", "responsable", "generico", *NOMBRES_DE_LOS_MESES)
 # Cómo se nombra cada texto en un mensaje, y su largo en la base.
 TEXTOS = {
     "cuenta": ("la cuenta", 30),
@@ -41,7 +38,7 @@ def _fila(numero: int, celdas: Celdas) -> FilaDelPresupuesto:
         descripcion=_texto(celdas, "descripcion", obligatorio=True),
         responsable=_texto(celdas, "responsable", obligatorio=True),
         generico=_texto(celdas, "generico") or None,  # solo en un gasto compartido (29)
-        montos=tuple(_monto(celdas[mes], mes) for mes in MESES_DEL_ARCHIVO),
+        montos=tuple(_monto(celdas[mes], mes) for mes in NOMBRES_DE_LOS_MESES),
     )
 
 
