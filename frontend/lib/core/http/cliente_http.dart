@@ -12,6 +12,18 @@ abstract interface class ClienteHttp {
 
   /// PUT: reemplaza el recurso completo con el cuerpo.
   Future<Object?> reemplazar(String ruta, {Object? cuerpo});
+
+  /// DELETE: borra el recurso de la ruta.
+  Future<Object?> borrar(String ruta);
+
+  /// POST multipart: el archivo va en el campo `archivo`, que es el nombre
+  /// que la API espera, junto con los `campos` de formulario que pida.
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos,
+  });
 }
 
 /// Un error de la API, con el mensaje que la pantalla muestra tal cual: las
@@ -30,14 +42,20 @@ class ErrorDeApi implements Exception {
   String toString() => 'ErrorDeApi($codigo): $mensaje';
 }
 
-/// El adaptador de la API de verdad. El Bearer y la renovación del token
-/// entran con MP-4.
+/// Lee el token de acceso de la sesión en el momento de cada llamada: el
+/// token cambia al entrar y al salir, y el cliente se arma una sola vez.
+typedef LeerToken = String? Function();
+
+/// El adaptador de la API de verdad. Manda el token como Bearer; la
+/// renovación con el token de refresco (D54) todavía no está.
 class ClienteHttpDio implements ClienteHttp {
-  ClienteHttpDio(String urlBase)
-    : this.conDio(Dio(BaseOptions(baseUrl: urlBase)));
+  ClienteHttpDio(String urlBase, {LeerToken? token})
+    : this.conDio(Dio(BaseOptions(baseUrl: urlBase)), token: token);
 
   /// Recibe el `Dio` ya armado: los tests le ponen un adaptador sin red.
-  ClienteHttpDio.conDio(this._dio);
+  ClienteHttpDio.conDio(this._dio, {LeerToken? token}) {
+    if (token != null) _dio.interceptors.add(_ConToken(token));
+  }
 
   final Dio _dio;
 
@@ -59,6 +77,24 @@ class ClienteHttpDio implements ClienteHttp {
   Future<Object?> reemplazar(String ruta, {Object? cuerpo}) =>
       _pedir(() => _dio.put<Object?>(ruta, data: cuerpo));
 
+  @override
+  Future<Object?> borrar(String ruta) =>
+      _pedir(() => _dio.delete<Object?>(ruta));
+
+  @override
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos = const {},
+  }) {
+    final formulario = FormData.fromMap({
+      ...campos,
+      'archivo': MultipartFile.fromBytes(bytes, filename: nombre),
+    });
+    return _pedir(() => _dio.post<Object?>(ruta, data: formulario));
+  }
+
   /// Un error que trae `{mensaje}` sale como `ErrorDeApi`, para que la
   /// pantalla lo muestre tal cual. Uno sin mensaje no se disfraza.
   Future<Object?> _pedir(Future<Response<Object?>> Function() pedido) async {
@@ -73,5 +109,20 @@ class ClienteHttpDio implements ClienteHttp {
       }
       rethrow;
     }
+  }
+}
+
+/// Pone el `Authorization: Bearer` en cada llamada que sale con sesión; sin
+/// token, como en el login, la llamada sale sin él.
+class _ConToken extends Interceptor {
+  _ConToken(this._token);
+
+  final LeerToken _token;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final token = _token();
+    if (token != null) options.headers['Authorization'] = 'Bearer $token';
+    handler.next(options);
   }
 }

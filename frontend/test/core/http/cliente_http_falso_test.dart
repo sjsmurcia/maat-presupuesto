@@ -76,6 +76,37 @@ void main() {
     expect(enviado.cuerpo, {'tipo': 'ESPECIFICO'});
   });
 
+  test('borrar guarda el método DELETE y la ruta', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'/empresas/e1/lineas/l1': null});
+
+    // Act
+    await cliente.borrar('/empresas/e1/lineas/l1');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'DELETE');
+    expect(enviado.ruta, '/empresas/e1/lineas/l1');
+  });
+
+  test('subirArchivo guarda el nombre del archivo y los campos', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'/empresas/e1/real': null});
+
+    // Act
+    await cliente.subirArchivo(
+      '/empresas/e1/real',
+      nombre: 'octubre.csv',
+      bytes: [1, 2, 3],
+      campos: {'mes_desde': '10'},
+    );
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'POST');
+    expect(enviado.cuerpo, {'mes_desde': '10', 'archivo': 'octubre.csv'});
+  });
+
   test('una respuesta ErrorDeApi 401 se lanza con su código y mensaje', () {
     // Arrange
     final cliente = ClienteHttpFalso({

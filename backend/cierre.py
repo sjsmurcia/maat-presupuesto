@@ -10,14 +10,15 @@ from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import presupuesto.distribucion as distribucion
+from backend.ajustes import lineas_por_clave, vigente_por_linea
 from backend.auth import UsuarioActual
 from backend.bases import valores_por_vigencia
 from backend.db.modelos import (
-    Carga, Centro, Cierre, Ejercicio, FijoDeRegla, FotoDelCierre, Linea, Monto, MovimientoReal,
+    Carga, Centro, Cierre, Ejercicio, FijoDeRegla, FotoDelCierre, MovimientoReal,
     PedazoDeRegla, Regla, Usuario, VigenciaDeBase,
 )
 from backend.ejercicios import buscar_ejercicio
@@ -133,9 +134,7 @@ def calcular_la_foto(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[Fi
     consulta = select(Centro).where(Centro.empresa_id == ejercicio.empresa_id)
     centros = {centro.codigo: centro for centro in sesion.scalars(consulta)}
     reglas = reglas_del_mes(sesion, ejercicio, mes)
-    sin_generico = Linea.generico.is_(None)
-    directo = _presupuesto_del_mes(sesion, ejercicio, mes, Linea.area_id, sin_generico)
-    compartido = _presupuesto_del_mes(sesion, ejercicio, mes, Linea.generico, ~sin_generico)
+    directo, compartido = _presupuesto_del_mes(sesion, ejercicio, mes)
     filas = [
         *_filas_del_real(_real_del_mes(sesion, ejercicio, mes), centros, reglas),
         *_filas_del_directo(directo),
@@ -159,21 +158,25 @@ def _real_del_mes(sesion: Session, ejercicio: Ejercicio, mes: int) -> list[Any]:
 
 
 def _presupuesto_del_mes(
-    sesion: Session, ejercicio: Ejercicio, mes: int, por: Any, condicion: ColumnElement[bool]
-) -> list[Any]:
-    """Los montos del mes de las líneas que cumplen la condición, por cuenta y `por`.
+    sesion: Session, ejercicio: Ejercicio, mes: int
+) -> tuple[list[Any], list[Any]]:
+    """El vigente del mes por cuenta: lo directo por área y lo compartido por genérico (118).
 
     Lo que suma cero no deja fila (decisión 103).
     """
-    total = func.sum(Monto.monto)
-    consulta = (
-        select(Linea.cuenta, por, total)
-        .join(Monto, Monto.linea_id == Linea.id)
-        .where(Linea.ejercicio_id == ejercicio.id, Monto.mes == mes, condicion)
-        .group_by(Linea.cuenta, por)
-        .having(total != 0)
-    )
-    return list(sesion.execute(consulta))
+    lineas = lineas_por_clave(sesion, ejercicio)
+    vigente = vigente_por_linea(sesion, ejercicio, lineas)
+    directo: dict[tuple[str, Any], Decimal] = {}
+    compartido: dict[tuple[str, Any], Decimal] = {}
+    for linea in lineas.values():
+        sumas, por = (compartido, linea.generico) if linea.generico else (directo, linea.area_id)
+        clave = (linea.cuenta, por)
+        sumas[clave] = sumas.get(clave, CERO) + vigente[linea.id][mes - 1]
+    return _sin_ceros(directo), _sin_ceros(compartido)
+
+
+def _sin_ceros(sumas: Mapping[tuple[str, Any], Decimal]) -> list[tuple[str, Any, Decimal]]:
+    return [(cuenta, por, monto) for (cuenta, por), monto in sumas.items() if monto != 0]
 
 
 def _filas_del_real(

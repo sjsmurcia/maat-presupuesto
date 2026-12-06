@@ -5,6 +5,12 @@ final sesionProvider = NotifierProvider<SesionNotifier, Sesion?>(
   SesionNotifier.new,
 );
 
+/// La empresa en la que se trabaja, o null antes de elegirla. Las pantallas
+/// leen de aquí el `id` de cada ruta, el ejercicio, el mes y los permisos.
+final empresaElegidaProvider = Provider<EmpresaElegida?>(
+  (ref) => ref.watch(sesionProvider)?.empresa,
+);
+
 /// La sesión de toda la app: la leen la barra y todas las pantallas.
 class SesionNotifier extends Notifier<Sesion?> {
   @override
