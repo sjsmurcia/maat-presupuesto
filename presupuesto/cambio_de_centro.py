@@ -3,9 +3,21 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from presupuesto.catalogos import AreaDelCatalogo, CentroDelCatalogo
-from presupuesto.clasificacion import TipoCeco
-from presupuesto.inactivacion import LineaConGenerico, VersionDeRegla
+from presupuesto.catalogos import (
+    AreaDelCatalogo,
+    CentroDelCatalogo,
+    error_del_area,
+    error_del_centro_superior,
+    esta_en_un_ciclo,
+)
+from presupuesto.clasificacion import TipoCeco, recibe_de_una_regla
+from presupuesto.inactivacion import (
+    LineaConGenerico,
+    VersionDeRegla,
+    nombrar_linea,
+    nombrar_regla,
+    recibe_de_la_regla,
+)
 
 
 @dataclass(frozen=True)
@@ -22,7 +34,11 @@ def validar_cambio_de_centro(
 
     Lo que no cambia no se revisa; el tipo lo revisa `validar_cambio_de_tipo`.
     """
-    raise NotImplementedError
+    actual = centros[codigo]
+    if cambio.superior is not None and cambio.superior != actual.superior:
+        _validar_superior(codigo, cambio.superior, centros)
+    if cambio.area != actual.area:
+        _lanzar_si_hay(error_del_area(cambio.area, areas))
 
 
 def validar_cambio_de_tipo(
@@ -34,4 +50,27 @@ def validar_cambio_de_tipo(
     El genérico de una regla o de una línea sigue genérico (12 y 29), y quien recibe de una
     regla, también por toda la base, no pasa a un tipo que no recibe (80 y 81).
     """
-    raise NotImplementedError
+    sigue_siendo_generico = tipo == TipoCeco.GENERICO
+    sigue_recibiendo = recibe_de_una_regla(tipo)
+    usos = [
+        nombrar_regla(regla, codigo)
+        for regla in reglas
+        if (regla.generico == codigo and not sigue_siendo_generico)
+        or (recibe_de_la_regla(codigo, regla) and not sigue_recibiendo)
+    ]
+    if not sigue_siendo_generico:
+        usos += [nombrar_linea(linea) for linea in lineas if linea.generico == codigo]
+    if usos:
+        raise ValueError(f"El centro {codigo} no pasa a {tipo}: sigue en {'; '.join(usos)}")
+
+
+def _validar_superior(codigo: str, superior: str, centros: Mapping[str, CentroDelCatalogo]) -> None:
+    _lanzar_si_hay(error_del_centro_superior(superior, centros))
+    superiores = {c: centro.superior for c, centro in centros.items()} | {codigo: superior}
+    if esta_en_un_ciclo(codigo, superiores):
+        raise ValueError(f"El centro {codigo} formaría un ciclo con sus superiores")
+
+
+def _lanzar_si_hay(error: str | None) -> None:
+    if error is not None:
+        raise ValueError(error)

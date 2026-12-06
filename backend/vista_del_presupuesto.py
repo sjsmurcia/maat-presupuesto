@@ -1,10 +1,12 @@
 """La pantalla del presupuesto en una respuesta: líneas, subtotales, totales y el año anterior.
 
-Todo se suma sobre las líneas que el usuario ve (decisión 52), siempre en Decimal.
+Todo se suma sobre las líneas que el usuario ve (decisión 52), siempre en Decimal. Las líneas
+traen además sus ajustes aprobados y su vigente (decisión 118).
 """
 
 import uuid
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -12,6 +14,7 @@ from fastapi import APIRouter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.ajustes import ajustes_aprobados_por_linea, lineas_por_clave, vigente_por_linea
 from backend.auth import UsuarioActual
 from backend.db.modelos import Ejercicio, Linea, Monto
 from backend.ejercicios import PresupuestoVer, buscar_ejercicio, periodos_del_ejercicio
@@ -34,6 +37,14 @@ Periodos = list[tuple[int, int]]
 rutas_de_la_vista = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/presupuesto")
 
 
+@dataclass(frozen=True)
+class AjustesYVigente:
+    """Lo que cada línea muestra junto a su original (decisión 118)."""
+
+    aprobados: Mapping[uuid.UUID, list[dict[str, Any]]]
+    vigente: Mapping[uuid.UUID, list[Decimal]]
+
+
 @rutas_de_la_vista.get("")
 def ver_presupuesto(
     empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: PresupuestoVer
@@ -45,6 +56,10 @@ def ver_presupuesto(
     montos = montos_por_linea(sesion, [linea.id for linea in lineas])
     meses = {linea.id: doce_meses(montos[linea.id]) for linea in lineas}
     anterior = _totales_del_anio_anterior(sesion, empresa_id, anio, areas)
+    ajustes = AjustesYVigente(
+        ajustes_aprobados_por_linea(sesion, ejercicio),
+        vigente_por_linea(sesion, ejercicio, lineas_por_clave(sesion, ejercicio)),
+    )
     return {
         "ejercicio": {
             "anio": ejercicio.anio,
@@ -53,7 +68,7 @@ def ver_presupuesto(
         },
         "periodos": periodos_a_json(periodos),
         "lineas": [
-            _linea(linea, montos[linea.id], periodos, anterior) for linea in lineas
+            _linea(linea, montos[linea.id], periodos, anterior, ajustes) for linea in lineas
         ],
         "cuentas": _cuentas(lineas, meses, periodos, anterior),
         "total": _bloque(_sumar_meses(meses.values()), periodos),
@@ -63,13 +78,16 @@ def ver_presupuesto(
 
 def _linea(
     linea: Linea, montos: Mapping[int, Decimal], periodos: Periodos,
-    anterior: Mapping[Clave, Decimal] | None,
+    anterior: Mapping[Clave, Decimal] | None, ajustes: AjustesYVigente,
 ) -> dict[str, Any]:
+    """Sus montos son el original; el vigente le suma los ajustes aprobados (decisión 118)."""
     clave = (linea.cuenta, linea.descripcion, linea.area_id)
     return {
         **linea_a_json(linea, montos),
         "por_periodo": _por_periodo(doce_meses(montos), periodos),
         "anterior": _texto_o_null(anterior.get(clave) if anterior is not None else None),
+        "ajustes": ajustes.aprobados.get(linea.id, []),
+        "vigente": _bloque(ajustes.vigente[linea.id], periodos),
     }
 
 

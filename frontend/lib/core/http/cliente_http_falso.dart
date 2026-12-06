@@ -31,6 +31,19 @@ class ClienteHttpFalso implements ClienteHttp {
   Future<Object?> reemplazar(String ruta, {Object? cuerpo}) async =>
       _registrar('PUT', ruta, cuerpo);
 
+  @override
+  Future<Object?> borrar(String ruta) async => _registrar('DELETE', ruta, null);
+
+  /// Guarda el nombre del archivo y los campos, no los bytes: es lo que un
+  /// test necesita revisar.
+  @override
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos = const {},
+  }) async => _registrar('POST', ruta, {...campos, 'archivo': nombre});
+
   Object? _registrar(String metodo, String ruta, Object? cuerpo) {
     enviados.add((metodo: metodo, ruta: ruta, cuerpo: cuerpo));
     return _respuestaDe(ruta);
