@@ -7,10 +7,11 @@ import 'package:maat_presupuesto/features/cierre/presentacion/tabla_de_la_foto.d
 
 import '../../../core/widgets/montar.dart';
 
-const _ventas = 'a0000000-0000-0000-0000-000000000005';
+const _contabilidad = 'a0000000-0000-0000-0000-000000000004';
 const Map<String, String> _areas = {
+  'a0000000-0000-0000-0000-000000000001': 'Administración',
   'a0000000-0000-0000-0000-000000000003': 'Tecnología',
-  _ventas: 'Ventas',
+  _contabilidad: 'Contabilidad',
 };
 
 /// La vista previa de octubre de los ejemplos, leída como la lee la API.
@@ -26,8 +27,9 @@ void main() {
     await montar(tester, TablaDeLaFoto(foto: _octubre, areas: _areas));
 
     // Assert
-    expect(find.text('Tecnología'), findsNWidgets(3));
-    expect(find.text('Ventas'), findsOneWidget);
+    expect(find.text('Tecnología'), findsOneWidget);
+    expect(find.text('Administración'), findsNWidgets(2));
+    expect(find.text('Contabilidad'), findsOneWidget);
     expect(find.text('DISTRIBUIDO'), findsOneWidget);
     expect(find.text('CENTRALIZADO'), findsNWidgets(2));
     expect(find.text('9,000.00'), findsOneWidget);
@@ -64,11 +66,11 @@ void main() {
     // Act
     await montar(tester, TablaDeLaFoto(foto: _octubre, areas: _areas));
 
-    // Assert: el monto cayó en CC-1900 y CC-1900 lo repartió a CC-2100.
+    // Assert: el monto cayó en CC-1920 y CC-1920 lo repartió a CC-1100.
     double izquierda(String texto) => tester.getTopLeft(find.text(texto)).dx;
-    expect(izquierda('CC-1900'), izquierda('DÓNDE CAYÓ'));
-    expect(izquierda('CC-2100'), izquierda('CENTRO'));
-    expect(izquierda('Ventas'), izquierda('ÁREA'));
+    expect(izquierda('CC-1920'), izquierda('DÓNDE CAYÓ'));
+    expect(izquierda('CC-1100'), izquierda('CENTRO'));
+    expect(izquierda('Contabilidad'), izquierda('ÁREA'));
   });
 
   testWidgets('un área sin nombre se muestra con su id', (tester) async {
@@ -76,6 +78,6 @@ void main() {
     await montar(tester, TablaDeLaFoto(foto: _octubre, areas: const {}));
 
     // Assert
-    expect(find.text(_ventas), findsOneWidget);
+    expect(find.text(_contabilidad), findsOneWidget);
   });
 }

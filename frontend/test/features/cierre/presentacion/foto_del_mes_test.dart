@@ -20,7 +20,7 @@ void main() {
 
     // Assert
     expect(find.text('Antes de cerrar octubre 2026'), findsOneWidget);
-    expect(find.text('CC-1920 · cuenta 5204'), findsOneWidget);
+    expect(find.text('CC-1910 · cuenta 5202'), findsOneWidget);
     expect(
       find.text(
         'No tiene regla. Lo real (L 500.00) y lo presupuestado (L 400.00) '
@@ -29,8 +29,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Vista previa del reparto'), findsOneWidget);
-    expect(find.text('Ventas'), findsOneWidget);
-    expect(find.text('CC-1900'), findsOneWidget);
+    expect(find.text('Contabilidad'), findsOneWidget);
+    expect(find.text('CC-1920'), findsOneWidget);
     expect(find.text('9,000.00'), findsOneWidget);
     expect(find.text('1,250.50'), findsOneWidget);
     expect(find.text('10,400.00'), findsOneWidget);

@@ -37,8 +37,8 @@ void main() {
       // Assert
       final avisos = [for (final a in foto.avisos) (a.generico, a.motivo)];
       expect(avisos, [
-        ('CC-1920', 'SIN_REGLA'),
-        ('CC-1930', 'NO_ALCANZA_PARA_LOS_FIJOS'),
+        ('CC-1910', 'SIN_REGLA'),
+        ('CC-1910', 'NO_ALCANZA_PARA_LOS_FIJOS'),
       ]);
       expect(foto.avisos.last.real, Decimal.parse('2000.00'));
       expect(foto.totalPresupuesto, Decimal.parse('10400.00'));
