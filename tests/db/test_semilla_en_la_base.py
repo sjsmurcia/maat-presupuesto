@@ -51,7 +51,7 @@ def test_semilla_corrida_dos_veces_deja_una_sola_empresa_demo(transaccion: Conne
     }
     assert conteos == {
         "empresas": 1, "areas": 5, "cuentas": 15, "centros": 7,
-        "usuarios": 2, "accesos": 2, "accesos_areas": 1,
+        "usuarios": 3, "accesos": 3, "accesos_areas": 1,
         "ejercicios": 1, "lineas": 9, "bases": 2, "reglas": 3, "cargas": 3, "cierres": 2,
         "cierres_foto": 46,
     }
@@ -97,3 +97,20 @@ def test_semilla_el_usuario_demo_entra_con_la_contraseña_sembrada(transaccion: 
     valida, _ = verificar_password(HASHER, PASSWORD, transaccion.scalar(consulta))
     # Assert
     assert valida is True
+
+
+def test_semilla_trae_un_segundo_analista_que_aprueba_los_ajustes_del_primero(
+    transaccion: Connection,
+) -> None:
+    # Arrange
+    sembrar(transaccion, PASSWORD, HASHER)
+    consulta = text(
+        "SELECT r.codigo, count(aa.area_id) FROM usuarios u"
+        " JOIN accesos a ON a.usuario_id = u.id JOIN roles r ON r.id = a.rol_id"
+        " LEFT JOIN accesos_areas aa ON aa.acceso_id = a.id"
+        " WHERE u.email = 'segundo.analista@ejemplo.edu' GROUP BY r.codigo"
+    )
+    # Act
+    accesos = transaccion.execute(consulta).all()
+    # Assert: quien registra un ajuste no lo aprueba (decisión 116); ve todas las áreas (52)
+    assert [tuple(acceso) for acceso in accesos] == [("analista", 0)]
