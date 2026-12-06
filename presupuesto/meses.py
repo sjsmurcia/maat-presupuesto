@@ -8,8 +8,18 @@ from presupuesto.dominio import repartir_por_pesos
 
 MESES = 12
 NOMBRES_DE_LOS_MESES = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
 )
 
 # (mes_desde, mes_hasta), los dos incluidos: (1, 4) es de enero a abril.
@@ -70,4 +80,6 @@ def validar_montos(montos: Sequence[Decimal]) -> None:
 
     El signo lo pone la naturaleza de la cuenta (decisión 64), no el monto.
     """
-    raise NotImplementedError
+    for nombre, monto in zip(NOMBRES_DE_LOS_MESES, montos, strict=True):
+        if monto < 0:
+            raise ValueError(f"El monto de {nombre} no puede ser negativo")
