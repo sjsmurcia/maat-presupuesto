@@ -3,6 +3,7 @@ import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto
 const rutaDelEjercicio = '/empresas/emp-demo/ejercicios/2026';
 const rutaDeLaVista = '$rutaDelEjercicio/presupuesto';
 const rutaDeLasAreas = '/empresas/emp-demo/areas';
+const rutaDeLosAjustes = '$rutaDelEjercicio/ajustes';
 
 /// El motivo del traslado aprobado de los ejemplos.
 const motivoDelTraslado = 'Una plaza temporal de TI se cubre con la nube';
