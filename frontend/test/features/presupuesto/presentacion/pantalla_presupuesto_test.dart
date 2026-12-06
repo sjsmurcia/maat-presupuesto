@@ -92,6 +92,29 @@ void main() {
     expect(find.text('Reintentar'), findsOneWidget);
   });
 
+  testWidgets(
+    'un fallo de carga se ve enseguida, sin reintentos que lo demoren',
+    (
+      tester,
+    ) async {
+      // Arrange
+      await montarPantalla(
+        tester,
+        const PantallaPresupuesto(),
+        respuestas: {
+          ...ejemplosPresupuesto,
+          rutaDeLaVista: const ErrorDeApi(404, 'No existe el ejercicio 2026'),
+        },
+      );
+
+      // Act: un solo cuadro, sin adelantar el reloj.
+      await tester.pump();
+
+      // Assert
+      expect(find.text('No existe el ejercicio 2026'), findsOneWidget);
+    },
+  );
+
   testWidgets('sin presupuesto.ver muestra que no tiene acceso', (
     tester,
   ) async {

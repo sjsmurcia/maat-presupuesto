@@ -7,11 +7,13 @@ import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuest
 typedef ClaveDelEjercicio = ({String empresaId, int anio});
 
 /// La vista del ejercicio. Se descarta al salir de la pantalla, para que al
-/// volver se lea otra vez lo que cambió.
+/// volver se lea otra vez lo que cambió. Sin reintentos: un error de la API
+/// no se arregla solo, y reintentar dejaba la carga unos 38 s en pantalla.
 final FutureProviderFamily<VistaDelPresupuesto, ClaveDelEjercicio>
 presupuestoProvider = FutureProvider.autoDispose
     .family<VistaDelPresupuesto, ClaveDelEjercicio>(
       (ref, clave) => ref
           .watch(presupuestoApiProvider)
           .verPresupuesto(empresaId: clave.empresaId, anio: clave.anio),
+      retry: (_, _) => null,
     );
