@@ -173,10 +173,8 @@ def leer_real_del_archivo(
     except ValueError as error:
         raise ErrorDeLaApi(422, str(error)) from error
     filas = [fila.real for fila in leido.filas]
-    lectura = leer_real(
-        filas, cuentas_del_catalogo(sesion, empresa_id), _centros(sesion, empresa_id),
-        ejercicio.anio, mes,
-    )
+    cuentas = cuentas_del_catalogo(sesion, empresa_id)
+    lectura = leer_real(filas, cuentas, _centros(sesion, empresa_id), ejercicio.anio, mes)
     errores = sorted((*leido.errores, *lectura.errores), key=lambda error: error.fila)
     return RealDelArchivo(leido, lectura, tuple(errores))
 
@@ -195,6 +193,7 @@ def errores_a_json(errores: tuple[ErrorDeFila, ...]) -> list[dict[str, Any]]:
 
 
 def cuentas_del_catalogo(sesion: Session, empresa_id: uuid.UUID) -> dict[str, CuentaDelCatalogo]:
+    """Cada cuenta por su código, activa o no, para el dominio."""
     consulta = select(Cuenta).where(Cuenta.empresa_id == empresa_id)
     return {
         cuenta.codigo: CuentaDelCatalogo(
