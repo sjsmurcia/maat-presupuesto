@@ -4,10 +4,10 @@ import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_pie_de_accion.dart';
 import 'package:maat_presupuesto/features/real/datos/vista_previa.dart';
-import 'package:maat_presupuesto/features/real/presentacion/accion_atenuable.dart';
 import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
