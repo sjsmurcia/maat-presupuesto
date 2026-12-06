@@ -48,9 +48,10 @@ class FijosDelEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MarcoDelTramo(tituloDeLosFijos, [
-      for (final fijo in fijos)
+      for (final (indice, fijo) in fijos.indexed)
         _FilaFija(
           fijo,
+          numero: indice + 1,
           receptores: receptores,
           alQuitar: () => alQuitar(fijo),
           alCambiar: alCambiar,
@@ -68,15 +69,19 @@ class FijosDelEditor extends StatelessWidget {
   }
 }
 
+/// Sus campos llevan el número del fijo en su clave (`fijo-1-centro`), para
+/// distinguirlos de los de otro fijo.
 class _FilaFija extends StatelessWidget {
   const _FilaFija(
     this.fijo, {
+    required this.numero,
     required this.receptores,
     required this.alQuitar,
     required this.alCambiar,
   });
 
   final FijoEnEdicion fijo;
+  final int numero;
   final Map<String, String> receptores;
   final VoidCallback alQuitar;
   final VoidCallback alCambiar;
@@ -88,6 +93,7 @@ class _FilaFija extends StatelessWidget {
       children: [
         Expanded(
           child: ListaDelDialogo<String>(
+            key: ValueKey('fijo-$numero-centro'),
             valor: fijo.centro,
             opciones: receptores,
             pista: 'Elige el centro',
@@ -97,7 +103,10 @@ class _FilaFija extends StatelessWidget {
             },
           ),
         ),
-        SizedBox(width: _anchoDelMonto, child: _Monto(fijo, alCambiar)),
+        SizedBox(
+          width: _anchoDelMonto,
+          child: _Monto(fijo, numero: numero, alCambiar: alCambiar),
+        ),
         IconButton(
           onPressed: alQuitar,
           tooltip: 'Quitar este monto fijo',
@@ -110,14 +119,16 @@ class _FilaFija extends StatelessWidget {
 
 /// Solo cifras y el punto: el monto va a la API como se escribe.
 class _Monto extends StatelessWidget {
-  const _Monto(this.fijo, this.alCambiar);
+  const _Monto(this.fijo, {required this.numero, required this.alCambiar});
 
   final FijoEnEdicion fijo;
+  final int numero;
   final VoidCallback alCambiar;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
+      key: ValueKey('fijo-$numero-monto'),
       controller: fijo.monto,
       textAlign: TextAlign.end,
       style: TipografiaMaat.monto,

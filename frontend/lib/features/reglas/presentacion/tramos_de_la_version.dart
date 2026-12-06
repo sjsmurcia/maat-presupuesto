@@ -53,6 +53,10 @@ class TramosDeLaVersion extends StatelessWidget {
 const tituloDeLosFijos = 'Tramo 1 · montos fijos al mes';
 const tituloDeLosPedazos = 'Tramo 2 · lo que queda, en pedazos';
 
+/// A, B, C…: la letra con que se nombra cada pedazo.
+String letraDelPedazo(int indice) =>
+    String.fromCharCode('A'.codeUnitAt(0) + indice);
+
 /// Cada pedazo con su letra, su porcentaje y a dónde va.
 List<Widget> filasDePedazos(
   List<Pedazo> pedazos,
@@ -60,7 +64,7 @@ List<Widget> filasDePedazos(
 ) => [
   for (final (indice, pedazo) in pedazos.indexed)
     _Pedazo(
-      letra: String.fromCharCode('A'.codeUnitAt(0) + indice),
+      letra: letraDelPedazo(indice),
       porcentaje: '${pedazo.porcentaje} %',
       destino: describirPedazo(pedazo, nombresDeBases),
     ),
