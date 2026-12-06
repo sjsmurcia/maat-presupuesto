@@ -1,3 +1,5 @@
+import 'package:maat_presupuesto/features/presupuesto/datos/linea_de_detalle.dart';
+
 const _abreviaturas = [
   'Ene',
   'Feb',
@@ -40,3 +42,8 @@ const Map<String, String> nombresDelTipo = {
   'AUMENTO': 'Aumento',
   'REBAJA': 'Rebaja',
 };
+
+/// «5101 · Sueldos y salarios · Tecnología»: la línea con el nombre de su
+/// área, para elegirla en una lista.
+String etiquetaDeLaLinea(LineaDeDetalle linea, Map<String, String> areas) =>
+    '${linea.cuenta} · ${linea.descripcion} · ${areas[linea.areaId] ?? ''}';
