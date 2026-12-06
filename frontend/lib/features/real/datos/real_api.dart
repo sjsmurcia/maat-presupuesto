@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/features/real/datos/carga_del_real.dart';
 import 'package:maat_presupuesto/features/real/datos/vista_previa.dart';
 
 /// Los formatos que lee la API (`backend/archivo_del_real.py`).
@@ -42,4 +43,13 @@ class RealApi {
         nombre: archivo.nombre,
         bytes: archivo.bytes,
       );
+
+  /// Las cargas del ejercicio por mes, la vigente primero (D41 y D72).
+  Future<List<CargaDelReal>> listarCargas(String ruta) async {
+    final json = await _cliente.obtener(ruta);
+    return [
+      for (final carga in json! as List<Object?>)
+        CargaDelReal.desdeJson(carga! as Map<String, Object?>),
+    ];
+  }
 }

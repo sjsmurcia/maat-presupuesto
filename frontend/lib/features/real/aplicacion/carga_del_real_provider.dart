@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
+import 'package:maat_presupuesto/features/real/aplicacion/historial_del_real_provider.dart';
 import 'package:maat_presupuesto/features/real/datos/real_api.dart';
 import 'package:maat_presupuesto/features/real/datos/vista_previa.dart';
 
@@ -65,7 +66,10 @@ class CargaDelRealNotifier extends Notifier<PasoDeLaCarga> {
     if (paso is! EnVistaPrevia || paso.estaConfirmando) return;
     state = EnVistaPrevia(paso.archivo, paso.vista, estaConfirmando: true);
     final siguiente = await _cargar(paso);
-    if (ref.mounted) state = siguiente;
+    if (!ref.mounted) return;
+    state = siguiente;
+    // La carga nueva es la vigente del mes, y la anterior, reemplazada.
+    if (siguiente is Cargado) ref.invalidate(historialDelRealProvider);
   }
 
   /// Un fallo sin mensaje de la API, como un corte de red, vuelve a dejar

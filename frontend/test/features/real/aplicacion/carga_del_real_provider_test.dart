@@ -8,6 +8,7 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/real/aplicacion/carga_del_real_provider.dart';
+import 'package:maat_presupuesto/features/real/aplicacion/historial_del_real_provider.dart';
 import 'package:maat_presupuesto/features/real/datos/ejemplos_real.dart';
 
 import '../../../core/montar_pantalla.dart';
@@ -180,5 +181,29 @@ void main() {
 
     // Assert
     expect(cliente.enviados, isEmpty);
+  });
+
+  test('confirmar vuelve a pedir el historial, con la carga nueva como '
+      'vigente (D41)', () async {
+    // Arrange
+    final (contenedor, _) = _contenedor({
+      '$_ruta/vista-previa': vistaPreviaSinErrores,
+      _ruta: historialDeEjemplo,
+    });
+    final cargando = <bool>[];
+    contenedor.listen(
+      historialDelRealProvider,
+      (_, historial) => cargando.add(historial.isLoading),
+      fireImmediately: true,
+    );
+    await contenedor.read(historialDelRealProvider.future);
+    await _carga(contenedor).elegirArchivo((_) async => _archivo);
+
+    // Act
+    await _carga(contenedor).confirmar();
+    await contenedor.read(historialDelRealProvider.future);
+
+    // Assert: se leyó dos veces, una al abrir y otra al confirmar
+    expect(cargando, [true, false, true, false]);
   });
 }
