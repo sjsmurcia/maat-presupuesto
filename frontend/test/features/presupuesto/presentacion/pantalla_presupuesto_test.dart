@@ -1,0 +1,127 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/sesion/sesion.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/pantalla_presupuesto.dart';
+
+import '../../../core/montar_pantalla.dart';
+import '../respuestas_de_prueba.dart';
+
+Future<void> _montar(
+  WidgetTester tester, {
+  Map<String, Object?> cambios = const {},
+  EmpresaElegida empresa = empresaDePrueba,
+}) async {
+  await montarPantalla(
+    tester,
+    const PantallaPresupuesto(),
+    respuestas: {...ejemplosPresupuesto, ...cambios},
+    empresa: empresa,
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('con líneas muestra el ejercicio, su estado y sus cifras', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester);
+
+    // Assert: las cifras llegan sumadas de la API.
+    expect(find.text('Presupuesto 2026'), findsOneWidget);
+    expect(find.text('APROBADO'), findsOneWidget);
+    expect(find.text('L 16,466,000.00'), findsOneWidget);
+    expect(find.text('L 2,352,000.00'), findsOneWidget);
+    expect(find.text('4 áreas'), findsOneWidget);
+  });
+
+  testWidgets('un ejercicio sin líneas muestra el vacío con su estado', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      cambios: {
+        rutaDeLaVista: vistaCon(estado: 'BORRADOR', lineas: [], cuentas: []),
+      },
+    );
+
+    // Assert
+    expect(
+      find.text('El ejercicio 2026 todavía no tiene líneas de detalle'),
+      findsOneWidget,
+    );
+    expect(find.text('BORRADOR'), findsOneWidget);
+  });
+
+  testWidgets('sin ejercicio actual lo dice sin pedir la vista', (
+    tester,
+  ) async {
+    // Arrange y Act: sin respuestas, pedir la vista sería un 404.
+    await _montar(
+      tester,
+      empresa: const EmpresaElegida(
+        id: 'emp-demo',
+        nombre: 'Empresa Demo',
+        permisos: permisosDelAnalista,
+        areas: null,
+        ejercicioActual: null,
+        mesAbierto: null,
+        estadoPresupuesto: null,
+      ),
+    );
+
+    // Assert
+    expect(find.text('Todavía no hay ejercicio de este año'), findsOneWidget);
+  });
+
+  testWidgets('un fallo de carga muestra el mensaje de la API y reintentar', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      cambios: {
+        rutaDeLaVista: const ErrorDeApi(404, 'No existe el ejercicio 2026'),
+      },
+    );
+
+    // Assert
+    expect(find.text('No existe el ejercicio 2026'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets(
+    'un fallo de carga se ve enseguida, sin reintentos que lo demoren',
+    (
+      tester,
+    ) async {
+      // Arrange
+      await montarPantalla(
+        tester,
+        const PantallaPresupuesto(),
+        respuestas: {
+          ...ejemplosPresupuesto,
+          rutaDeLaVista: const ErrorDeApi(404, 'No existe el ejercicio 2026'),
+        },
+      );
+
+      // Act: un solo cuadro, sin adelantar el reloj.
+      await tester.pump();
+
+      // Assert
+      expect(find.text('No existe el ejercicio 2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets('sin presupuesto.ver muestra que no tiene acceso', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, empresa: empresaCon(permisos: {'tablero.ver'}));
+
+    // Assert
+    expect(find.text('No tienes acceso al presupuesto'), findsOneWidget);
+  });
+}

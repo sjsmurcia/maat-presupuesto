@@ -2,55 +2,124 @@ import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 
 const _ejercicio = '/empresas/$idEmpresaDemo/ejercicios/$anioDemo';
 
-List<String> _doceVeces(String monto) => List.filled(12, monto);
+// Las áreas de la semilla (`scripts/semilla_demo.py`), con sus mismos ids.
+const _adm = 'a0000000-0000-0000-0000-000000000001';
+const _ti = 'a0000000-0000-0000-0000-000000000003';
+const _con = 'a0000000-0000-0000-0000-000000000004';
+const _vta = 'a0000000-0000-0000-0000-000000000005';
 
-List<String> _tresVeces(String monto) => List.filled(3, monto);
+/// Los meses de una fila, sus trimestres y su total, como los suma la API.
+typedef _Bloque = Map<String, Object?>;
 
-/// Las respuestas de ejemplo del presupuesto para `MP_CLIENTE=falso`, con
-/// datos ficticios: un gasto directo de cada área y uno compartido (D29).
+_Bloque _parejo(String mes, String trimestre, String anio) => {
+  'montos': List.filled(12, mes),
+  'por_periodo': List.filled(4, trimestre),
+  'total': anio,
+};
+
+/// El doble en junio y en diciembre, por los décimos (D56); por eso el
+/// segundo y el cuarto trimestre suman más.
+_Bloque _conDecimos(
+  String mes,
+  String doble,
+  (String, String) trimestres,
+  String anio,
+) => {
+  'montos': [for (var m = 1; m <= 12; m++) m == 6 || m == 12 ? doble : mes],
+  'por_periodo': [trimestres.$1, trimestres.$2, trimestres.$1, trimestres.$2],
+  'total': anio,
+};
+
+final _Bloque _ventas = _parejo('450000.00', '1350000.00', '5400000.00');
+final _Bloque _energia = _parejo('38000.00', '114000.00', '456000.00');
+final _Bloque _vigilancia = _parejo('28000.00', '84000.00', '336000.00');
+final _Bloque _alquiler = _parejo('85000.00', '255000.00', '1020000.00');
+final _Bloque _nube = _parejo('45000.00', '135000.00', '540000.00');
+final _Bloque _costo = _parejo('270000.00', '810000.00', '3240000.00');
+
+typedef _Linea = (
+  String id,
+  String cuenta,
+  String descripcion,
+  String areaId,
+  String? generico,
+  _Bloque original,
+);
+
+/// Las líneas de `scripts/ejercicio_demo.py`, en el orden de la API: por
+/// cuenta y descripción. Las compartidas dicen su genérico (D29).
+final List<_Linea> _deLaSemilla = [
+  ('lin-1', '4101', 'Ventas de contado', _vta, null, _ventas),
+  (
+    'lin-2',
+    '5101',
+    'Sueldos y salarios',
+    _adm,
+    null,
+    _conDecimos('185000.00', '370000.00', (
+      '555000.00',
+      '740000.00',
+    ), '2590000.00'),
+  ),
+  (
+    'lin-3',
+    '5101',
+    'Sueldos y salarios',
+    _con,
+    null,
+    _conDecimos('96000.00', '192000.00', (
+      '288000.00',
+      '384000.00',
+    ), '1344000.00'),
+  ),
+  (
+    'lin-4',
+    '5101',
+    'Sueldos y salarios',
+    _ti,
+    null,
+    _conDecimos('110000.00', '220000.00', (
+      '330000.00',
+      '440000.00',
+    ), '1540000.00'),
+  ),
+  (
+    'lin-5',
+    '5201',
+    'Energía eléctrica del edificio',
+    _adm,
+    'CC-1910',
+    _energia,
+  ),
+  ('lin-6', '5202', 'Vigilancia del edificio', _adm, 'CC-1910', _vigilancia),
+  ('lin-7', '5203', 'Alquiler de las oficinas', _adm, 'CC-1910', _alquiler),
+  ('lin-8', '5204', 'Nube y correo compartidos', _ti, 'CC-1920', _nube),
+  ('lin-9', '6101', 'Costo de la mercadería vendida', _vta, null, _costo),
+];
+
+Map<String, Object?> _aJson(_Linea linea) {
+  final (id, cuenta, descripcion, areaId, generico, original) = linea;
+  return {
+    'id': id,
+    'cuenta': cuenta,
+    'descripcion': descripcion,
+    'area_id': areaId,
+    'generico': generico,
+    'montos': original['montos'],
+    'total': original['total'],
+  };
+}
+
+/// Las respuestas de ejemplo del presupuesto para `MP_CLIENTE=falso`: el
+/// ejercicio de la semilla de la demo, con sus cuentas, áreas y genéricos.
 final ejemplosPresupuesto = <String, Object?>{
-  '$_ejercicio/lineas': _lineas,
+  '$_ejercicio/lineas': [for (final linea in _deLaSemilla) _aJson(linea)],
   '$_ejercicio/presupuesto': _vista,
 };
 
-final List<Map<String, Object?>> _lineas = [
-  {
-    'id': 'lin-1',
-    'cuenta': '6101',
-    'descripcion': 'Sueldos de vendedores',
-    'area_id': 'area-ven',
-    'generico': null,
-    'montos': _doceVeces('100000.00'),
-    'total': '1200000.00',
-  },
-  {
-    'id': 'lin-2',
-    'cuenta': '6205',
-    'descripcion': 'Licencias de diseño',
-    'area_id': 'area-ti',
-    'generico': null,
-    'montos': _doceVeces('5000.00'),
-    'total': '60000.00',
-  },
-  {
-    'id': 'lin-3',
-    'cuenta': '6301',
-    'descripcion': 'Energía del edificio',
-    'area_id': 'area-adm',
-    'generico': 'EDIFICIO',
-    'montos': _doceVeces('20000.00'),
-    'total': '240000.00',
-  },
-];
-
-/// Lo de cada línea por cuatrimestre y lo aprobado el año anterior (D36): la
-/// de licencias es nueva, y su cuenta trae lo de una línea que ya no está.
-const _porPeriodo = ['400000.00', '20000.00', '80000.00'];
-const List<String?> _anteriorDeLaLinea = ['1150000.00', null, '228000.00'];
-const _anteriorDeLaCuenta = ['1150000.00', '54000.00', '228000.00'];
-
-/// La vista está aprobada: la demo ya cerró los meses antes del abierto, y
-/// eso pide el presupuesto aprobado (D95).
+/// Aprobado y con octubre abierto, como la demo: cerrar un mes pide el
+/// presupuesto aprobado (D95). Sin ajustes, el vigente es el original
+/// (D118), y sin ejercicio 2025 en la semilla, el anterior llega en null.
 final _vista = <String, Object?>{
   'ejercicio': {
     'anio': anioDemo,
@@ -58,37 +127,48 @@ final _vista = <String, Object?>{
     'ultimo_mes_cerrado': mesAbiertoDemo - 1,
   },
   'periodos': [
-    for (final (desde, hasta) in [(1, 4), (5, 8), (9, 12)])
+    for (final (desde, hasta) in [(1, 3), (4, 6), (7, 9), (10, 12)])
       {'mes_desde': desde, 'mes_hasta': hasta},
   ],
   'lineas': [
-    for (final (i, linea) in _lineas.indexed)
+    for (final linea in _deLaSemilla)
       {
-        ...linea,
-        'por_periodo': _tresVeces(_porPeriodo[i]),
-        'anterior': _anteriorDeLaLinea[i],
+        ..._aJson(linea),
+        'por_periodo': linea.$6['por_periodo'],
+        'anterior': null,
+        'ajustes': const <Object?>[],
+        'vigente': linea.$6,
       },
   ],
   'cuentas': [
-    for (final (i, linea) in _lineas.indexed)
-      {
-        'cuenta': linea['cuenta'],
-        'montos': linea['montos'],
-        'por_periodo': _tresVeces(_porPeriodo[i]),
-        'total': linea['total'],
-        'anterior': _anteriorDeLaCuenta[i],
-      },
+    for (final (cuenta, bloque) in [
+      ('4101', _ventas),
+      (
+        '5101',
+        _conDecimos('391000.00', '782000.00', (
+          '1173000.00',
+          '1564000.00',
+        ), '5474000.00'),
+      ),
+      ('5201', _energia),
+      ('5202', _vigilancia),
+      ('5203', _alquiler),
+      ('5204', _nube),
+      ('6101', _costo),
+    ])
+      {'cuenta': cuenta, ...bloque, 'anterior': null},
   ],
-  'total': {
-    'montos': _doceVeces('125000.00'),
-    'por_periodo': _tresVeces('500000.00'),
-    'total': '1500000.00',
-  },
+  'total': _conDecimos(
+    '1307000.00',
+    '1698000.00',
+    ('3921000.00', '4312000.00'),
+    '16466000.00',
+  ),
   'cifras': {
-    'total': '1500000.00',
-    'compartido': '240000.00',
-    'lineas': 3,
-    'cuentas': 3,
-    'responsables': 3,
+    'total': '16466000.00',
+    'compartido': '2352000.00',
+    'lineas': 9,
+    'cuentas': 7,
+    'responsables': 4,
   },
 };
