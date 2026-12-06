@@ -58,6 +58,7 @@ ANALISTA = "analista@ejemplo.edu"  # el que arma el ejercicio por la API
 # (email, rol, área que ve): sin área, el acceso ve todas (decisión 52).
 USUARIOS = (
     (ANALISTA, "analista", None),
+    ("segundo.analista@ejemplo.edu", "analista", None),  # aprueba los ajustes del otro (116)
     ("responsable@ejemplo.edu", "responsable", TI),
 )
 SQL_EMPRESA = "INSERT INTO empresas (id, nombre) VALUES (:e, 'Empresa Demo') ON CONFLICT DO NOTHING"
