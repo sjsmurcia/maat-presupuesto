@@ -1,4 +1,4 @@
-"""Los ajustes del presupuesto aprobado: registrarlos y listarlos (decisiones 32 y 111 a 117)."""
+"""Los ajustes del presupuesto aprobado: registrarlos, revisarlos y anularlos (32 y 111 a 117)."""
 
 import uuid
 from typing import Any
@@ -13,6 +13,8 @@ from tests.api.datos_de_prueba import (
     ANALISTA,
     EMPRESA_C,
     RESPONSABLE,
+    SEGUNDO_ANALISTA,
+    cerrar_hasta,
     encabezado_de,
     ejecutar_sql,
     sembrar_un_responsable_en_c,
@@ -65,7 +67,8 @@ def registrar(
     cuerpo = {
         "tipo": tipo, "motivo": motivo,
         "movimientos": [
-            {"linea_id": str(linea), "mes": mes, "monto": monto} for linea, mes, monto in movimientos
+            {"linea_id": str(linea), "mes": mes, "monto": monto}
+            for linea, mes, monto in movimientos
         ],
     }
     return cliente.post(AJUSTES, json=cuerpo, headers=encabezado_de(usuario))
@@ -191,7 +194,8 @@ def test_registrar_ajuste_con_el_ejercicio_en_borrador_da_409(
 ) -> None:
     # Arrange: antes de aprobar, lo que cambie se corrige en la captura (decisiones 31 y 59)
     ejecutar_sql(
-        motor, "UPDATE ejercicios SET estado = 'BORRADOR', aprobado_en = NULL WHERE empresa_id = :c",
+        motor,
+        "UPDATE ejercicios SET estado = 'BORRADOR', aprobado_en = NULL WHERE empresa_id = :c",
         c=EMPRESA_C,
     )
     # Act
@@ -237,3 +241,236 @@ def test_listar_ajustes_sin_ajustar_ni_aprobar_da_403(
     respuesta = con_el_presupuesto.get(AJUSTES, headers=encabezado_de(RESPONSABLE))
     # Assert
     assert respuesta.status_code == 403
+
+
+def revisar(
+    cliente: TestClient, accion: str, ajuste_id: str, usuario: uuid.UUID = SEGUNDO_ANALISTA,
+    motivo: str = "No hay fondos este trimestre",
+) -> Response:
+    """Aprueba, rechaza o anula; el motivo es del rechazo o de la anulación."""
+    return cliente.post(
+        f"{AJUSTES}/{ajuste_id}/{accion}", json={"motivo": motivo}, headers=encabezado_de(usuario)
+    )
+
+
+def registrado(cliente: TestClient, tipo: str, *movimientos: Movimiento) -> str:
+    respuesta = registrar(cliente, tipo, *movimientos)
+    assert respuesta.status_code == 201, respuesta.json()
+    return respuesta.json()["id"]
+
+
+def aprobado(cliente: TestClient, tipo: str, *movimientos: Movimiento) -> str:
+    ajuste_id = registrado(cliente, tipo, *movimientos)
+    respuesta = revisar(cliente, "aprobar", ajuste_id)
+    assert respuesta.status_code == 200, respuesta.json()
+    return ajuste_id
+
+
+@pytest.mark.parametrize(
+    ("accion", "fecha", "esperado"),
+    [
+        ("aprobar", "aprobado_en", {"estado": "APROBADO", "aprobado_por": "segundo@ejemplo.edu"}),
+        (
+            "rechazar", "rechazado_en",
+            {
+                "estado": "RECHAZADO", "rechazado_por": "segundo@ejemplo.edu",
+                "motivo_del_rechazo": "No hay fondos este trimestre",
+            },
+        ),
+    ],
+)
+def test_revisar_ajuste_por_otro_analista_guarda_quien_y_cuando(
+    con_el_presupuesto: TestClient, accion: str, fecha: str, esperado: dict[str, str]
+) -> None:
+    # Arrange
+    ajuste_id = registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    respuesta = revisar(con_el_presupuesto, accion, ajuste_id)
+    # Assert: cuatro ojos (decisión 116)
+    assert respuesta.status_code == 200, respuesta.json()
+    revisado = respuesta.json()
+    assert {clave: revisado[clave] for clave in esperado} == esperado
+    assert revisado[fecha] is not None
+
+
+@pytest.mark.parametrize("accion", ["aprobar", "rechazar"])
+def test_revisar_ajuste_que_registro_el_mismo_da_403(
+    con_el_presupuesto: TestClient, accion: str
+) -> None:
+    # Arrange
+    ajuste_id = registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    respuesta = revisar(con_el_presupuesto, accion, ajuste_id, usuario=ANALISTA)
+    # Assert
+    assert respuesta.status_code == 403
+    assert "no lo puede aprobar ni rechazar" in respuesta.json()["mensaje"]
+
+
+@pytest.mark.parametrize("accion", ["aprobar", "rechazar"])
+def test_revisar_ajuste_que_ya_no_esta_pendiente_da_409(
+    con_el_presupuesto: TestClient, accion: str
+) -> None:
+    # Arrange
+    ajuste_id = aprobado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    respuesta = revisar(con_el_presupuesto, accion, ajuste_id)
+    # Assert
+    assert respuesta.status_code == 409
+    assert "ya está aprobado" in respuesta.json()["mensaje"]
+
+
+@pytest.mark.parametrize("accion", ["aprobar", "rechazar", "anular"])
+def test_revisar_o_anular_un_ajuste_que_no_existe_da_404(
+    con_el_presupuesto: TestClient, accion: str
+) -> None:
+    # Arrange
+    ajeno = uuid.UUID("00000000-0000-0000-0000-0000000000f9")
+    # Act
+    respuesta = revisar(con_el_presupuesto, accion, str(ajeno), usuario=ANALISTA)
+    # Assert
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"mensaje": f"No existe el ajuste {ajeno} en el ejercicio 2027"}
+
+
+@pytest.mark.parametrize(
+    ("accion", "permiso"),
+    [("aprobar", "presupuesto.aprobar"), ("rechazar", "presupuesto.aprobar"),
+     ("anular", "presupuesto.ajustar")],
+)
+def test_revisar_o_anular_sin_el_permiso_da_403(
+    con_el_presupuesto: TestClient, motor: Engine, accion: str, permiso: str
+) -> None:
+    # Arrange
+    ajuste_id = registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    sembrar_un_responsable_en_c(motor)
+    # Act
+    respuesta = revisar(con_el_presupuesto, accion, ajuste_id, usuario=RESPONSABLE)
+    # Assert
+    assert respuesta.status_code == 403
+    assert permiso in respuesta.json()["mensaje"]
+
+
+def test_aprobar_ajuste_revisa_otra_vez_el_vigente_de_ese_dia(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange: cada rebaja cabe sola en los 1000 de marzo, pero no las dos
+    primera = registrado(con_el_presupuesto, "REBAJA", (SERVIDORES, 3, "-600.00"))
+    segunda = registrado(con_el_presupuesto, "REBAJA", (SERVIDORES, 3, "-600.00"))
+    assert revisar(con_el_presupuesto, "aprobar", primera).status_code == 200
+    # Act
+    respuesta = revisar(con_el_presupuesto, "aprobar", segunda)
+    # Assert
+    assert respuesta.status_code == 422
+    assert "quedaría en negativo en el mes 3" in respuesta.json()["mensaje"]
+
+
+def test_aprobar_ajuste_de_un_mes_que_ya_se_cerro_da_422(
+    con_el_presupuesto: TestClient, motor: Engine
+) -> None:
+    # Arrange: se registró con marzo abierto, y marzo se cerró antes de aprobarlo
+    ajuste_id = registrado(con_el_presupuesto, "AUMENTO", (SERVIDORES, 3, "100.00"))
+    cerrar_hasta(motor, 3)
+    # Act
+    respuesta = revisar(con_el_presupuesto, "aprobar", ajuste_id)
+    # Assert
+    assert respuesta.status_code == 422
+    assert "El mes 3 no está abierto" in respuesta.json()["mensaje"]
+
+
+def test_rechazar_ajuste_sin_motivo_da_422(con_el_presupuesto: TestClient) -> None:
+    # Arrange
+    ajuste_id = registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act: el rechazo lleva su motivo (decisión 116)
+    respuesta = revisar(con_el_presupuesto, "rechazar", ajuste_id, motivo=" ")
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": DATOS_INVALIDOS}
+
+
+def test_registrar_ajuste_con_un_aumento_aprobado_cuenta_contra_el_vigente(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange: con el aumento, marzo tiene 1500 y la rebaja lo deja en cero (decisión 112)
+    aprobado(con_el_presupuesto, "AUMENTO", (SERVIDORES, 3, "500.00"))
+    # Act
+    respuesta = registrar(con_el_presupuesto, "REBAJA", (SERVIDORES, 3, "-1500.00"))
+    # Assert
+    assert respuesta.status_code == 201, respuesta.json()
+
+
+def test_registrar_ajuste_con_un_aumento_pendiente_no_lo_cuenta_en_el_vigente(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange: solo el aprobado cambia el vigente (decisión 116)
+    registrado(con_el_presupuesto, "AUMENTO", (SERVIDORES, 3, "500.00"))
+    # Act
+    respuesta = registrar(con_el_presupuesto, "REBAJA", (SERVIDORES, 3, "-1500.00"))
+    # Assert
+    assert respuesta.status_code == 422
+    assert "quedaría en negativo en el mes 3" in respuesta.json()["mensaje"]
+
+
+def test_anular_ajuste_aprobado_registra_el_ajuste_al_reves_pendiente_y_ligado(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange
+    ajuste_id = aprobado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    respuesta = revisar(
+        con_el_presupuesto, "anular", ajuste_id, usuario=ANALISTA, motivo="Se registró dos veces"
+    )
+    # Assert: pasa por la misma aprobación (decisiones 115 y 116)
+    assert respuesta.status_code == 201, respuesta.json()
+    al_reves = respuesta.json()
+    assert (al_reves["tipo"], al_reves["estado"], al_reves["anula_id"], al_reves["motivo"]) == (
+        "TRASLADO", "PENDIENTE", ajuste_id, "Se registró dos veces",
+    )
+    assert al_reves["movimientos"] == [
+        {"linea_id": str(SERVIDORES), "mes": 3, "monto": "300.00"},
+        {"linea_id": str(CORREO), "mes": 3, "monto": "-300.00"},
+    ]
+
+
+def test_anular_ajuste_pendiente_da_409(con_el_presupuesto: TestClient) -> None:
+    # Arrange: solo el aprobado cambió el vigente (decisión 116)
+    ajuste_id = registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    respuesta = revisar(con_el_presupuesto, "anular", ajuste_id, usuario=ANALISTA)
+    # Assert
+    assert respuesta.status_code == 409
+    assert "Solo se anula un ajuste aprobado" in respuesta.json()["mensaje"]
+
+
+def test_anular_ajuste_rechazado_da_409(con_el_presupuesto: TestClient) -> None:
+    # Arrange
+    ajuste_id = registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    revisar(con_el_presupuesto, "rechazar", ajuste_id)
+    # Act
+    respuesta = revisar(con_el_presupuesto, "anular", ajuste_id, usuario=ANALISTA)
+    # Assert
+    assert respuesta.status_code == 409
+    assert "Solo se anula un ajuste aprobado" in respuesta.json()["mensaje"]
+
+
+def test_anular_ajuste_que_ya_tiene_su_anulacion_da_409(con_el_presupuesto: TestClient) -> None:
+    # Arrange: la primera anulación sigue pendiente
+    ajuste_id = aprobado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    revisar(con_el_presupuesto, "anular", ajuste_id, usuario=ANALISTA)
+    # Act
+    respuesta = revisar(con_el_presupuesto, "anular", ajuste_id, usuario=ANALISTA)
+    # Assert: se anula una vez (decisión 115)
+    assert respuesta.status_code == 409
+    assert "ya tiene una anulación" in respuesta.json()["mensaje"]
+
+
+def test_anular_ajuste_que_dejaria_una_linea_en_negativo_da_422(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange: después del aumento, una rebaja dejó marzo en cero
+    aumento = aprobado(con_el_presupuesto, "AUMENTO", (SERVIDORES, 3, "500.00"))
+    aprobado(con_el_presupuesto, "REBAJA", (SERVIDORES, 3, "-1500.00"))
+    # Act
+    respuesta = revisar(con_el_presupuesto, "anular", aumento, usuario=ANALISTA)
+    # Assert
+    assert respuesta.status_code == 422
+    assert "quedaría en negativo en el mes 3" in respuesta.json()["mensaje"]
