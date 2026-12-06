@@ -11,6 +11,7 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_dialogo_confirmar.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/real/aplicacion/carga_del_real_provider.dart';
+import 'package:maat_presupuesto/features/real/presentacion/historial_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/inicio_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/vista_previa_del_real.dart';
@@ -77,16 +78,16 @@ class _Paso extends ConsumerWidget {
         : null;
     return switch (paso) {
       EnVistaPrevia() => _vistaPrevia(context, ref, paso, alElegir),
-      SinArchivo(:final rechazo) => InicioDelReal(
-        mes: empresa.mesAbierto,
+      SinArchivo(:final rechazo) => _Inicio(
+        empresa: empresa,
         anio: anio,
         alElegir: alElegir,
         aviso: rechazo == null
             ? null
             : MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
       ),
-      Cargado() => InicioDelReal(
-        mes: empresa.mesAbierto,
+      Cargado() => _Inicio(
+        empresa: empresa,
         anio: anio,
         alElegir: alElegir,
         aviso: _AvisoDeCargado(paso: paso, anio: anio),
@@ -138,6 +139,44 @@ class _Paso extends ConsumerWidget {
       verbo: 'Confirmar la carga',
     );
     if (esConfirmada) await ref.read(cargaDelRealProvider.notifier).confirmar();
+  }
+}
+
+/// Dónde subir el archivo a la izquierda y el historial a la derecha.
+class _Inicio extends StatelessWidget {
+  const _Inicio({
+    required this.empresa,
+    required this.anio,
+    required this.alElegir,
+    required this.aviso,
+  });
+
+  final EmpresaElegida empresa;
+  final int anio;
+  final VoidCallback? alElegir;
+  final Widget? aviso;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: InicioDelReal(
+            mes: empresa.mesAbierto,
+            anio: anio,
+            alElegir: alElegir,
+            aviso: aviso,
+          ),
+        ),
+        Expanded(
+          child: HistorialDelReal(
+            anio: anio,
+            puedeVerlo: empresa.tienePermiso('real.cargar'),
+          ),
+        ),
+      ],
+    );
   }
 }
 
