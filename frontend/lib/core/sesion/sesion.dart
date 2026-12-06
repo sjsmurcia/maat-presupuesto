@@ -17,10 +17,15 @@ class EmpresaElegida {
 
   /// Las áreas que el usuario ve; null quiere decir todas.
   final List<String>? areas;
-  final int ejercicioActual;
 
-  /// El mes abierto como `AAAA-MM`, o null si no hay ninguno.
-  final String? mesAbierto;
+  /// El ejercicio del año de hoy, o null si todavía no existe (D61).
+  final int? ejercicioActual;
+
+  /// El mes abierto del ejercicio actual, de 1 a 12, como lo manda la API;
+  /// null si no hay ejercicio o si sus 12 meses están cerrados.
+  final int? mesAbierto;
+
+  /// `BORRADOR` o `APROBADO`; null si no hay ejercicio actual.
   final String? estadoPresupuesto;
 
   /// La pantalla pregunta por el permiso, nunca por el nombre del rol.
