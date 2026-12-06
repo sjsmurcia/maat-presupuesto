@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
@@ -48,6 +49,35 @@ class CentroDelCatalogo:
     esta_activo: bool
 
 
+@dataclass(frozen=True)
+class _Palabras:
+    """Cómo nombran los mensajes a lo de un catálogo, con su género."""
+
+    sujeto: str
+    repetido: str
+    inactivo: str
+
+
+_AREA = _Palabras("El área", "repetida", "inactiva")
+
+
+class _FilaDelArbol(Protocol):
+    @property
+    def numero(self) -> int: ...
+    @property
+    def codigo(self) -> str: ...
+    @property
+    def superior(self) -> str | None: ...
+
+
+@dataclass(frozen=True)
+class _Arbol:
+    existentes: frozenset[str]  # activos o no: el código sigue ocupado
+    activos: frozenset[str]  # los que pueden recibir algo nuevo
+    del_archivo: Mapping[str, str | None]  # el superior de cada código nuevo del archivo
+    palabras: _Palabras
+
+
 def buscar_errores_de_areas(
     filas: Sequence[FilaDeArea], existentes: Mapping[str, AreaDelCatalogo]
 ) -> tuple[ErrorDeFila, ...]:
@@ -55,7 +85,10 @@ def buscar_errores_de_areas(
 
     Un área inactiva sigue ocupando su código y su nombre, pero no recibe sub-áreas (120).
     """
-    raise NotImplementedError
+    activas = frozenset(codigo for codigo, area in existentes.items() if area.esta_activa)
+    arbol = _arbol(filas, existentes, activas, _AREA)
+    nombres = frozenset(area.nombre for area in existentes.values())
+    return _juntar(filas, _errores_del_arbol(filas, arbol), _errores_de_los_nombres(filas, nombres))
 
 
 def buscar_errores_de_centros(
@@ -79,3 +112,87 @@ def buscar_errores_de_cuentas(
     activo: lo inactivo no recibe cuentas nuevas, aunque su código siga ocupado (120).
     """
     raise NotImplementedError
+
+
+def _arbol(
+    filas: Sequence[_FilaDelArbol], existentes: Mapping[str, object], activos: frozenset[str],
+    palabras: _Palabras,
+) -> _Arbol:
+    """Lo que ya existe más lo nuevo del archivo; de un código repetido vale la primera fila."""
+    del_archivo: dict[str, str | None] = {}
+    for fila in filas:
+        if fila.codigo not in existentes:
+            del_archivo.setdefault(fila.codigo, fila.superior)
+    return _Arbol(frozenset(existentes), activos, del_archivo, palabras)
+
+
+def _juntar(
+    filas: Sequence[_FilaDelArbol], *por_regla: Sequence[str | None]
+) -> tuple[ErrorDeFila, ...]:
+    """El primer error de cada fila, en el orden en que llegan las reglas."""
+    errores: list[ErrorDeFila] = []
+    for fila, *mensajes in zip(filas, *por_regla, strict=True):
+        primero = next((mensaje for mensaje in mensajes if mensaje is not None), None)
+        if primero is not None:
+            errores.append(ErrorDeFila(fila.numero, primero))
+    return tuple(errores)
+
+
+def _errores_del_arbol(filas: Sequence[_FilaDelArbol], arbol: _Arbol) -> list[str | None]:
+    vistos: set[str] = set()
+    mensajes: list[str | None] = []
+    for fila in filas:
+        mensajes.append(_error_en_el_arbol(fila, arbol, vistos))
+        vistos.add(fila.codigo)
+    return mensajes
+
+
+def _error_en_el_arbol(fila: _FilaDelArbol, arbol: _Arbol, vistos: set[str]) -> str | None:
+    sujeto = arbol.palabras.sujeto
+    if fila.codigo in vistos:
+        return f"{sujeto} {fila.codigo} está {arbol.palabras.repetido} en el archivo"
+    if fila.codigo in arbol.existentes:
+        return f"{sujeto} {fila.codigo} ya existe"
+    del_superior = _error_del_superior(fila.superior, arbol)
+    if del_superior is not None:
+        return del_superior
+    if _esta_en_un_ciclo(fila.codigo, arbol.del_archivo):
+        return f"{sujeto} {fila.codigo} forma un ciclo con sus superiores"
+    return None
+
+
+def _error_del_superior(superior: str | None, arbol: _Arbol) -> str | None:
+    if superior is None or superior in arbol.del_archivo or superior in arbol.activos:
+        return None
+    if superior in arbol.existentes:
+        return f"{arbol.palabras.sujeto} superior {superior} está {arbol.palabras.inactivo}"
+    return f"{arbol.palabras.sujeto} superior {superior} no existe"
+
+
+def _esta_en_un_ciclo(codigo: str, superiores: Mapping[str, str | None]) -> bool:
+    """Sube por los superiores hasta la raíz; si vuelve a `codigo`, está en un ciclo."""
+    vistos: set[str] = set()
+    actual = superiores.get(codigo)
+    while actual is not None and actual not in vistos:
+        if actual == codigo:
+            return True
+        vistos.add(actual)
+        actual = superiores.get(actual)
+    return False
+
+
+def _errores_de_los_nombres(
+    filas: Sequence[FilaDeArea], de_otras: frozenset[str]
+) -> list[str | None]:
+    """Dos áreas con el mismo nombre no se distinguen; la base tampoco las deja."""
+    vistos: set[str] = set()
+    mensajes: list[str | None] = []
+    for fila in filas:
+        if fila.nombre in vistos:
+            mensajes.append(f"El nombre «{fila.nombre}» está repetido en el archivo")
+        elif fila.nombre in de_otras:
+            mensajes.append(f"El nombre «{fila.nombre}» ya es de otra área")
+        else:
+            mensajes.append(None)
+        vistos.add(fila.nombre)
+    return mensajes
