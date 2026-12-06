@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/features/real/presentacion/accion_atenuable.dart';
 import 'package:maat_presupuesto/features/real/presentacion/medidas_del_real.dart';
-import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _separacion = 10.0;

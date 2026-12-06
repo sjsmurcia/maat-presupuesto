@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/caja_elegible.dart';
-import 'package:maat_presupuesto/features/reglas/presentacion/textos.dart';
 
 const _relleno = EdgeInsets.fromLTRB(24, 12, 14, 12);
 const _altoDelGasto = 26.0;
