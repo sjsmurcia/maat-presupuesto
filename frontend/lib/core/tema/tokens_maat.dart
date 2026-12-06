@@ -29,6 +29,7 @@ class TokensMaat extends ThemeExtension<TokensMaat> {
     required this.natIngreso,
     required this.natCosto,
     required this.natGasto,
+    required this.velo,
   });
 
   static const claro = TokensMaat(
@@ -54,6 +55,7 @@ class TokensMaat extends ThemeExtension<TokensMaat> {
     natIngreso: Color(0xFF33655A),
     natCosto: Color(0xFF6B4A5E),
     natGasto: Color(0xFF96432F),
+    velo: Color(0xFF201E1D),
   );
 
   static const oscuro = TokensMaat(
@@ -79,6 +81,7 @@ class TokensMaat extends ThemeExtension<TokensMaat> {
     natIngreso: Color(0xFF85B5A9),
     natCosto: Color(0xFFC099AF),
     natGasto: Color(0xFFD28A72),
+    velo: Color(0xFF201E1D),
   );
 
   /// Barra lateral, pies de pantalla y filas de grupo.
@@ -114,6 +117,10 @@ class TokensMaat extends ThemeExtension<TokensMaat> {
   final Color natIngreso;
   final Color natCosto;
   final Color natGasto;
+
+  /// Lo que tapa la pantalla detrás de un diálogo, con
+  /// `MedidasMaat.opacidadVelo`.
+  final Color velo;
 
   /// Los tokens son fijos: no se copian con cambios.
   @override
