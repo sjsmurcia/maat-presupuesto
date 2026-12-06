@@ -51,7 +51,7 @@ Future<(ClienteHttpFalso, List<List<String>>)> _abrir(
 /// El falso con la carga del real en camino hasta que el test complete
 /// [_enCamino]: la vista previa responde enseguida.
 class _ConLaCargaEnCamino extends ClienteHttpFalso {
-  _ConLaCargaEnCamino(super.respuestas, this._enCamino);
+  _ConLaCargaEnCamino(super._respuestas, this._enCamino);
 
   final Completer<void> _enCamino;
 
