@@ -141,7 +141,11 @@ def test_ver_presupuesto_cada_linea_trae_sus_periodos_y_el_anio_anterior(
     assert lineas[1] == {
         "id": str(NUBE), "cuenta": "5204", "descripcion": "Nube", "area_id": str(TI),
         "generico": "CC-1920", "montos": _dinero(*range(10, 130, 10)), "total": "780.00",
-        "por_periodo": _dinero(210, 570), "anterior": "1200.00",
+        "por_periodo": _dinero(210, 570), "anterior": "1200.00", "ajustes": [],
+        "vigente": {
+            "montos": _dinero(*range(10, 130, 10)), "por_periodo": _dinero(210, 570),
+            "total": "780.00",
+        },
     }
 
 

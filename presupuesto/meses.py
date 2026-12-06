@@ -70,4 +70,6 @@ def validar_montos(montos: Sequence[Decimal]) -> None:
 
     El signo lo pone la naturaleza de la cuenta (decisión 64), no el monto.
     """
-    raise NotImplementedError
+    for nombre, monto in zip(NOMBRES_DE_LOS_MESES, montos, strict=True):
+        if monto < 0:
+            raise ValueError(f"El monto de {nombre} no puede ser negativo")

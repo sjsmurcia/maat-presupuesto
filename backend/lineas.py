@@ -35,11 +35,16 @@ SQL_AREAS_VISIBLES = text(
 rutas_de_lineas = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/lineas")
 
 
-class LineaNueva(BaseModel):
+class LineaPropuesta(BaseModel):
+    """Lo que identifica una línea nueva, en la captura o en un ajuste (decisiones 35 y 114)."""
+
     cuenta: str = Field(min_length=1, max_length=30)
     descripcion: Descripcion
     area_id: uuid.UUID
     generico: str | None = Field(default=None, min_length=1, max_length=30)
+
+
+class LineaNueva(LineaPropuesta):
     total: Dinero | None = None
     montos: DoceMeses | None = None
 
@@ -101,7 +106,7 @@ def crear_linea(
     exigir_borrador(ejercicio)
     montos = _montos_de(datos)
     _exigir_montos_validos(montos)
-    _validar_linea(sesion, empresa_id, ejercicio, datos)
+    validar_linea(sesion, empresa_id, ejercicio, datos)
     linea = Linea(
         empresa_id=empresa_id, ejercicio_id=ejercicio.id, cuenta=datos.cuenta,
         descripcion=datos.descripcion, area_id=datos.area_id, generico=datos.generico,
@@ -179,8 +184,8 @@ def _exigir_montos_validos(montos: Sequence[Decimal]) -> None:
         raise ErrorDeLaApi(422, str(error)) from error
 
 
-def _validar_linea(
-    sesion: Session, empresa_id: uuid.UUID, ejercicio: Ejercicio, datos: LineaNueva
+def validar_linea(
+    sesion: Session, empresa_id: uuid.UUID, ejercicio: Ejercicio, datos: LineaPropuesta
 ) -> None:
     _validar_cuenta(sesion, empresa_id, datos.cuenta)
     _validar_area(sesion, empresa_id, datos.area_id)
@@ -213,7 +218,7 @@ def _validar_generico(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> No
         raise ErrorDeLaApi(422, f"El centro {codigo} no es un genérico de esta empresa")
 
 
-def _validar_sin_repetir(sesion: Session, ejercicio: Ejercicio, datos: LineaNueva) -> None:
+def _validar_sin_repetir(sesion: Session, ejercicio: Ejercicio, datos: LineaPropuesta) -> None:
     """Una línea repetida es un error (decisión 35): misma cuenta, descripción y responsable."""
     repetida = sesion.scalar(
         select(Linea.id).where(
