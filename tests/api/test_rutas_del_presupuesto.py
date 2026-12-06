@@ -179,7 +179,7 @@ def test_crear_linea_con_meses_que_no_son_12_o_datos_mal_formados_devuelve_422(
     [
         ({"total": None, "montos": ["100.00"] * 2 + ["-0.01"] + ["100.00"] * 9},
          "El monto de marzo no puede ser negativo"),
-        ({"total": "-1200.00"}, "no puede ser negativo"),
+        ({"total": "-1200.00"}, "El total del año no puede ser negativo"),
     ],
 )
 def test_crear_linea_con_un_monto_negativo_devuelve_422(
@@ -255,7 +255,38 @@ def test_crear_linea_con_un_centro_que_no_es_generico_devuelve_422(
     # Act
     respuesta = _crear_linea(con_catalogo, generico=generico)
     # Assert
-    mensaje = f"El centro {generico} no es un genérico de esta empresa"
+    mensaje = f"El centro {generico} no es un genérico activo de esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_linea_con_un_generico_inactivo_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: la misma regla que la importación (decisiones 74 y 86)
+    _crear_ejercicio(con_catalogo)
+    ejecutar_sql(motor, "UPDATE centros SET activo = false WHERE codigo = 'CC-1920'")
+    # Act
+    respuesta = _crear_linea(con_catalogo, generico="CC-1920")
+    # Assert
+    mensaje = "El centro CC-1920 no es un genérico activo de esta empresa"
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_crear_linea_de_un_ingreso_con_generico_devuelve_422(
+    con_catalogo: TestClient, motor: Engine
+) -> None:
+    # Arrange: los ingresos no se reparten (decisión 85)
+    _crear_ejercicio(con_catalogo)
+    ejecutar_sql(
+        motor,
+        "INSERT INTO cuentas (empresa_id, codigo, nombre, naturaleza, es_detalle, activa)"
+        " VALUES (:c, '4101', 'Ventas de contado', 'INGRESO', true, true)",
+        c=EMPRESA_C,
+    )
+    # Act
+    respuesta = _crear_linea(con_catalogo, cuenta="4101", generico="CC-1920")
+    # Assert
+    mensaje = "La cuenta 4101 no se reparte: su línea no lleva genérico"
     assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
 
 
