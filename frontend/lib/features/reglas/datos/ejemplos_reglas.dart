@@ -3,10 +3,11 @@ import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 /// Las respuestas de ejemplo de esta funcionalidad para `MP_CLIENTE=falso`,
 /// con datos ficticios y las rutas de la empresa demo (`empresa_demo.dart`).
 /// Son las reglas y las bases de la semilla de la demo; la vigilancia no
-/// tiene regla.
+/// tiene regla. Los centros son los que el editor ofrece para recibir.
 const ejemplosReglas = <String, Object?>{
   '/empresas/$idEmpresaDemo/ejercicios/$anioDemo/reglas': _versiones,
   '/empresas/$idEmpresaDemo/bases': _bases,
+  '/empresas/$idEmpresaDemo/centros': centrosDemo,
 };
 
 const _analista = 'analista@ejemplo.test';

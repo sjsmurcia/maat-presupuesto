@@ -49,3 +49,72 @@ const areasDemo = <Map<String, Object?>>[
     'activa': true,
   },
 ];
+
+/// Los centros de la empresa demo, como los manda `GET /empresas/{e}/centros`:
+/// los de la semilla, con sus mismos códigos y áreas. Los leen los ejemplos
+/// de centros y de reglas, que piden la misma ruta.
+const centrosDemo = <Map<String, Object?>>[
+  {
+    'codigo': 'CB-0100',
+    'nombre': 'Ventas',
+    'codigo_superior': null,
+    'tipo': 'CEBE',
+    'area_id': 'a0000000-0000-0000-0000-000000000005',
+    'activo': true,
+    'recibe_de_reglas': false,
+  },
+  {
+    'codigo': 'CC-1000',
+    'nombre': 'Administración',
+    'codigo_superior': null,
+    'tipo': 'ESPECIFICO',
+    'area_id': 'a0000000-0000-0000-0000-000000000001',
+    'activo': true,
+    'recibe_de_reglas': true,
+  },
+  {
+    'codigo': 'CC-1100',
+    'nombre': 'Contabilidad',
+    'codigo_superior': 'CC-1000',
+    'tipo': 'ESPECIFICO',
+    'area_id': 'a0000000-0000-0000-0000-000000000004',
+    'activo': true,
+    'recibe_de_reglas': true,
+  },
+  {
+    'codigo': 'CC-1600',
+    'nombre': 'Tecnología',
+    'codigo_superior': null,
+    'tipo': 'ESPECIFICO',
+    'area_id': 'a0000000-0000-0000-0000-000000000003',
+    'activo': true,
+    'recibe_de_reglas': true,
+  },
+  {
+    'codigo': 'CC-1910',
+    'nombre': 'Servicios Generales',
+    'codigo_superior': null,
+    'tipo': 'GENERICO',
+    'area_id': 'a0000000-0000-0000-0000-000000000001',
+    'activo': true,
+    'recibe_de_reglas': false,
+  },
+  {
+    'codigo': 'CC-1920',
+    'nombre': 'Nube compartida',
+    'codigo_superior': null,
+    'tipo': 'GENERICO',
+    'area_id': 'a0000000-0000-0000-0000-000000000003',
+    'activo': true,
+    'recibe_de_reglas': false,
+  },
+  {
+    'codigo': 'CC-1990',
+    'nombre': 'Gerencia general',
+    'codigo_superior': null,
+    'tipo': 'INSTITUCIONAL',
+    'area_id': 'a0000000-0000-0000-0000-000000000001',
+    'activo': true,
+    'recibe_de_reglas': true,
+  },
+];
