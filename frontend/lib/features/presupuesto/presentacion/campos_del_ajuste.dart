@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
@@ -20,7 +21,7 @@ const Map<String, String> _pistasDelTipo = {
 };
 
 final Map<int, String> _meses = {
-  for (var mes = 1; mes <= 12; mes++) mes: nombreDelMes(mes),
+  for (var mes = 1; mes <= 12; mes++) mes: nombreConMayuscula(mes),
 };
 
 /// Una línea y su mes, de un lado del ajuste; null mientras no se eligen.

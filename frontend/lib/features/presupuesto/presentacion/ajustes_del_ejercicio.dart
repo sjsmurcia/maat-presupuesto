@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
@@ -229,7 +230,7 @@ class _Movimiento extends StatelessWidget {
         SizedBox(
           width: _anchoDelMes,
           child: Text(
-            nombreDelMes(movimiento.mes),
+            nombreConMayuscula(movimiento.mes),
             style: TipografiaMaat.celda,
           ),
         ),
