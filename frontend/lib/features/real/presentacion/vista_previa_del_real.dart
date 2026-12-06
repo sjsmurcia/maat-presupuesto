@@ -41,38 +41,56 @@ class VistaPreviaDelReal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final errores = vista.errores;
     return Column(
       children: [
         Expanded(
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: _margen,
-                sliver: SliverList.list(
-                  children: [
-                    _ArchivoLeido(nombre: nombre, vista: vista, anio: anio),
-                    _Resumen(vista: vista, anio: anio),
-                    _Cifras(vista: vista),
-                    if (vista.tieneErrores) const _EncabezadoDeErrores(),
-                  ],
-                ),
-              ),
-              SliverPadding(
-                padding: _margenDeLaTabla,
-                sliver: SliverList.builder(
-                  itemCount: errores.length,
-                  itemBuilder: (_, i) => _FilaDeError(errores[i]),
-                ),
-              ),
-            ],
-          ),
+          child: _Contenido(nombre: nombre, vista: vista, anio: anio),
         ),
         _Pie(
           vista: vista,
           anio: anio,
           alElegirOtro: alElegirOtro,
           alConfirmar: alConfirmar,
+        ),
+      ],
+    );
+  }
+}
+
+/// Lo que se desplaza: el archivo, sus cifras y la tabla de errores.
+class _Contenido extends StatelessWidget {
+  const _Contenido({
+    required this.nombre,
+    required this.vista,
+    required this.anio,
+  });
+
+  final String nombre;
+  final VistaPrevia vista;
+  final int anio;
+
+  @override
+  Widget build(BuildContext context) {
+    final errores = vista.errores;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: _margen,
+          sliver: SliverList.list(
+            children: [
+              _ArchivoLeido(nombre: nombre, vista: vista, anio: anio),
+              _Resumen(vista: vista, anio: anio),
+              _Cifras(vista: vista),
+              if (vista.tieneErrores) const _EncabezadoDeErrores(),
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: _margenDeLaTabla,
+          sliver: SliverList.builder(
+            itemCount: errores.length,
+            itemBuilder: (_, i) => _FilaDeError(errores[i]),
+          ),
         ),
       ],
     );
