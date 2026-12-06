@@ -133,7 +133,7 @@ def test_agregar_centro_lo_guarda_activo_con_su_tipo_su_area_y_su_superior(
     respuesta = _enviar(con_catalogo, "POST", f"{RUTA_C}/centros", cuerpo)
     # Assert
     assert respuesta.status_code == 201
-    assert respuesta.json() == {**cuerpo, "activo": True}
+    assert respuesta.json() == {**cuerpo, "activo": True, "recibe_de_reglas": True}
 
 
 @pytest.mark.parametrize(
@@ -187,6 +187,7 @@ def test_renombrar_centro_cambia_el_nombre_y_nada_mas(con_catalogo: TestClient) 
     assert respuesta.json() == {
         "codigo": "CC-1600", "nombre": "Gerencia administrativa", "codigo_superior": None,
         "tipo": "ESPECIFICO", "area_id": str(ADMINISTRACION), "activo": True,
+        "recibe_de_reglas": True,
     }
 
 
