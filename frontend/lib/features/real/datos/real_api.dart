@@ -5,9 +5,6 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/real/datos/carga_del_real.dart';
 import 'package:maat_presupuesto/features/real/datos/vista_previa.dart';
 
-/// Los formatos que lee la API (`backend/archivo_del_real.py`).
-const extensionesDelReal = ['csv', 'xlsx'];
-
 /// La ruta del real de un ejercicio, sin `/api`, que es parte de la URL base.
 String rutaDelReal(String empresaId, int anio) =>
     '/empresas/$empresaId/ejercicios/$anio/real';

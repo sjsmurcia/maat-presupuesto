@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:maat_presupuesto/core/archivos/error_de_fila.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
 
 /// Lo que entraría como el real del mes, sin guardar nada (D40): los
@@ -30,17 +31,4 @@ class VistaPrevia {
   final Decimal total;
 
   bool get tieneErrores => errores.isNotEmpty;
-}
-
-/// El error de una fila del archivo, con el número que tiene en el archivo.
-class ErrorDeFila {
-  const ErrorDeFila({required this.fila, required this.mensaje});
-
-  factory ErrorDeFila.desdeJson(Map<String, Object?> json) => ErrorDeFila(
-    fila: json['fila']! as int,
-    mensaje: json['mensaje']! as String,
-  );
-
-  final int fila;
-  final String mensaje;
 }

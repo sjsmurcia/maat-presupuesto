@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
-import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
+import 'package:maat_presupuesto/core/widgets/errores_de_las_filas.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_pie_de_accion.dart';
 import 'package:maat_presupuesto/features/real/datos/vista_previa.dart';
-import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _margen = EdgeInsets.fromLTRB(24, 14, 24, 12);
@@ -16,8 +15,6 @@ const _margenDeLaTabla = EdgeInsets.fromLTRB(24, 0, 24, 12);
 const _separacion = 12.0;
 const _separacionDeCifras = 32.0;
 const _tamanoIcono = 18.0;
-const _anchoDeLaFila = 56.0;
-const _altoDeFilaDeError = 40.0;
 const _estiloTenue = TextStyle(fontSize: 12.5);
 
 /// La vista previa del archivo, que todavía no se guardó: sus cifras, sus
@@ -82,7 +79,7 @@ class _Contenido extends StatelessWidget {
               _ArchivoLeido(nombre: nombre, vista: vista, anio: anio),
               _Resumen(vista: vista, anio: anio),
               _Cifras(vista: vista),
-              if (vista.tieneErrores) const _EncabezadoDeErrores(),
+              if (vista.tieneErrores) const EncabezadoDeErrores(),
             ],
           ),
         ),
@@ -90,7 +87,7 @@ class _Contenido extends StatelessWidget {
           padding: _margenDeLaTabla,
           sliver: SliverList.builder(
             itemCount: errores.length,
-            itemBuilder: (_, i) => _FilaDeError(errores[i]),
+            itemBuilder: (_, i) => FilaDeError(errores[i]),
           ),
         ),
       ],
@@ -193,71 +190,6 @@ class _Cifras extends StatelessWidget {
             ],
           ),
       ],
-    );
-  }
-}
-
-class _EncabezadoDeErrores extends StatelessWidget {
-  const _EncabezadoDeErrores();
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final linea = BorderSide(color: tokens.borde);
-    final estilo = TipografiaMaat.encabezado.copyWith(color: tokens.tenue);
-    return Container(
-      height: MedidasMaat.encabezadoTabla,
-      margin: const EdgeInsets.only(top: _separacion * 2),
-      decoration: BoxDecoration(
-        border: Border(top: linea, bottom: linea),
-      ),
-      child: Row(
-        spacing: _separacion,
-        children: [
-          SizedBox(
-            width: _anchoDeLaFila,
-            child: Text('FILA', textAlign: TextAlign.right, style: estilo),
-          ),
-          Text('QUÉ PASA', style: estilo),
-        ],
-      ),
-    );
-  }
-}
-
-/// El mensaje va tal cual lo manda la API.
-class _FilaDeError extends StatelessWidget {
-  const _FilaDeError(this.error);
-
-  final ErrorDeFila error;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    return Container(
-      height: _altoDeFilaDeError,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: tokens.bordeVar)),
-      ),
-      child: Row(
-        spacing: _separacion,
-        children: [
-          SizedBox(
-            width: _anchoDeLaFila,
-            child: Text(
-              formatearCantidad(error.fila),
-              textAlign: TextAlign.right,
-              style: TipografiaMaat.codigo.copyWith(color: tokens.tenue),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              error.mensaje,
-              style: _estiloTenue.copyWith(color: tokens.descuadre),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
