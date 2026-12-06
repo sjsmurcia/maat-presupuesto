@@ -15,13 +15,20 @@ final String _octubre = rutaDelCierre(idEmpresaDemo, anioDemo, mesAbiertoDemo);
 const _boton = 'Cerrar octubre 2026';
 const _verbo = 'Cerrar octubre';
 
+/// Octubre como lo da la API una vez cerrado.
+final Map<String, Object?> _octubreCerrado = {
+  ...ejemplosCierre[_octubre]! as Map<String, Object?>,
+  'cerrado': true,
+};
+
 /// El falso responde lo mismo al GET y al POST de una ruta: cada test
 /// cambia la respuesta de octubre después de cargar su vista previa.
 Future<(ClienteHttpFalso, Map<String, Object?>)> _montar(
   WidgetTester tester, {
   EmpresaElegida empresa = empresaDePrueba,
+  Map<String, Object?> cambios = const {},
 }) async {
-  final respuestas = {...ejemplosCierre};
+  final respuestas = {...ejemplosCierre, ...cambios};
   final cliente = await montarPantalla(
     tester,
     const PantallaCierre(),
@@ -49,8 +56,7 @@ void main() {
       'octubre cerrado', (tester) async {
     // Arrange: después del POST, la API da la foto de octubre cerrada.
     final (cliente, respuestas) = await _montar(tester);
-    final previa = ejemplosCierre[_octubre]! as Map<String, Object?>;
-    respuestas[_octubre] = {...previa, 'cerrado': true};
+    respuestas[_octubre] = _octubreCerrado;
 
     // Act
     await _cerrarY(tester, _verbo);
@@ -61,6 +67,20 @@ void main() {
     expect(find.text('OCTUBRE 2026 · CERRADO'), findsOneWidget);
     expect(find.text('Foto del cierre'), findsOneWidget);
     expect(find.text(_boton), findsNothing);
+  });
+
+  testWidgets('un mes que la API ya da cerrado no ofrece cerrarlo, aunque la '
+      'sesión lo tenga abierto', (tester) async {
+    // Arrange: otro usuario cerró octubre; la sesión sigue con el 10.
+    final cambios = {_octubre: _octubreCerrado};
+
+    // Act
+    await _montar(tester, cambios: cambios);
+
+    // Assert
+    expect(find.textContaining('Cerrar'), findsNothing);
+    expect(find.textContaining('Octubre 2026 está cerrado.'), findsOneWidget);
+    expect(find.text('Foto del cierre'), findsOneWidget);
   });
 
   testWidgets('cancelar el diálogo no envía nada', (tester) async {
