@@ -81,7 +81,7 @@ void main() {
     expect(find.text('ED'), findsOneWidget);
     expect(find.text('Empresa Demo'), findsOneWidget);
     expect(
-      find.text('Analista de presupuesto · presupuesto 2026 en BORRADOR'),
+      find.text('Analista de presupuesto · octubre 2026 ABIERTO'),
       findsOneWidget,
     );
   });

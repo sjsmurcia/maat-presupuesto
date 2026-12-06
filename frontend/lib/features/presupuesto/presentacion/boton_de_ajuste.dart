@@ -1,0 +1,51 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/sesion/sesion.dart';
+import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
+import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
+import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/dialogo_de_ajuste.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+const _permisoAjustar = 'presupuesto.ajustar';
+
+/// «Ajuste presupuestario», en la cabecera del ejercicio aprobado. Sin
+/// `presupuesto.ajustar` se ve atenuado: nunca se esconde (D52).
+class BotonDeAjuste extends StatelessWidget {
+  const BotonDeAjuste({
+    required this.presupuesto,
+    required this.empresa,
+    required this.alRegistrar,
+    super.key,
+  });
+
+  final PresupuestoEnPantalla presupuesto;
+  final EmpresaElegida empresa;
+
+  /// Se llama cuando el ajuste quedó registrado, pendiente de aprobar.
+  final VoidCallback alRegistrar;
+
+  @override
+  Widget build(BuildContext context) {
+    final puedeAjustar = empresa.tienePermiso(_permisoAjustar);
+    return AccionAtenuable(
+      texto: 'Ajuste presupuestario',
+      icono: Symbols.swap_horiz,
+      alto: MedidasMaat.botonCabecera,
+      alTocar: puedeAjustar ? () => unawaited(_abrir(context)) : null,
+    );
+  }
+
+  Future<void> _abrir(BuildContext context) async {
+    final vista = presupuesto.vista;
+    final registrado = await registrarAjusteConDialogo(context, (
+      ejercicio: (empresaId: empresa.id, anio: vista.anio),
+      estado: vista.estado,
+      lineas: etiquetasDeLasLineas(vista.lineas, presupuesto.areas),
+      mesAbierto: empresa.mesAbierto,
+    ));
+    if (registrado && context.mounted) alRegistrar();
+  }
+}
