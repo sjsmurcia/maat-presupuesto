@@ -15,6 +15,7 @@ import '../cliente_que_rechaza.dart';
 const _rutaDeLasReglas = '/empresas/$idEmpresaDemo/ejercicios/$anioDemo/reglas';
 final Finder _nuevaVersion = find.text('Nueva versión');
 final Finder _guardar = find.text('Guardar la versión');
+final Finder _centroDelUltimoFijo = find.byType(DropdownButton<String>).last;
 
 /// Con [espera], el GET de las reglas responde recién cuando el test la
 /// completa: así se ve la pantalla mientras las vuelve a pedir.
@@ -52,9 +53,17 @@ Future<ClienteHttpFalso> _abrirEn5203(
   return cliente;
 }
 
+/// El editor crece con sus filas: lo que se toca primero se trae a la vista.
 Future<void> _tocar(WidgetTester tester, Finder boton) async {
+  await tester.ensureVisible(boton);
   await tester.tap(boton);
   await tester.pumpAndSettle();
+}
+
+/// Escribir habilita «Guardar» recién en el cuadro siguiente.
+Future<void> _escribir(WidgetTester tester, Finder campo, String texto) async {
+  await tester.enterText(campo, texto);
+  await tester.pump();
 }
 
 double _opacidadDe(WidgetTester tester, Finder boton) => tester
@@ -165,5 +174,94 @@ void main() {
 
     // Assert: el gasto elegido no cambia.
     expect(find.text('Regla del gasto 5203 en CC-1910'), findsOneWidget);
+  });
+
+  group('los montos fijos', () {
+    Future<List<Object?>> fijosGuardados(ClienteHttpFalso cliente) async {
+      final cuerpo = cliente.enviados.single.cuerpo! as Map<String, Object?>;
+      return cuerpo['fijos']! as List<Object?>;
+    }
+
+    testWidgets('uno nuevo se guarda con su centro y el monto escrito', (
+      tester,
+    ) async {
+      // Arrange
+      final cliente = await _abrirEn5203(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.text('Agregar un monto fijo'));
+      await _tocar(tester, _centroDelUltimoFijo);
+      await _tocar(tester, find.text('CC-1100 · Contabilidad').last);
+      await _escribir(tester, find.byType(TextField).last, '2500.50');
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(await fijosGuardados(cliente), [
+        {'centro': 'CC-1990', 'monto': '15000.00'},
+        {'centro': 'CC-1100', 'monto': '2500.50'},
+      ]);
+    });
+
+    testWidgets('solo se ofrecen los centros que reciben de una regla', (
+      tester,
+    ) async {
+      // Arrange
+      await _abrirEn5203(tester);
+      await _tocar(tester, _nuevaVersion);
+      await _tocar(tester, find.text('Agregar un monto fijo'));
+
+      // Act
+      await _tocar(tester, _centroDelUltimoFijo);
+
+      // Assert: un genérico no recibe (D81).
+      expect(find.text('CC-1000 · Administración'), findsWidgets);
+      expect(find.text('CC-1910 · Servicios Generales'), findsNothing);
+    });
+
+    testWidgets('uno que se cambia se guarda con su monto nuevo', (
+      tester,
+    ) async {
+      // Arrange
+      final cliente = await _abrirEn5203(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _escribir(tester, find.byType(TextField), '16000');
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(await fijosGuardados(cliente), [
+        {'centro': 'CC-1990', 'monto': '16000'},
+      ]);
+    });
+
+    testWidgets('uno que se quita no se guarda', (tester) async {
+      // Arrange
+      final cliente = await _abrirEn5203(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.byTooltip('Quitar este monto fijo'));
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(await fijosGuardados(cliente), isEmpty);
+    });
+
+    testWidgets('mientras uno no tiene centro, «Guardar» se ve a 0.45 y no '
+        'manda nada', (tester) async {
+      // Arrange
+      final cliente = await _abrirEn5203(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.text('Agregar un monto fijo'));
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(_opacidadDe(tester, _guardar), 0.45);
+      expect(cliente.enviados, isEmpty);
+    });
   });
 }

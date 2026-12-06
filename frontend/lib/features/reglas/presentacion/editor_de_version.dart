@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
@@ -10,6 +11,7 @@ import 'package:maat_presupuesto/features/reglas/aplicacion/guardar_version_prov
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
 import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
 import 'package:maat_presupuesto/features/reglas/datos/version_nueva.dart';
+import 'package:maat_presupuesto/features/reglas/presentacion/fijos_del_editor.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/tramos_de_la_version.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
@@ -49,7 +51,19 @@ class _Editor extends ConsumerStatefulWidget {
 
 class _EstadoDelEditor extends ConsumerState<_Editor> {
   late int _mes = widget.datos.mesAbierto;
+  late final List<FijoEnEdicion> _fijos = [
+    for (final fijo in widget.datos.desde.fijos)
+      FijoEnEdicion(centro: fijo.centro, monto: fijo.monto.toStringAsFixed(2)),
+  ];
   var _estaGuardando = false;
+
+  @override
+  void dispose() {
+    for (final fijo in _fijos) {
+      fijo.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,26 +72,65 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
     return MarcoDelDialogo(
       children: [
         _Titulo(datos.desde),
-        CampoDelDialogo(
-          rotulo: 'Vale desde',
-          child: ListaDelDialogo<int>(
-            valor: _mes,
-            opciones: _mesesDesde(datos.mesAbierto, datos.ejercicio.anio),
-            alElegir: (mes) => setState(() => _mes = mes),
-          ),
-        ),
-        TramosDeLaVersion(
-          version: datos.desde,
-          nombresDeBases: datos.nombresDeBases,
+        _campoDelMes(),
+        _tramoDeLosFijos(),
+        MarcoDelTramo(
+          tituloDeLosPedazos,
+          filasDePedazos(datos.desde.pedazos, datos.nombresDeBases),
         ),
         if (rechazo != null)
           MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
         BotonesDelDialogo(
           verbo: 'Guardar la versión',
-          alConfirmar: _estaGuardando ? null : _guardar,
+          alConfirmar: _sePuedeGuardar ? _guardar : null,
         ),
       ],
     );
+  }
+
+  /// Se atenúa mientras va en camino, para no mandarla dos veces, y
+  /// mientras a un monto fijo le falta su centro o su monto.
+  bool get _sePuedeGuardar =>
+      !_estaGuardando && _fijos.every((fijo) => fijo.estaCompleto);
+
+  Widget _campoDelMes() {
+    final datos = widget.datos;
+    return CampoDelDialogo(
+      rotulo: 'Vale desde',
+      child: ListaDelDialogo<int>(
+        valor: _mes,
+        opciones: _mesesDesde(datos.mesAbierto, datos.ejercicio.anio),
+        alElegir: (mes) => setState(() => _mes = mes),
+      ),
+    );
+  }
+
+  /// Los centros que reciben se piden al abrir; un error sale tal cual.
+  Widget _tramoDeLosFijos() {
+    final empresaId = widget.datos.ejercicio.empresaId;
+    return switch (ref.watch(receptoresProvider(empresaId))) {
+      AsyncData(:final value) => FijosDelEditor(
+        fijos: _fijos,
+        receptores: {
+          for (final receptor in value)
+            receptor.codigo: '${receptor.codigo} · ${receptor.nombre}',
+        },
+        alAgregar: () => setState(() => _fijos.add(FijoEnEdicion())),
+        alQuitar: _quitarFijo,
+        alCambiar: () => setState(() {}),
+      ),
+      AsyncError(:final error) => MaatBanner(
+        tono: TonoDeBanner.bloqueo,
+        mensaje: error is ErrorDeApi ? error.mensaje : '$error',
+      ),
+      _ => const LinearProgressIndicator(),
+    };
+  }
+
+  /// Su campo se suelta después del cuadro en que deja de verse.
+  void _quitarFijo(FijoEnEdicion fijo) {
+    setState(() => _fijos.remove(fijo));
+    WidgetsBinding.instance.addPostFrameCallback((_) => fijo.dispose());
   }
 
   /// Mientras va en camino, «Guardar» se atenúa para no mandarla dos veces.
@@ -98,8 +151,8 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
       cuenta: desde.cuenta,
       mesDesde: _mes,
       fijos: [
-        for (final fijo in desde.fijos)
-          (centro: fijo.centro, monto: fijo.monto.toStringAsFixed(2)),
+        for (final fijo in _fijos)
+          (centro: fijo.centro!, monto: fijo.monto.text),
       ],
       pedazos: desde.pedazos,
     );

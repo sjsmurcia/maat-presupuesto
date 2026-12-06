@@ -33,26 +33,38 @@ class TramosDeLaVersion extends StatelessWidget {
       spacing: _separacion,
       children: [
         Expanded(
-          child: _Tramo('Tramo 1 · montos fijos al mes', [
+          child: MarcoDelTramo(tituloDeLosFijos, [
             for (final fijo in fijos) _Fijo(fijo),
-            if (fijos.isEmpty) const _SinFijos(),
+            if (fijos.isEmpty) const SinFijos(),
           ]),
         ),
         Expanded(
           flex: 2,
-          child: _Tramo('Tramo 2 · lo que queda, en pedazos', [
-            for (final (indice, pedazo) in pedazos.indexed)
-              _Pedazo(
-                letra: String.fromCharCode('A'.codeUnitAt(0) + indice),
-                porcentaje: '${pedazo.porcentaje} %',
-                destino: describirPedazo(pedazo, nombresDeBases),
-              ),
-          ]),
+          child: MarcoDelTramo(
+            tituloDeLosPedazos,
+            filasDePedazos(pedazos, nombresDeBases),
+          ),
         ),
       ],
     );
   }
 }
+
+const tituloDeLosFijos = 'Tramo 1 · montos fijos al mes';
+const tituloDeLosPedazos = 'Tramo 2 · lo que queda, en pedazos';
+
+/// Cada pedazo con su letra, su porcentaje y a dónde va.
+List<Widget> filasDePedazos(
+  List<Pedazo> pedazos,
+  Map<String, String> nombresDeBases,
+) => [
+  for (final (indice, pedazo) in pedazos.indexed)
+    _Pedazo(
+      letra: String.fromCharCode('A'.codeUnitAt(0) + indice),
+      porcentaje: '${pedazo.porcentaje} %',
+      destino: describirPedazo(pedazo, nombresDeBases),
+    ),
+];
 
 /// A dónde va un pedazo, en palabras: entero a un centro, o por una base,
 /// toda o solo algunos destinos (D43 y D80).
@@ -65,8 +77,9 @@ String describirPedazo(Pedazo pedazo, Map<String, String> nombresDeBases) {
       '${unirConY(pedazo.destinos)}';
 }
 
-class _Tramo extends StatelessWidget {
-  const _Tramo(this.titulo, this.filas);
+/// Un tramo de la regla: su título en versalitas y sus filas, en un borde.
+class MarcoDelTramo extends StatelessWidget {
+  const MarcoDelTramo(this.titulo, this.filas, {super.key});
 
   final String titulo;
   final List<Widget> filas;
@@ -111,8 +124,8 @@ class _Fijo extends StatelessWidget {
   }
 }
 
-class _SinFijos extends StatelessWidget {
-  const _SinFijos();
+class SinFijos extends StatelessWidget {
+  const SinFijos({super.key});
 
   @override
   Widget build(BuildContext context) {
