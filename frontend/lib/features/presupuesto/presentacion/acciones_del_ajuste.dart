@@ -9,6 +9,7 @@ import 'package:maat_presupuesto/core/widgets/maat_dialogo_confirmar.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/revisar_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/dialogo_del_motivo.dart';
 
 const _separacion = 8.0;
 
@@ -20,6 +21,18 @@ enum _Accion {
     'presupuesto.aprobar',
     'El vigente cambia con sus movimientos y el tablero compara contra él. '
         'Un ajuste aprobado no se edita: si hace falta, se anula con otro.',
+  ),
+  rechazar(
+    'Rechazar',
+    'presupuesto.aprobar',
+    'El vigente no cambia, y el ajuste queda en la lista como rechazado, '
+        'con su motivo.',
+  ),
+  anular(
+    'Anular',
+    'presupuesto.ajustar',
+    'Se registra el mismo ajuste al revés, que queda pendiente: el vigente '
+        'vuelve a lo de antes cuando otro usuario apruebe la anulación.',
   );
 
   const _Accion(this.texto, this.permiso, this.explicacion);
@@ -31,10 +44,11 @@ enum _Accion {
   String get verbo => '$texto el ajuste';
 }
 
-/// Lo que ofrece cada estado: el pendiente se aprueba. Si se puede, lo
-/// decide la API.
+/// Lo que ofrece cada estado: el pendiente se revisa, el aprobado se anula
+/// (D115) y el rechazado no tiene nada. Si se puede, lo decide la API.
 const Map<String, List<_Accion>> _accionesDelEstado = {
-  'PENDIENTE': [_Accion.aprobar],
+  'PENDIENTE': [_Accion.aprobar, _Accion.rechazar],
+  'APROBADO': [_Accion.anular],
 };
 
 /// Los botones de un ajuste. Sin su permiso, o mientras una revisión va en
@@ -66,20 +80,34 @@ class AccionesDelAjuste extends ConsumerWidget {
     );
   }
 
-  /// Aprobar pide confirmarlo.
+  /// Aprobar pide confirmarlo; rechazar y anular piden su motivo.
   Future<void> _revisar(
     BuildContext context,
     WidgetRef ref,
     _Accion accion,
   ) async {
     final revision = ref.read(revisarAjusteProvider.notifier);
-    final confirmado = await confirmarConDialogo(
+    if (accion == _Accion.aprobar) {
+      final confirmado = await confirmarConDialogo(
+        context,
+        titulo: '¿${accion.verbo}?',
+        mensaje: accion.explicacion,
+        verbo: accion.verbo,
+      );
+      if (confirmado) await revision.aprobar(ejercicio, ajuste.id);
+      return;
+    }
+    final motivo = await pedirMotivoConDialogo(
       context,
-      titulo: '¿${accion.verbo}?',
-      mensaje: accion.explicacion,
+      titulo: accion.verbo,
+      explicacion: accion.explicacion,
       verbo: accion.verbo,
     );
-    if (confirmado) await revision.aprobar(ejercicio, ajuste.id);
+    if (motivo == null) return;
+    final enviar = accion == _Accion.rechazar
+        ? revision.rechazar
+        : revision.anular;
+    await enviar(ejercicio, ajuste.id, motivo: motivo);
   }
 }
 
