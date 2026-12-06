@@ -89,7 +89,7 @@ class _FilaFija extends StatelessWidget {
         Expanded(
           child: ListaDelDialogo<String>(
             valor: fijo.centro,
-            opciones: _opciones,
+            opciones: receptores,
             pista: 'Elige el centro',
             alElegir: (centro) {
               fijo.centro = centro;
@@ -105,14 +105,6 @@ class _FilaFija extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  /// Un centro copiado que ya no recibe sigue en la lista, para que se vea:
-  /// al guardar, la API lo rechaza nombrándolo (D86).
-  Map<String, String> get _opciones {
-    final centro = fijo.centro;
-    final faltaElCopiado = centro != null && !receptores.containsKey(centro);
-    return {if (faltaElCopiado) centro: centro, ...receptores};
   }
 }
 
