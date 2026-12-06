@@ -31,6 +31,8 @@ ESTADOS_DEL_EJERCICIO = ("BORRADOR", "APROBADO")
 DESTINOS = ("DIRECTO", "DISTRIBUIDO", "CENTRALIZADO")  # los de presupuesto.clasificacion
 # Por qué un genérico se quedó con su monto (decisiones 12, 45 y 82).
 MOTIVOS = ("SIN_REGLA", "NO_ALCANZA_PARA_LOS_FIJOS", "BASE_SIN_VALORES")
+TIPOS_DE_AJUSTE = ("TRASLADO", "AUMENTO", "REBAJA")  # los de presupuesto.ajustes
+ESTADOS_DEL_AJUSTE = ("PENDIENTE", "APROBADO", "RECHAZADO")
 UUID_NUEVO = text("gen_random_uuid()")
 
 
@@ -253,6 +255,9 @@ class Linea(Base):
         ForeignKeyConstraint(
             ["empresa_id", "generico"], ["centros.empresa_id", "centros.codigo"]
         ),
+        ForeignKeyConstraint(
+            ["empresa_id", "creada_por_ajuste_id"], ["ajustes.empresa_id", "ajustes.id"]
+        ),
         CheckConstraint("length(trim(descripcion)) > 0", name="ck_lineas_descripcion"),
     )
 
@@ -263,6 +268,8 @@ class Linea(Base):
     descripcion: Mapped[str] = mapped_column(String(200))
     area_id: Mapped[uuid.UUID]  # el responsable
     generico: Mapped[str | None] = mapped_column(String(30))  # solo en un gasto compartido
+    # el ajuste que la creó: su original cuenta como cero (decisión 114)
+    creada_por_ajuste_id: Mapped[uuid.UUID | None]
 
 
 class Monto(Base):
@@ -585,3 +592,101 @@ class FotoDelCierre(Base):
     motivo: Mapped[str | None] = mapped_column(String(30))
     presupuesto: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default=text("0"))
     real: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default=text("0"))
+
+
+class Ajuste(Base):
+    """Un ajuste del presupuesto aprobado: no se edita ni se borra, se anula (115 a 117).
+
+    Solo el aprobado cambia el vigente, y lo aprueba o lo rechaza otro usuario (decisión 116).
+    """
+
+    __tablename__ = "ajustes"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "id"),
+        ForeignKeyConstraint(
+            ["empresa_id", "ejercicio_id"], ["ejercicios.empresa_id", "ejercicios.id"]
+        ),
+        ForeignKeyConstraint(["empresa_id", "anula_id"], ["ajustes.empresa_id", "ajustes.id"]),
+        CheckConstraint(f"tipo IN ({_valores_sql(TIPOS_DE_AJUSTE)})", name="ck_ajustes_tipo"),
+        CheckConstraint(
+            f"estado IN ({_valores_sql(ESTADOS_DEL_AJUSTE)})", name="ck_ajustes_estado"
+        ),
+        CheckConstraint("length(trim(motivo)) > 0", name="ck_ajustes_motivo"),
+        CheckConstraint(
+            "length(trim(motivo_del_rechazo)) > 0", name="ck_ajustes_motivo_del_rechazo"
+        ),
+        CheckConstraint(
+            "(estado = 'APROBADO') = (aprobado_por IS NOT NULL)"
+            " AND (aprobado_por IS NULL) = (aprobado_en IS NULL)",
+            name="ck_ajustes_aprobado",
+        ),
+        CheckConstraint(
+            "(estado = 'RECHAZADO') = (rechazado_por IS NOT NULL)"
+            " AND (rechazado_por IS NULL) = (rechazado_en IS NULL)"
+            " AND (rechazado_por IS NULL) = (motivo_del_rechazo IS NULL)",
+            name="ck_ajustes_rechazado",
+        ),
+        CheckConstraint(
+            "registrado_por <> aprobado_por AND registrado_por <> rechazado_por",
+            name="ck_ajustes_cuatro_ojos",
+        ),
+        CheckConstraint("anula_id <> id", name="ck_ajustes_anula"),
+        # un ajuste se anula una vez; si su anulación se rechaza, se puede otra (decisión 115)
+        Index(
+            "ux_ajustes_anulacion", "anula_id", unique=True,
+            postgresql_where=text("estado <> 'RECHAZADO'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    empresa_id: Mapped[uuid.UUID]
+    ejercicio_id: Mapped[uuid.UUID]
+    tipo: Mapped[str] = mapped_column(String(10))
+    estado: Mapped[str] = mapped_column(String(10), server_default=text("'PENDIENTE'"))
+    motivo: Mapped[str] = mapped_column(String(500))
+    registrado_por: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuarios.id"))
+    registrado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    aprobado_por: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprobado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rechazado_por: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("usuarios.id"))
+    rechazado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_del_rechazo: Mapped[str | None] = mapped_column(String(500))
+    anula_id: Mapped[uuid.UUID | None]  # el ajuste que este deshace al revés
+
+
+class MovimientoDeAjuste(Base):
+    """Lo que un ajuste sube o baja de una línea en un mes (decisión 117)."""
+
+    __tablename__ = "ajustes_movimientos"
+    __table_args__ = (
+        ForeignKeyConstraint(["empresa_id", "ajuste_id"], ["ajustes.empresa_id", "ajustes.id"]),
+        ForeignKeyConstraint(["empresa_id", "linea_id"], ["lineas.empresa_id", "lineas.id"]),
+        ForeignKeyConstraint(["empresa_id", "cuenta"], ["cuentas.empresa_id", "cuentas.codigo"]),
+        ForeignKeyConstraint(["empresa_id", "area_id"], ["areas.empresa_id", "areas.id"]),
+        ForeignKeyConstraint(
+            ["empresa_id", "generico"], ["centros.empresa_id", "centros.codigo"]
+        ),
+        CheckConstraint("orden >= 1", name="ck_ajustes_movimientos_orden"),
+        CheckConstraint("mes BETWEEN 1 AND 12", name="ck_ajustes_movimientos_mes"),
+        CheckConstraint(
+            "linea_id IS NOT NULL OR cuenta IS NOT NULL", name="ck_ajustes_movimientos_linea"
+        ),
+        CheckConstraint(
+            "(cuenta IS NULL) = (descripcion IS NULL) AND (cuenta IS NULL) = (area_id IS NULL)"
+            " AND (generico IS NULL OR cuenta IS NOT NULL)",
+            name="ck_ajustes_movimientos_propuesta",
+        ),
+    )
+
+    ajuste_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    orden: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    empresa_id: Mapped[uuid.UUID]
+    linea_id: Mapped[uuid.UUID | None]  # sin línea, propone una nueva que nace al aprobar (114)
+    mes: Mapped[int] = mapped_column(SmallInteger)
+    monto: Mapped[Decimal] = mapped_column(Numeric(14, 2))  # positivo sube y negativo baja
+    cuenta: Mapped[str | None] = mapped_column(String(30))  # la línea propuesta, si hay
+    descripcion: Mapped[str | None] = mapped_column(String(200))
+    area_id: Mapped[uuid.UUID | None]
+    generico: Mapped[str | None] = mapped_column(String(30))
