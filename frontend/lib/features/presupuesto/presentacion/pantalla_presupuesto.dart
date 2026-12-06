@@ -17,6 +17,7 @@ import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_e
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/plantilla_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _separacionCifras = 32.0;
@@ -26,6 +27,9 @@ const _permisoVer = 'presupuesto.ver';
 /// La lista de los ajustes la puede leer quien los registra o los aprueba.
 const _permisosDeLosAjustes = {'presupuesto.ajustar', 'presupuesto.aprobar'};
 const _sinConexion = 'Revisa tu conexión y vuelve a intentarlo.';
+const _ajustePendiente =
+    'El ajuste quedó pendiente: el vigente cambia cuando lo apruebe otro '
+    'usuario con presupuesto.aprobar.';
 
 const Map<String, TonoDeChip> _tonosDelEstado = {
   'BORRADOR': TonoDeChip.borrador,
@@ -93,14 +97,14 @@ class _Presupuesto extends ConsumerWidget {
 class _Aviso extends StatelessWidget {
   const _Aviso(
     this.aviso, {
-    this.titulo = 'Presupuesto',
-    this.chip,
+    this.cabecera = const MaatCabecera(titulo: 'Presupuesto'),
+    this.banner,
     this.acciones = const [],
   });
 
   final _Estado aviso;
-  final String titulo;
-  final Widget? chip;
+  final Widget cabecera;
+  final Widget? banner;
   final List<Widget> acciones;
 
   @override
@@ -108,7 +112,8 @@ class _Aviso extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MaatCabecera(titulo: titulo, estado: chip),
+        cabecera,
+        ?banner,
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: MedidasMaat.margenLateral,
@@ -138,38 +143,67 @@ class _Contenido extends StatefulWidget {
 
 class _EstadoDelContenido extends State<_Contenido> {
   var _quedoUnAjustePendiente = false;
+  String? _rechazoDeLaPlantilla;
 
   @override
   Widget build(BuildContext context) {
     final vista = widget.presupuesto.vista;
-    final titulo = 'Presupuesto ${vista.anio}';
-    final chip = MaatChip.conTexto(
-      vista.estado,
-      _tonosDelEstado[vista.estado] ?? TonoDeChip.contorno,
+    final cabecera = MaatCabecera(
+      titulo: 'Presupuesto ${vista.anio}',
+      estado: MaatChip.conTexto(
+        vista.estado,
+        _tonosDelEstado[vista.estado] ?? TonoDeChip.contorno,
+      ),
+      acciones: _acciones(),
     );
+    final banner = _bannerDelRechazo();
     if (vista.estaVacio) {
-      return _Aviso(_vacioDe(vista.anio), titulo: titulo, chip: chip);
+      return _Aviso(_vacioDe(vista.anio), cabecera: cabecera, banner: banner);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MaatCabecera(titulo: titulo, estado: chip, acciones: _acciones()),
+        cabecera,
         _Cifras(vista.cifras),
-        if (_quedoUnAjustePendiente) const _AjustePendiente(),
+        if (_quedoUnAjustePendiente)
+          const _BannerDelEjercicio(
+            TonoDeBanner.confirmacion,
+            _ajustePendiente,
+          ),
+        ?banner,
         Expanded(child: _Cuerpo(widget.presupuesto, empresa: widget.empresa)),
       ],
     );
   }
 
-  /// Lo aprobado ya no se edita: cambia con ajustes (D32 y D59).
-  List<Widget> _acciones() => [
-    if (_estaAprobado(widget.presupuesto.vista))
-      BotonDeAjuste(
-        presupuesto: widget.presupuesto,
-        empresa: widget.empresa,
-        alRegistrar: () => setState(() => _quedoUnAjustePendiente = true),
-      ),
-  ];
+  Widget? _bannerDelRechazo() => switch (_rechazoDeLaPlantilla) {
+    final String rechazo => _BannerDelEjercicio(TonoDeBanner.bloqueo, rechazo),
+    null => null,
+  };
+
+  /// Lo aprobado ya no se edita: cambia con ajustes (D32 y D59), y sin
+  /// líneas no hay qué ajustar. El borrador también se arma por archivo, con
+  /// su plantilla (D35 y D36).
+  List<Widget> _acciones() {
+    final vista = widget.presupuesto.vista;
+    final ejercicio = (empresaId: widget.empresa.id, anio: vista.anio);
+    return [
+      if (_estaAprobado(vista) && !vista.estaVacio)
+        BotonDeAjuste(
+          presupuesto: widget.presupuesto,
+          empresa: widget.empresa,
+          alRegistrar: () => setState(() => _quedoUnAjustePendiente = true),
+        ),
+      if (vista.estado == 'BORRADOR') ...[
+        BotonDeLaPlantilla(
+          ejercicio: ejercicio,
+          alTerminar: (rechazo) {
+            if (mounted) setState(() => _rechazoDeLaPlantilla = rechazo);
+          },
+        ),
+      ],
+    ];
+  }
 }
 
 /// Las líneas y, en el ejercicio aprobado, sus ajustes, en un mismo
@@ -201,24 +235,23 @@ class _Cuerpo extends StatelessWidget {
   }
 }
 
-class _AjustePendiente extends StatelessWidget {
-  const _AjustePendiente();
+/// Un aviso bajo las cifras, como el ajuste que quedó pendiente.
+class _BannerDelEjercicio extends StatelessWidget {
+  const _BannerDelEjercicio(this.tono, this.mensaje);
+
+  final TonoDeBanner tono;
+  final String mensaje;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
         MedidasMaat.margenLateral,
         0,
         MedidasMaat.margenLateral,
         _bajoLasCifras,
       ),
-      child: MaatBanner(
-        tono: TonoDeBanner.confirmacion,
-        mensaje:
-            'El ajuste quedó pendiente: el vigente cambia cuando lo apruebe '
-            'otro usuario con presupuesto.aprobar.',
-      ),
+      child: MaatBanner(tono: tono, mensaje: mensaje),
     );
   }
 }
