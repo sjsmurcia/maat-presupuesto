@@ -18,6 +18,8 @@ const _anchoDelMes = 120.0;
 const _anchoDeMovimientos = 100.0;
 const _anchoDelEstado = 110.0;
 final _fecha = DateFormat('dd/MM/yyyy');
+const _sinRespuesta =
+    'El servidor no respondió. Vuelve a intentarlo en un momento.';
 
 const Map<bool, (String, TonoDeChip)> _estados = {
   true: ('VIGENTE', TonoDeChip.cuadra),
@@ -89,7 +91,7 @@ class _Cargas extends ConsumerWidget {
           error: (error, _) => MaatEstado(
             icono: Symbols.error,
             titulo: 'No se pudo leer el historial',
-            cuerpo: error is ErrorDeApi ? error.mensaje : '$error',
+            cuerpo: error is ErrorDeApi ? error.mensaje : _sinRespuesta,
           ),
           loading: () => const LinearProgressIndicator(),
         );

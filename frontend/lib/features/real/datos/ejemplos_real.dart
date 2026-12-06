@@ -41,8 +41,8 @@ const vistaPreviaConErrores = <String, Object?>{
   'total': '4790112.35',
 };
 
-/// El historial de 2026 hasta septiembre: el primer archivo de septiembre
-/// quedó reemplazado por el segundo (D41).
+/// El historial de 2026 de julio a septiembre: el primer archivo de
+/// septiembre quedó reemplazado por el segundo (D41).
 const historialDeEjemplo = <Object?>[
   {
     'id': 'carga-07',
