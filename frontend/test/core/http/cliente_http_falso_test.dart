@@ -136,6 +136,38 @@ void main() {
     );
   });
 
+  test('una respuesta que es función recibe el cuerpo enviado', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({
+      '/eco': (Object? cuerpo) => {'recibido': cuerpo},
+    });
+
+    // Act
+    final respuesta = await cliente.enviar('/eco', cuerpo: {'anio': 2027});
+
+    // Assert
+    expect(respuesta, {
+      'recibido': {'anio': 2027},
+    });
+  });
+
+  test('una respuesta que es función y devuelve ErrorDeApi lo lanza', () {
+    // Arrange
+    final cliente = ClienteHttpFalso({
+      '/eco': (Object? cuerpo) => const ErrorDeApi(401, 'No entra.'),
+    });
+
+    // Act y Assert
+    expect(
+      () => cliente.enviar('/eco', cuerpo: const {}),
+      throwsA(
+        isA<ErrorDeApi>()
+            .having((e) => e.codigo, 'codigo', 401)
+            .having((e) => e.mensaje, 'mensaje', 'No entra.'),
+      ),
+    );
+  });
+
   test('una respuesta ErrorDeApi 422 llega con el campo que falló', () {
     // Arrange
     final cliente = ClienteHttpFalso({
