@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
@@ -26,6 +27,31 @@ Future<ClienteHttpFalso> _abrir(
   await tester.pumpAndSettle();
   return cliente;
 }
+
+/// Octubre del ejemplo, con Tecnología y sus dos cuentas.
+final Json _octubre = ejemplosTablero[rutaDelMes(10)]! as Json;
+final Json _tecnologia = (_octubre['areas']! as List<Object?>).single! as Json;
+
+/// Administración, con solo la primera cuenta de Tecnología (5101).
+final Json _administracion = {
+  ..._tecnologia,
+  'area_id': 'adm',
+  'nombre': 'Administración',
+  'cuentas': [(_tecnologia['cuentas']! as List<Object?>).first],
+};
+
+Json _conLasDos(int mes, {bool cerrado = false}) =>
+    tablero(mes, [_tecnologia, _administracion], cerrado: cerrado);
+
+Future<void> _elegir(WidgetTester tester, Finder filtro, String opcion) async {
+  await tester.tap(filtro);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(opcion).last);
+  await tester.pumpAndSettle();
+}
+
+final Finder _filtroDeArea = find.byType(DropdownButton<String>);
+final Finder _filtroDeMes = find.byType(DropdownButton<int>);
 
 void main() {
   testWidgets('el tablero abre en el mes abierto con la primera área', (
@@ -89,5 +115,54 @@ void main() {
       find.text('Comercial no tiene nada propio que comparar en 2026'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('la cabecera elige el área y el mes, con los meses de enero '
+      'al abierto', (tester) async {
+    // Arrange
+    await _abrir(tester, ejemplosTablero);
+
+    // Act
+    await tester.tap(_filtroDeMes);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('ÁREA'), findsOneWidget);
+    expect(find.text('Tecnología'), findsOneWidget);
+    expect(find.text('Enero 2026'), findsOneWidget);
+    expect(find.text('Noviembre 2026'), findsNothing);
+  });
+
+  testWidgets('elegir otra área muestra lo suyo sin pedir el tablero de '
+      'nuevo', (tester) async {
+    // Arrange
+    final cliente = await _abrir(tester, {rutaDelMes(10): _conLasDos(10)});
+
+    // Act
+    await _elegir(tester, _filtroDeArea, 'Administración');
+
+    // Assert
+    expect(find.text('5101 Sueldos y salarios'), findsOneWidget);
+    expect(find.text('5204 Servicios en la nube'), findsNothing);
+    expect(cliente.leidas, [rutaDelMes(10)]);
+  });
+
+  testWidgets('elegir otro mes pide su tablero y sigue en el área elegida', (
+    tester,
+  ) async {
+    // Arrange
+    final cliente = await _abrir(tester, {
+      rutaDelMes(10): _conLasDos(10),
+      rutaDelMes(9): _conLasDos(9, cerrado: true),
+    });
+    await _elegir(tester, _filtroDeArea, 'Administración');
+
+    // Act
+    await _elegir(tester, _filtroDeMes, 'Septiembre 2026');
+
+    // Assert
+    expect(find.text('SEPTIEMBRE 2026 · CERRADO'), findsOneWidget);
+    expect(find.text('5204 Servicios en la nube'), findsNothing);
+    expect(cliente.leidas, [rutaDelMes(10), rutaDelMes(9)]);
   });
 }
