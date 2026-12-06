@@ -73,3 +73,9 @@ def validar_montos(montos: Sequence[Decimal]) -> None:
     for nombre, monto in zip(NOMBRES_DE_LOS_MESES, montos, strict=True):
         if monto < 0:
             raise ValueError(f"El monto de {nombre} no puede ser negativo")
+
+
+def validar_total(total: Decimal) -> None:
+    """Lanza ValueError si el total del año es negativo: la misma regla que un mes (127)."""
+    if total < 0:
+        raise ValueError("El total del año no puede ser negativo")

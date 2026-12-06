@@ -9,6 +9,7 @@ from presupuesto.meses import (
     repartir_en_meses,
     validar_montos,
     validar_periodos,
+    validar_total,
 )
 
 
@@ -145,3 +146,15 @@ def test_validar_montos_con_un_mes_negativo_lanza_error_con_su_nombre(
     # Act / Assert
     with pytest.raises(ValueError, match=f"El monto de {nombre} no puede ser negativo"):
         validar_montos(montos)
+
+
+@pytest.mark.parametrize("total", [Decimal("0.00"), Decimal("1200.00")])
+def test_validar_total_en_cero_o_positivo_no_lanza(total: Decimal) -> None:
+    # Act / Assert: no lanza
+    validar_total(total)
+
+
+def test_validar_total_negativo_lanza_error_que_dice_el_total() -> None:
+    # Act / Assert: el total no es un mes, así que el error no nombra a enero (decisión 127)
+    with pytest.raises(ValueError, match="El total del año no puede ser negativo"):
+        validar_total(Decimal("-0.01"))
