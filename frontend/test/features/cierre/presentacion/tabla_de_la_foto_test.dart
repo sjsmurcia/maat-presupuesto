@@ -7,7 +7,11 @@ import 'package:maat_presupuesto/features/cierre/presentacion/tabla_de_la_foto.d
 
 import '../../../core/widgets/montar.dart';
 
-const _areas = {'area-tec': 'Tecnología', 'area-ven': 'Ventas'};
+const _ventas = 'a0000000-0000-0000-0000-000000000005';
+const _areas = {
+  'a0000000-0000-0000-0000-000000000003': 'Tecnología',
+  _ventas: 'Ventas',
+};
 
 /// La vista previa de octubre de los ejemplos, leída como la lee la API.
 final FotoDelCierre _octubre = FotoDelCierre.desdeJson(
@@ -48,6 +52,6 @@ void main() {
     await montar(tester, TablaDeLaFoto(foto: _octubre, areas: const {}));
 
     // Assert
-    expect(find.text('area-ven'), findsOneWidget);
+    expect(find.text(_ventas), findsOneWidget);
   });
 }
