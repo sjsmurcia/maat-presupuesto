@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:maat_presupuesto/core/arbol/ordenar_en_arbol.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/centros_api.dart';
@@ -45,3 +46,11 @@ catalogoDeCentrosProvider = FutureProvider.autoDispose.family((
     areas: await api.listarAreas(empresaId),
   );
 }, retry: (_, _) => null);
+
+/// Lo que dice un fallo de carga: el mensaje de la API tal cual, o uno que
+/// no afirma la causa cuando el error no vino de la API.
+String mensajeDelFallo(Object error) =>
+    error is ErrorDeApi ? error.mensaje : _sinCausaConocida;
+
+const _sinCausaConocida =
+    'Algo falló al cargar los centros y las áreas. Vuelve a intentarlo.';
