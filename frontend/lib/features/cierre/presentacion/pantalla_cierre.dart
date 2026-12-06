@@ -73,14 +73,13 @@ class _Cierre extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mes = ref.watch(mesElegidoProvider);
-    final estado = ref.watch(estadosDeLosMesesProvider)[mes - 1];
     final clave = (empresa: empresa, anio: anio, mes: mes);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const TiraDeMeses(),
         Expanded(child: _Contenido(clave)),
-        PieDelCierre(mes: clave, esAbierto: estado == EstadoDelMes.abierto),
+        PieDelCierre(mes: clave),
       ],
     );
   }

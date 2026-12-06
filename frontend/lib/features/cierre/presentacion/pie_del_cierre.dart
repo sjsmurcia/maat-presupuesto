@@ -13,16 +13,23 @@ import 'package:material_symbols_icons/symbols.dart';
 
 const _anchoDelAviso = 640.0;
 
-/// El pie del mes: el botón de cerrar si es el abierto, y lo que respondió
+/// Solo la foto que mandó la API dice si el mes sigue abierto: la sesión
+/// puede traer un mes abierto viejo, por ejemplo si otro usuario lo cerró.
+bool _sigueAbierto(AsyncValue<VistaDelMes> vista) => switch (vista) {
+  AsyncData(:final value) => !value.foto.estaCerrado,
+  _ => false,
+};
+
+/// El pie del mes: el botón de cerrar si sigue abierto, y lo que respondió
 /// la API al cerrarlo, con el 409 tal cual.
 class PieDelCierre extends ConsumerWidget {
-  const PieDelCierre({required this.mes, required this.esAbierto, super.key});
+  const PieDelCierre({required this.mes, super.key});
 
   final MesDelCierre mes;
-  final bool esAbierto;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final esAbierto = _sigueAbierto(ref.watch(vistaDelMesProvider(mes)));
     final resultado = ref.watch(cerrarMesProvider);
     final nombre = '${nombreConMayuscula(mes.mes)} ${mes.anio}';
     final aviso = switch (resultado) {
