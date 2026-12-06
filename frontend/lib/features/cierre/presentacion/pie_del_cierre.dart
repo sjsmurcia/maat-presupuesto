@@ -93,6 +93,8 @@ class _BotonCerrar extends ConsumerWidget {
           'después no reescribe $nombre, y su real ya no se puede reemplazar.',
       verbo: 'Cerrar $nombre',
     );
-    if (confirmado) await ref.read(cerrarMesProvider.notifier).cerrar(mes);
+    // Mientras el diálogo estaba abierto, el botón pudo salir de la pantalla.
+    if (!confirmado || !context.mounted) return;
+    await ref.read(cerrarMesProvider.notifier).cerrar(mes);
   }
 }
