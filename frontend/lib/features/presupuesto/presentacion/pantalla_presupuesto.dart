@@ -7,11 +7,13 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -64,7 +66,7 @@ class _Presupuesto extends ConsumerWidget {
     return ref
         .watch(presupuestoProvider(clave))
         .when(
-          data: _Contenido.new,
+          data: (presupuesto) => _Contenido(presupuesto, empresa: empresa),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => _Aviso(
             (
@@ -119,14 +121,22 @@ class _Aviso extends StatelessWidget {
 }
 
 /// La cabecera con el estado del ejercicio, la tira de cifras y las líneas.
-class _Contenido extends StatelessWidget {
-  const _Contenido(this.presupuesto);
+class _Contenido extends StatefulWidget {
+  const _Contenido(this.presupuesto, {required this.empresa});
 
   final PresupuestoEnPantalla presupuesto;
+  final EmpresaElegida empresa;
+
+  @override
+  State<_Contenido> createState() => _EstadoDelContenido();
+}
+
+class _EstadoDelContenido extends State<_Contenido> {
+  var _quedoUnAjustePendiente = false;
 
   @override
   Widget build(BuildContext context) {
-    final vista = presupuesto.vista;
+    final vista = widget.presupuesto.vista;
     final titulo = 'Presupuesto ${vista.anio}';
     final chip = MaatChip.conTexto(
       vista.estado,
@@ -138,17 +148,50 @@ class _Contenido extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MaatCabecera(titulo: titulo, estado: chip),
+        MaatCabecera(titulo: titulo, estado: chip, acciones: _acciones()),
         _Cifras(vista.cifras),
+        if (_quedoUnAjustePendiente) const _AjustePendiente(),
         Expanded(
           child: SingleChildScrollView(
             child: LineasDelPresupuesto(
               lineas: vista.lineas,
-              areas: presupuesto.areas,
+              areas: widget.presupuesto.areas,
             ),
           ),
         ),
       ],
+    );
+  }
+
+  /// Lo aprobado ya no se edita: cambia con ajustes (D32 y D59).
+  List<Widget> _acciones() => [
+    if (widget.presupuesto.vista.estado == 'APROBADO')
+      BotonDeAjuste(
+        presupuesto: widget.presupuesto,
+        empresa: widget.empresa,
+        alRegistrar: () => setState(() => _quedoUnAjustePendiente = true),
+      ),
+  ];
+}
+
+class _AjustePendiente extends StatelessWidget {
+  const _AjustePendiente();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(
+        MedidasMaat.margenLateral,
+        0,
+        MedidasMaat.margenLateral,
+        _bajoLasCifras,
+      ),
+      child: MaatBanner(
+        tono: TonoDeBanner.confirmacion,
+        mensaje:
+            'El ajuste quedó pendiente: el vigente cambia cuando lo apruebe '
+            'otro usuario con presupuesto.aprobar.',
+      ),
     );
   }
 }
