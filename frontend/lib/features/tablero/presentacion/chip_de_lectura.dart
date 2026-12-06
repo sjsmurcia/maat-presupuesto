@@ -41,10 +41,6 @@ class ChipDeLectura extends StatelessWidget {
   Widget build(BuildContext context) {
     final (palabra, icono, tono) = _lecturas[celda.lectura]!;
     final (tinta, fondo) = tono(context.tokens);
-    final porcentaje = switch (celda.porcentaje) {
-      null => _sinPorcentaje,
-      final valor => '$valor %',
-    };
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fondo,
@@ -57,19 +53,26 @@ class ChipDeLectura extends StatelessWidget {
           spacing: _separacion,
           children: [
             Icon(icono, size: _tamanoIcono, color: tinta),
-            Flexible(
-              child: Text(
-                conPalabra ? '$porcentaje $palabra' : porcentaje,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TipografiaMaat.chip.copyWith(
-                  color: tinta,
-                  fontFeatures: TipografiaMaat.cifras,
-                ),
-              ),
-            ),
+            Flexible(child: _texto(palabra, tinta)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// El porcentaje y, si se pide, la palabra de la lectura, en una línea.
+  Widget _texto(String palabra, Color tinta) {
+    final porcentaje = switch (celda.porcentaje) {
+      null => _sinPorcentaje,
+      final valor => '$valor %',
+    };
+    return Text(
+      conPalabra ? '$porcentaje $palabra' : porcentaje,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TipografiaMaat.chip.copyWith(
+        color: tinta,
+        fontFeatures: TipografiaMaat.cifras,
       ),
     );
   }

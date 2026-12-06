@@ -89,6 +89,23 @@ class EstadoDeFallo extends StatelessWidget {
   }
 }
 
+/// Sin `tablero.ver` no se pide el tablero (D52).
+class EstadoSinPermiso extends StatelessWidget {
+  const EstadoSinPermiso({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: MedidasMaat.cabeceraPadding,
+      child: MaatEstado(
+        icono: Symbols.lock,
+        titulo: 'No tienes acceso al tablero',
+        cuerpo: 'Ver el tablero pide el permiso tablero.ver.',
+      ),
+    );
+  }
+}
+
 /// Sin ejercicio del año no hay a qué ruta llamar (D61).
 class EstadoSinEjercicio extends StatelessWidget {
   const EstadoSinEjercicio({super.key});

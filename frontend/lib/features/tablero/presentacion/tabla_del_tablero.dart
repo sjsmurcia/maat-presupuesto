@@ -85,45 +85,48 @@ class _Encabezado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final grupo = TextStyle(color: tokens.tenue, fontWeight: FontWeight.w600);
     return DefaultTextStyle.merge(
       style: TipografiaMaat.encabezado.copyWith(color: tokens.tenue),
-      child: Column(
-        children: [
-          _Renglon(
-            alto: MedidasMaat.encabezadoBanda,
-            borde: BorderSide(color: tokens.borde),
-            enLaCuenta: const SizedBox.shrink(),
-            porRango: (rango) => [
-              _Celda(
-                ancho: _anchoDelGrupo(rango),
-                child: Text(
-                  '${_titulos[rango]} · ${rotuloDeMeses(meses[rango]!)}'
-                      .toUpperCase(),
-                  style: grupo,
-                ),
-              ),
-            ],
-          ),
-          _Renglon(
-            alto: MedidasMaat.encabezadoBanda,
-            enLaCuenta: const Text('CUENTA'),
-            porRango: (rango) => [
-              for (final columna in _columnasDeMonto)
-                _Celda(
-                  ancho: _anchos[rango]!.monto,
-                  child: Text(columna.toUpperCase(), textAlign: TextAlign.end),
-                ),
-              _Celda(
-                ancho: _anchos[rango]!.lectura,
-                child: const Text('LECTURA'),
-              ),
-            ],
-          ),
-        ],
-      ),
+      child: Column(children: [_grupos(tokens), _columnas()]),
     );
   }
+
+  /// Arriba, cada rango con sus meses: «MES · OCTUBRE».
+  Widget _grupos(TokensMaat tokens) {
+    final grupo = TextStyle(color: tokens.tenue, fontWeight: FontWeight.w600);
+    return _Renglon(
+      alto: MedidasMaat.encabezadoBanda,
+      borde: BorderSide(color: tokens.borde),
+      enLaCuenta: const SizedBox.shrink(),
+      porRango: (rango) => [
+        _Celda(
+          ancho: _anchoDelGrupo(rango),
+          child: Text(
+            '${_titulos[rango]} · ${rotuloDeMeses(meses[rango]!)}'
+                .toUpperCase(),
+            style: grupo,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Abajo, las columnas de cada rango.
+  Widget _columnas() => _Renglon(
+    alto: MedidasMaat.encabezadoBanda,
+    enLaCuenta: const Text('CUENTA'),
+    porRango: (rango) => [
+      for (final columna in _columnasDeMonto)
+        _Celda(
+          ancho: _anchos[rango]!.monto,
+          child: Text(columna.toUpperCase(), textAlign: TextAlign.end),
+        ),
+      _Celda(
+        ancho: _anchos[rango]!.lectura,
+        child: const Text('LECTURA'),
+      ),
+    ],
+  );
 }
 
 class _FilaDeCuenta extends StatelessWidget {

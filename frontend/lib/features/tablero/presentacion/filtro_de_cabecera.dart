@@ -47,19 +47,21 @@ class FiltroDeCabecera<T extends Object> extends StatelessWidget {
             border: Border.all(color: tokens.borde),
             borderRadius: BorderRadius.circular(MedidasMaat.radio),
           ),
-          child: DropdownButton<T>(
-            value: valor,
-            isExpanded: true,
-            underline: const SizedBox.shrink(),
-            style: TipografiaMaat.celda.copyWith(color: tokens.texto),
-            items: [
-              for (final MapEntry(:key, :value) in opciones.entries)
-                DropdownMenuItem(value: key, child: Text(value)),
-            ],
-            onChanged: (elegido) => alElegir(elegido!),
-          ),
+          child: _lista(tokens),
         ),
       ],
     );
   }
+
+  Widget _lista(TokensMaat tokens) => DropdownButton<T>(
+    value: valor,
+    isExpanded: true,
+    underline: const SizedBox.shrink(),
+    style: TipografiaMaat.celda.copyWith(color: tokens.texto),
+    items: [
+      for (final MapEntry(:key, :value) in opciones.entries)
+        DropdownMenuItem(value: key, child: Text(value)),
+    ],
+    onChanged: (elegido) => alElegir(elegido!),
+  );
 }
