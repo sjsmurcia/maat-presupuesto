@@ -52,6 +52,7 @@ class _Tablero extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!empresa.tienePermiso('tablero.ver')) return const EstadoSinPermiso();
     final anio = empresa.ejercicioActual;
     if (anio == null) return const EstadoSinEjercicio();
     // Sin mes abierto, los 12 meses del ejercicio ya se cerraron.

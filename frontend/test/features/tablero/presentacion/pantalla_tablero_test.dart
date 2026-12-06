@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/features/tablero/datos/ejemplos_tablero.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/pantalla_tablero.dart';
 
@@ -10,12 +12,19 @@ const _sinAprobar =
     'El presupuesto de 2026 no está aprobado: el tablero se ve desde que se '
     'aprueba';
 
-Future<void> _abrir(
+Future<ClienteHttpFalso> _abrir(
   WidgetTester tester,
-  Map<String, Object?> respuestas,
-) async {
-  await montarPantalla(tester, const PantallaTablero(), respuestas: respuestas);
+  Map<String, Object?> respuestas, {
+  EmpresaElegida empresa = empresaDePrueba,
+}) async {
+  final cliente = await montarPantalla(
+    tester,
+    const PantallaTablero(),
+    respuestas: respuestas,
+    empresa: empresa,
+  );
   await tester.pumpAndSettle();
+  return cliente;
 }
 
 void main() {
@@ -30,6 +39,19 @@ void main() {
     expect(find.text('5204 Servicios en la nube'), findsOneWidget);
     expect(find.text('Total de gastos'), findsOneWidget);
     expect(find.textContaining('Octubre está abierto'), findsOneWidget);
+  });
+
+  testWidgets('sin tablero.ver muestra que no tiene acceso y no pide el '
+      'tablero (D52)', (tester) async {
+    // Arrange
+    final sinPermiso = empresaCon(permisos: {'presupuesto.ver'});
+
+    // Act
+    final cliente = await _abrir(tester, ejemplosTablero, empresa: sinPermiso);
+
+    // Assert
+    expect(find.text('No tienes acceso al tablero'), findsOneWidget);
+    expect(cliente.leidas, isEmpty);
   });
 
   testWidgets('sin el presupuesto aprobado muestra el mensaje de la API '
