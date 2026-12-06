@@ -63,6 +63,34 @@ void main() {
     expect(contenedor.read(sesionProvider), isNull);
   });
 
+  test('renovarToken cambia el token y conserva el correo y la empresa', () {
+    // Arrange
+    final contenedor = ProviderContainer.test();
+    contenedor.read(sesionProvider.notifier)
+      ..iniciar(token: 'tk-1', correo: 'analista@ejemplo.edu')
+      ..elegirEmpresa(_universidad);
+
+    // Act
+    contenedor.read(sesionProvider.notifier).renovarToken('tk-2');
+
+    // Assert
+    final sesion = contenedor.read(sesionProvider)!;
+    expect(sesion.token, 'tk-2');
+    expect(sesion.correo, 'analista@ejemplo.edu');
+    expect(sesion.empresa, same(_universidad));
+  });
+
+  test('renovarToken sin sesión no crea una', () {
+    // Arrange
+    final contenedor = ProviderContainer.test();
+
+    // Act
+    contenedor.read(sesionProvider.notifier).renovarToken('tk-2');
+
+    // Assert
+    expect(contenedor.read(sesionProvider), isNull);
+  });
+
   test('cerrar vuelve la sesión a null', () {
     // Arrange
     final contenedor = ProviderContainer.test();
