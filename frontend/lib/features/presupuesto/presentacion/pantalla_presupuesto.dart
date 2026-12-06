@@ -12,6 +12,7 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _separacionCifras = 32.0;
@@ -117,7 +118,7 @@ class _Aviso extends StatelessWidget {
   }
 }
 
-/// La cabecera con el estado del ejercicio y la tira de cifras.
+/// La cabecera con el estado del ejercicio, la tira de cifras y las líneas.
 class _Contenido extends StatelessWidget {
   const _Contenido(this.presupuesto);
 
@@ -139,6 +140,14 @@ class _Contenido extends StatelessWidget {
       children: [
         MaatCabecera(titulo: titulo, estado: chip),
         _Cifras(vista.cifras),
+        Expanded(
+          child: SingleChildScrollView(
+            child: LineasDelPresupuesto(
+              lineas: vista.lineas,
+              areas: presupuesto.areas,
+            ),
+          ),
+        ),
       ],
     );
   }
