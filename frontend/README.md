@@ -28,7 +28,7 @@ Sin bandera, la app habla con la API en `/api` del mismo dominio. En local no ha
 flutter run -d chrome --dart-define=MP_CLIENTE=falso
 ```
 
-Con `MP_CLIENTE=falso` la app usa `ClienteHttpFalso` con los ejemplos de cada funcionalidad: el login entra con cualquier correo y contraseña. El build de Vercel nunca pasa la bandera, así que el sitio publicado siempre usa la API real.
+Con `MP_CLIENTE=falso` la app usa `ClienteHttpFalso` con los ejemplos de cada funcionalidad: el login entra con cualquier correo y contraseña, salvo con la contraseña `incorrecta`, que responde el 401 para ver el error. El build de Vercel nunca pasa la bandera, así que el sitio publicado siempre usa la API real.
 
 Cada funcionalidad guarda sus ejemplos en `features/<funcionalidad>/datos/` y los suma al mapa de `elegirClienteHttp`, en `app/proveedores.dart`. Una ruta sin ejemplo responde un 404.
 
