@@ -227,20 +227,45 @@ def ajustes_aprobados_por_linea(
 def validar_contra_el_vigente(
     sesion: Session, ejercicio: Ejercicio, lineas: Mapping[str, Linea], ajuste: AjusteDelDominio
 ) -> None:
-    """Con el vigente de hoy y los meses que siguen abiertos (decisiones 32, 112 y 116)."""
-    codigos = {linea.cuenta for linea in lineas.values()}
-    consulta = select(Cuenta.codigo, Cuenta.naturaleza).where(
-        Cuenta.empresa_id == ejercicio.empresa_id, Cuenta.codigo.in_(codigos)
-    )
-    naturaleza_de = {codigo: naturaleza for codigo, naturaleza in sesion.execute(consulta)}
-    naturalezas = {
-        clave: Naturaleza(naturaleza_de[linea.cuenta]) for clave, linea in lineas.items()
-    }
+    """Con el vigente de hoy, los meses que siguen abiertos y lo que ya no recibe (32, 58 y 116)."""
+    naturalezas, inactivas = _naturalezas_e_inactivas(sesion, ejercicio, lineas)
     vigente = calcular_el_vigente(sesion, ejercicio, lineas)
     try:
-        validar_ajuste(ajuste, naturalezas, vigente, ejercicio.ultimo_mes_cerrado)
+        validar_ajuste(ajuste, naturalezas, vigente, ejercicio.ultimo_mes_cerrado, inactivas)
     except ValueError as error:
         raise ErrorDeLaApi(422, str(error)) from error
+
+
+def _naturalezas_e_inactivas(
+    sesion: Session, ejercicio: Ejercicio, lineas: Mapping[str, Linea]
+) -> tuple[dict[str, Naturaleza], dict[str, str]]:
+    """La naturaleza de cada línea y, si ya no recibe, lo que está inactivo (58 y 120)."""
+    empresa_id = ejercicio.empresa_id
+    cuentas = {
+        cuenta.codigo: cuenta
+        for cuenta in sesion.scalars(select(Cuenta).where(Cuenta.empresa_id == empresa_id))
+    }
+    areas = {
+        area.id: area for area in sesion.scalars(select(Area).where(Area.empresa_id == empresa_id))
+    }
+    naturalezas = {
+        clave: Naturaleza(cuentas[linea.cuenta].naturaleza) for clave, linea in lineas.items()
+    }
+    inactivas = {
+        clave: inactivo
+        for clave, linea in lineas.items()
+        if (inactivo := _lo_inactivo(areas[linea.area_id], cuentas[linea.cuenta])) is not None
+    }
+    return naturalezas, inactivas
+
+
+def _lo_inactivo(area: Area, cuenta: Cuenta) -> str | None:
+    """El error nombra lo que está inactivo (decisión 120); si son los dos, el área."""
+    if not area.activa:
+        return f"el área {area.codigo}"
+    if not cuenta.activa:
+        return f"la cuenta {cuenta.codigo}"
+    return None
 
 
 def guardar_ajuste(

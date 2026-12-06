@@ -1,5 +1,6 @@
-"""Los ajustes del presupuesto aprobado: traslados, aumentos y rebajas (32 y 111 a 118)."""
+"""Los ajustes del presupuesto aprobado: traslados, aumentos y rebajas (32, 58 y 111 a 120)."""
 
+from collections.abc import Mapping
 from decimal import Decimal
 
 import pytest
@@ -28,14 +29,16 @@ NUBE_VENTAS = "5204-nube-ventas"
 MERCADERIA = "6101-mercaderia"
 CONTADO = "4101-contado"
 NUEVA = "5204-nube-nueva"  # creada por un ajuste: no tiene original (decisión 114)
+MARKETING = "5204-nube-marketing"  # su área se inactivó: puede dar, pero no recibir (58 y 120)
 NATURALEZAS = {
     NUBE_TI: Naturaleza.GASTO, NUBE_VENTAS: Naturaleza.GASTO, NUEVA: Naturaleza.GASTO,
-    MERCADERIA: Naturaleza.COSTO, CONTADO: Naturaleza.INGRESO,
+    MARKETING: Naturaleza.GASTO, MERCADERIA: Naturaleza.COSTO, CONTADO: Naturaleza.INGRESO,
 }
+INACTIVAS: Mapping[str, str] = {MARKETING: "el área MKT"}
 ULTIMO_MES_CERRADO = 2  # marzo es el mes abierto
 VIGENTE = {
     (NUBE_TI, 3): D("1000.00"), (NUBE_TI, 4): D("1000.00"), (NUBE_VENTAS, 3): D("500.00"),
-    (MERCADERIA, 3): D("2000.00"), (CONTADO, 3): D("8000.00"),
+    (MERCADERIA, 3): D("2000.00"), (CONTADO, 3): D("8000.00"), (MARKETING, 3): D("400.00"),
 }
 
 
@@ -49,7 +52,7 @@ def _ajuste(
 
 
 def _validar(ajuste: Ajuste) -> None:
-    validar_ajuste(ajuste, NATURALEZAS, VIGENTE, ULTIMO_MES_CERRADO)
+    validar_ajuste(ajuste, NATURALEZAS, VIGENTE, ULTIMO_MES_CERRADO, INACTIVAS)
 
 
 @pytest.mark.parametrize(
@@ -90,6 +93,21 @@ def test_validar_ajuste_traslado_que_no_suma_cero_lanza_error(
 ) -> None:
     # Act / Assert
     with pytest.raises(ValueError, match="suman cero"):
+        _validar(_ajuste(TRASLADO, *movimientos))
+
+
+@pytest.mark.parametrize(
+    "movimientos",
+    [
+        ((NUBE_TI, 3, "-300.00"), (NUBE_VENTAS, 3, "300.00"), (NUBE_TI, 4, "0.00")),
+        ((NUBE_TI, 3, "0.00"),),
+    ],
+)
+def test_validar_ajuste_traslado_con_un_movimiento_en_cero_lanza_error(
+    movimientos: tuple[tuple[str, int, str], ...],
+) -> None:
+    # Act / Assert: un traslado mueve un monto, y un cero no mueve nada (decisión 111)
+    with pytest.raises(ValueError, match="en cero no mueve nada"):
         _validar(_ajuste(TRASLADO, *movimientos))
 
 
@@ -170,6 +188,35 @@ def test_validar_ajuste_que_deja_una_linea_en_negativo_lanza_error(
     # Act / Assert
     with pytest.raises(ValueError, match=f"{linea} quedaría en negativo en el mes {mes}"):
         _validar(ajuste)
+
+
+@pytest.mark.parametrize(
+    "ajuste",
+    [
+        _ajuste(AUMENTO, (MARKETING, 3, "100.00")),
+        _ajuste(TRASLADO, (NUBE_TI, 3, "-100.00"), (MARKETING, 3, "100.00")),
+        _ajuste(TRASLADO, (MARKETING, 3, "-100.00"), (MARKETING, 4, "100.00")),  # entre sus meses
+    ],
+)
+def test_validar_ajuste_que_le_da_a_una_linea_inactiva_lanza_error_que_nombra_lo_inactivo(
+    ajuste: Ajuste,
+) -> None:
+    # Act / Assert: lo inactivo no recibe nada nuevo (decisiones 58 y 120)
+    mensaje = f"{MARKETING} puede dar, pero no recibir: el área MKT está inactiva"
+    with pytest.raises(ValueError, match=mensaje):
+        _validar(ajuste)
+
+
+@pytest.mark.parametrize(
+    "ajuste",
+    [
+        _ajuste(REBAJA, (MARKETING, 3, "-400.00")),
+        _ajuste(TRASLADO, (MARKETING, 3, "-100.00"), (NUBE_TI, 3, "100.00")),
+    ],
+)
+def test_validar_ajuste_que_le_quita_a_una_linea_inactiva_no_lanza(ajuste: Ajuste) -> None:
+    # Act / Assert: lo que ya tiene se puede rebajar o trasladar a otra línea (decisión 58)
+    _validar(ajuste)
 
 
 def test_validar_cuatro_ojos_con_otro_usuario_no_lanza() -> None:
