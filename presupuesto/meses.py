@@ -7,6 +7,10 @@ from decimal import Decimal
 from presupuesto.dominio import repartir_por_pesos
 
 MESES = 12
+NOMBRES_DE_LOS_MESES = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
 
 # (mes_desde, mes_hasta), los dos incluidos: (1, 4) es de enero a abril.
 Periodo = tuple[int, int]
@@ -59,3 +63,13 @@ def validar_periodos(periodos: Sequence[Periodo]) -> None:
         raise ValueError("Los períodos se traslapan")
     if len(meses) != MESES:
         raise ValueError("Los períodos tienen que cubrir los 12 meses")
+
+
+def validar_montos(montos: Sequence[Decimal]) -> None:
+    """Lanza ValueError, con el nombre del mes, si un monto de la línea es negativo (127).
+
+    El signo lo pone la naturaleza de la cuenta (decisión 64), no el monto.
+    """
+    for nombre, monto in zip(NOMBRES_DE_LOS_MESES, montos, strict=True):
+        if monto < 0:
+            raise ValueError(f"El monto de {nombre} no puede ser negativo")
