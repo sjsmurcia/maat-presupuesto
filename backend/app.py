@@ -3,6 +3,7 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.exceptions import RequestValidationError
 
+from backend.ajustes import rutas_de_los_ajustes
 from backend.areas import rutas_de_areas
 from backend.auth import rutas_de_auth
 from backend.bases import rutas_de_las_bases
@@ -41,6 +42,7 @@ api.include_router(rutas_de_ejercicios)
 api.include_router(rutas_de_lineas)
 api.include_router(rutas_de_periodos)
 api.include_router(rutas_de_la_vista)
+api.include_router(rutas_de_los_ajustes)
 api.include_router(rutas_del_real)
 api.include_router(rutas_de_las_bases)
 api.include_router(rutas_de_las_bases_por_archivo)

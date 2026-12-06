@@ -23,13 +23,15 @@ from tests.api.datos_de_prueba import (
     PASSWORD,
     RESPONSABLE,
     ROL_DE_LA_API,
+    SEGUNDO_ANALISTA,
 )
 
 IDS = {
     "c": EMPRESA_C, "d": EMPRESA_D, "area_d": AREA_D,
     "analista": ANALISTA, "inactivo": INACTIVO, "responsable": RESPONSABLE,
+    "segundo": SEGUNDO_ANALISTA,
 }
-DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable)"
+DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable, :segundo)"
 # Lo que crean los tests del presupuesto, de la hoja a la raíz para respetar las llaves.
 TABLAS_DEL_PRESUPUESTO = (
     "cierres_foto", "cierres",
@@ -65,7 +67,8 @@ def _sembrar_usuarios(conexion: Connection) -> None:
             "INSERT INTO usuarios (id, email, hash_password, activo) VALUES "
             "(:analista, 'analista@ejemplo.edu', :h, true), "
             "(:inactivo, 'inactivo@ejemplo.edu', :h, false), "
-            "(:responsable, 'responsable@ejemplo.edu', :h, true)"
+            "(:responsable, 'responsable@ejemplo.edu', :h, true), "
+            "(:segundo, 'segundo@ejemplo.edu', :h, true)"
         ),
         {**IDS, "h": hashear_password(HASHER, PASSWORD)},
     )
@@ -73,6 +76,7 @@ def _sembrar_usuarios(conexion: Connection) -> None:
         text(
             "INSERT INTO accesos (usuario_id, empresa_id, rol_id)"
             " SELECT :analista, :c, id FROM roles WHERE codigo = 'analista'"
+            " UNION ALL SELECT :segundo, :c, id FROM roles WHERE codigo = 'analista'"
             " UNION ALL SELECT :responsable, :d, id FROM roles WHERE codigo = 'responsable'"
         ),
         IDS,
