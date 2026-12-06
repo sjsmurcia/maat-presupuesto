@@ -1,10 +1,14 @@
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 
+typedef RespuestaSegunCuerpo = Object? Function(Object? cuerpo);
+
 /// El adaptador falso: responde con datos de ejemplo guardados por ruta.
 ///
 /// Sirve para trabajar mientras no hay API y para los widget tests. Una
 /// ruta que no tiene respuesta falla como la API: con un 404. Una respuesta
-/// que es un `ErrorDeApi` se lanza, para simular un 401 o un 422.
+/// que es un `ErrorDeApi` se lanza, para simular un 401 o un 422. Una
+/// respuesta que es una `RespuestaSegunCuerpo` se arma con lo enviado, para
+/// que una misma ruta pueda responder bien o con un error.
 class ClienteHttpFalso implements ClienteHttp {
   ClienteHttpFalso(this._respuestas);
 
@@ -52,14 +56,17 @@ class ClienteHttpFalso implements ClienteHttp {
 
   Object? _registrar(String metodo, String ruta, Object? cuerpo) {
     enviados.add((metodo: metodo, ruta: ruta, cuerpo: cuerpo));
-    return _respuestaDe(ruta);
+    return _respuestaDe(ruta, cuerpo);
   }
 
-  Object? _respuestaDe(String ruta) {
+  Object? _respuestaDe(String ruta, [Object? cuerpo]) {
     if (!_respuestas.containsKey(ruta)) {
       throw ErrorDeApi(404, 'No hay respuesta de ejemplo para $ruta');
     }
-    final respuesta = _respuestas[ruta];
+    final guardada = _respuestas[ruta];
+    final respuesta = guardada is RespuestaSegunCuerpo
+        ? guardada(cuerpo)
+        : guardada;
     if (respuesta is ErrorDeApi) throw respuesta;
     return respuesta;
   }
