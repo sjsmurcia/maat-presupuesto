@@ -1,8 +1,9 @@
 """Las líneas de detalle del presupuesto con sus 12 meses (decisiones 6, 29, 35 y 56)."""
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from decimal import Decimal
+from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter
@@ -16,7 +17,9 @@ from backend.ejercicios import PresupuestoEditar, PresupuestoVer, buscar_ejercic
 from backend.errores import ErrorDeLaApi
 from presupuesto.clasificacion import TipoCeco
 from presupuesto.cuentas import Naturaleza, recibe_presupuesto
-from presupuesto.meses import MESES, repartir_en_meses
+from presupuesto.lineas import validar_generico
+from presupuesto.meses import MESES, repartir_en_meses, validar_montos, validar_total
+from presupuesto.real import CuentaDelCatalogo
 
 CERO = Decimal("0.00")
 TOTAL_O_MESES = "Manda el total del año o los 12 meses, uno de los dos"
@@ -126,6 +129,7 @@ def reemplazar_montos(
     ejercicio = buscar_ejercicio(sesion, empresa_id, anio)
     exigir_borrador(ejercicio)
     linea = _buscar_linea(sesion, ejercicio, linea_id)
+    _exigir(partial(validar_montos, datos.montos))
     por_mes = dict(enumerate(datos.montos, start=1))
     _guardar_montos(sesion, linea, por_mes)
     return linea_a_json(linea, por_mes)
@@ -170,26 +174,40 @@ def _montos_de(datos: LineaNueva) -> tuple[Decimal, ...]:
     if (datos.total is None) == (datos.montos is None):
         raise ErrorDeLaApi(422, TOTAL_O_MESES)
     if datos.total is not None:
+        _exigir(partial(validar_total, datos.total))
         return repartir_en_meses(datos.total)
-    return tuple(datos.montos or ())
+    montos = tuple(datos.montos or ())
+    _exigir(partial(validar_montos, montos))
+    return montos
+
+
+def _exigir(regla: Callable[[], None]) -> None:
+    """Corre una regla del dominio, la misma de la importación: su ValueError es un 422."""
+    try:
+        regla()
+    except ValueError as error:
+        raise ErrorDeLaApi(422, str(error)) from error
 
 
 def validar_linea(
     sesion: Session, empresa_id: uuid.UUID, ejercicio: Ejercicio, datos: LineaPropuesta
 ) -> None:
-    _validar_cuenta(sesion, empresa_id, datos.cuenta)
+    cuenta = _validar_cuenta(sesion, empresa_id, datos.cuenta)
     _validar_area(sesion, empresa_id, datos.area_id)
-    if datos.generico is not None:
-        _validar_generico(sesion, empresa_id, datos.generico)
+    _validar_generico(sesion, empresa_id, datos, cuenta)
     _validar_sin_repetir(sesion, ejercicio, datos)
 
 
-def _validar_cuenta(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> None:
-    cuenta = sesion.get(Cuenta, (empresa_id, codigo))
-    if cuenta is None:
+def _validar_cuenta(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> CuentaDelCatalogo:
+    guardada = sesion.get(Cuenta, (empresa_id, codigo))
+    if guardada is None:
         raise ErrorDeLaApi(422, f"La cuenta {codigo} no está en el catálogo")
-    if not recibe_presupuesto(Naturaleza(cuenta.naturaleza), cuenta.es_detalle, cuenta.activa):
+    cuenta = CuentaDelCatalogo(
+        Naturaleza(guardada.naturaleza), guardada.es_detalle, guardada.activa
+    )
+    if not recibe_presupuesto(cuenta.naturaleza, cuenta.es_detalle, cuenta.esta_activa):
         raise ErrorDeLaApi(422, f"La cuenta {codigo} no recibe presupuesto")
+    return cuenta
 
 
 def _validar_area(sesion: Session, empresa_id: uuid.UUID, area_id: uuid.UUID) -> None:
@@ -201,11 +219,13 @@ def _validar_area(sesion: Session, empresa_id: uuid.UUID, area_id: uuid.UUID) ->
         raise ErrorDeLaApi(422, mensaje)
 
 
-def _validar_generico(sesion: Session, empresa_id: uuid.UUID, codigo: str) -> None:
-    """La línea de un gasto compartido dice de qué genérico es (decisión 29)."""
-    centro = sesion.get(Centro, (empresa_id, codigo))
-    if centro is None or centro.tipo != TipoCeco.GENERICO:
-        raise ErrorDeLaApi(422, f"El centro {codigo} no es un genérico de esta empresa")
+def _validar_generico(
+    sesion: Session, empresa_id: uuid.UUID, datos: LineaPropuesta, cuenta: CuentaDelCatalogo
+) -> None:
+    """Con las reglas del genérico de la importación (decisiones 29, 85 y 86)."""
+    centro = sesion.get(Centro, (empresa_id, datos.generico)) if datos.generico else None
+    activos = {centro.codigo: TipoCeco(centro.tipo)} if centro and centro.activo else {}
+    _exigir(partial(validar_generico, datos.cuenta, cuenta, datos.generico, activos))
 
 
 def _validar_sin_repetir(sesion: Session, ejercicio: Ejercicio, datos: LineaPropuesta) -> None:
