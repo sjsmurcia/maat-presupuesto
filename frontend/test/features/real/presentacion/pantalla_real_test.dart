@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,8 @@ Future<(ClienteHttpFalso, List<List<String>>)> _abrir(
   WidgetTester tester, {
   Object? vistaPrevia = vistaPreviaSinErrores,
   EmpresaElegida empresa = empresaDePrueba,
+  ClienteHttpFalso Function(Map<String, Object?>) crearCliente =
+      ClienteHttpFalso.new,
 }) async {
   final pedidas = <List<String>>[];
   final cliente = await montarPantalla(
@@ -36,9 +39,35 @@ Future<(ClienteHttpFalso, List<List<String>>)> _abrir(
     ),
     respuestas: {'$_ruta/vista-previa': vistaPrevia, _ruta: null},
     empresa: empresa,
+    crearCliente: crearCliente,
   );
   await tester.pumpAndSettle();
   return (cliente, pedidas);
+}
+
+/// El falso con la carga del real en camino hasta que el test complete
+/// [_enCamino]: la vista previa responde enseguida.
+class _ConLaCargaEnCamino extends ClienteHttpFalso {
+  _ConLaCargaEnCamino(super.respuestas, this._enCamino);
+
+  final Completer<void> _enCamino;
+
+  @override
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos = const {},
+  }) async {
+    final respuesta = await super.subirArchivo(
+      ruta,
+      nombre: nombre,
+      bytes: bytes,
+      campos: campos,
+    );
+    if (ruta == _ruta) await _enCamino.future;
+    return respuesta;
+  }
 }
 
 /// Toca el último [texto]: en el diálogo, el verbo va encima del pie.
@@ -77,6 +106,38 @@ void main() {
     expect((enviado.metodo, enviado.ruta), ('POST', _ruta));
     expect(enviado.cuerpo, {'archivo': _nombre});
     expect(find.text('Se cargó el real de octubre 2026'), findsOneWidget);
+  });
+
+  testWidgets('mientras la carga va en camino, «Confirmar la carga» se ve '
+      'a 0.45 y no se manda de nuevo', (tester) async {
+    // Arrange
+    final enCamino = Completer<void>();
+    final (cliente, _) = await _abrir(
+      tester,
+      crearCliente: (respuestas) => _ConLaCargaEnCamino(respuestas, enCamino),
+    );
+    await _tocar(tester, 'Elegir archivo');
+    await _tocar(tester, 'Confirmar la carga');
+    await _tocar(tester, 'Confirmar la carga');
+
+    // Act: el pie y, si se abriera, el verbo del diálogo
+    await _tocar(tester, 'Confirmar la carga');
+    await _tocar(tester, 'Confirmar la carga');
+
+    // Assert
+    final atenuada = tester.widget<Opacity>(
+      find.ancestor(
+        of: find.text('Confirmar la carga'),
+        matching: find.byType(Opacity),
+      ),
+    );
+    expect(atenuada.opacity, 0.45);
+    expect(
+      cliente.enviados.where((enviado) => enviado.ruta == _ruta),
+      hasLength(1),
+    );
+    enCamino.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('cancelar el diálogo no envía la carga', (tester) async {

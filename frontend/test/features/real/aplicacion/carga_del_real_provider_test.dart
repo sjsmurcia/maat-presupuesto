@@ -25,12 +25,38 @@ const _rechazoDelCierre = ErrorDeApi(
   'real',
 );
 
+final _sinConexion = Exception('sin conexión');
+
+/// El falso que, al subir a …/real, falla sin mensaje de la API, como dio
+/// cuando no hay red.
+class _SinConexion extends ClienteHttpFalso {
+  _SinConexion(super.respuestas);
+
+  @override
+  Future<Object?> subirArchivo(
+    String ruta, {
+    required String nombre,
+    required List<int> bytes,
+    Map<String, String> campos = const {},
+  }) async {
+    if (ruta == _ruta) throw _sinConexion;
+    return super.subirArchivo(
+      ruta,
+      nombre: nombre,
+      bytes: bytes,
+      campos: campos,
+    );
+  }
+}
+
 /// El estado con la empresa demo y el falso con [respuestas]. Se escucha
 /// para que el autoDispose no lo descarte entre una llamada y otra.
 (ProviderContainer, ClienteHttpFalso) _contenedor(
-  Map<String, Object?> respuestas,
-) {
-  final cliente = ClienteHttpFalso(respuestas);
+  Map<String, Object?> respuestas, {
+  ClienteHttpFalso Function(Map<String, Object?>) crearCliente =
+      ClienteHttpFalso.new,
+}) {
+  final cliente = crearCliente(respuestas);
   final contenedor = ProviderContainer.test(
     overrides: [
       clienteHttpProvider.overrideWithValue(cliente),
@@ -127,6 +153,23 @@ void main() {
     // Assert
     final paso = contenedor.read(cargaDelRealProvider) as SinArchivo;
     expect(paso.rechazo, _rechazoDelCierre.mensaje);
+  });
+
+  test('un fallo sin mensaje de la API al confirmar deja confirmar de '
+      'nuevo', () async {
+    // Arrange
+    final (contenedor, _) = _contenedor({
+      '$_ruta/vista-previa': vistaPreviaSinErrores,
+    }, crearCliente: _SinConexion.new);
+    await _carga(contenedor).elegirArchivo((_) async => _archivo);
+
+    // Act
+    final confirmacion = _carga(contenedor).confirmar();
+
+    // Assert
+    await expectLater(confirmacion, throwsA(same(_sinConexion)));
+    final paso = contenedor.read(cargaDelRealProvider) as EnVistaPrevia;
+    expect(paso.estaConfirmando, isFalse);
   });
 
   test('confirmar sin vista previa no envía nada', () async {

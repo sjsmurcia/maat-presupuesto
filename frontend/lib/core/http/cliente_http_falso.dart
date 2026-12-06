@@ -6,7 +6,7 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 /// ruta que no tiene respuesta falla como la API: con un 404. Una respuesta
 /// que es un `ErrorDeApi` se lanza, para simular un 401 o un 422.
 class ClienteHttpFalso implements ClienteHttp {
-  ClienteHttpFalso(this._respuestas);
+  ClienteHttpFalso(Map<String, Object?> respuestas) : _respuestas = respuestas;
 
   final Map<String, Object?> _respuestas;
 

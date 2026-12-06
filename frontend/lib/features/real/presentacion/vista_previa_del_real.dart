@@ -21,6 +21,8 @@ const _estiloTenue = TextStyle(fontSize: 12.5);
 
 /// La vista previa del archivo, que todavía no se guardó: sus cifras, sus
 /// errores fila por fila y, al pie, subir otro o confirmar la carga (D40).
+/// Sin [alConfirmar], como mientras la carga va en camino, confirmar se ve
+/// atenuado.
 class VistaPreviaDelReal extends StatelessWidget {
   const VistaPreviaDelReal({
     required this.nombre,
@@ -35,7 +37,7 @@ class VistaPreviaDelReal extends StatelessWidget {
   final VistaPrevia vista;
   final int anio;
   final VoidCallback? alElegirOtro;
-  final VoidCallback alConfirmar;
+  final VoidCallback? alConfirmar;
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +254,7 @@ class _Pie extends StatelessWidget {
   final VistaPrevia vista;
   final int anio;
   final VoidCallback? alElegirOtro;
-  final VoidCallback alConfirmar;
+  final VoidCallback? alConfirmar;
 
   @override
   Widget build(BuildContext context) {
