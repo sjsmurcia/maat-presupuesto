@@ -18,11 +18,13 @@ final class SinArchivo extends PasoDeLaCarga {
 }
 
 /// El archivo leído con su vista previa: todavía no se guardó nada (D40).
+/// Con [estaConfirmando], su carga ya va en camino a la API.
 final class EnVistaPrevia extends PasoDeLaCarga {
-  const EnVistaPrevia(this.archivo, this.vista);
+  const EnVistaPrevia(this.archivo, this.vista, {this.estaConfirmando = false});
 
   final ArchivoElegido archivo;
   final VistaPrevia vista;
+  final bool estaConfirmando;
 }
 
 /// La API guardó el archivo como el real del mes.
@@ -57,14 +59,26 @@ class CargaDelRealNotifier extends Notifier<PasoDeLaCarga> {
     }
   }
 
+  /// Mientras la carga va en camino, otro `confirmar` no la manda de nuevo.
   Future<void> confirmar() async {
     final paso = state;
-    if (paso is! EnVistaPrevia) return;
+    if (paso is! EnVistaPrevia || paso.estaConfirmando) return;
+    state = EnVistaPrevia(paso.archivo, paso.vista, estaConfirmando: true);
+    final siguiente = await _cargar(paso);
+    if (ref.mounted) state = siguiente;
+  }
+
+  /// Un fallo sin mensaje de la API, como un corte de red, vuelve a dejar
+  /// confirmar y sigue su camino: no se disfraza de rechazo.
+  Future<PasoDeLaCarga> _cargar(EnVistaPrevia paso) async {
     try {
       await _api.cargar(_ruta, paso.archivo);
-      state = Cargado(paso.archivo, paso.vista);
+      return Cargado(paso.archivo, paso.vista);
     } on ErrorDeApi catch (error) {
-      state = SinArchivo(error.mensaje);
+      return SinArchivo(error.mensaje);
+    } on Object {
+      if (ref.mounted) state = paso;
+      rethrow;
     }
   }
 
