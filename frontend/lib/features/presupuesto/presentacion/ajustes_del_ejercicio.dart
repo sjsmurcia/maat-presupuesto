@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
@@ -14,6 +15,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 const _separacion = 12.0;
 const _separacionCorta = 4.0;
+const _anchoDelMes = 110.0;
+const _anchoDelMonto = 116.0;
 const _arriba = 24.0;
 const _relleno = EdgeInsets.symmetric(vertical: 10);
 const _sinConexion = 'Revisa tu conexión y vuelve a intentarlo.';
@@ -27,9 +30,16 @@ const Map<String, TonoDeChip> _tonosDelEstado = {
 /// Los ajustes del ejercicio, debajo de las líneas, en el orden en que se
 /// registraron: ninguno se borra (D115).
 class AjustesDelEjercicio extends ConsumerWidget {
-  const AjustesDelEjercicio({required this.ejercicio, super.key});
+  const AjustesDelEjercicio({
+    required this.ejercicio,
+    required this.lineas,
+    super.key,
+  });
 
   final EjercicioDeLosAjustes ejercicio;
+
+  /// Cada línea por su id, con el texto que se ve.
+  final Map<String, String> lineas;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,9 +74,13 @@ class AjustesDelEjercicio extends ConsumerWidget {
 
   Widget _lista(List<Ajuste> ajustes) {
     if (ajustes.isEmpty) return _Vacio(ejercicio.anio);
+    final porId = {for (final ajuste in ajustes) ajuste.id: ajuste};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [for (final ajuste in ajustes) _Ajuste(ajuste)],
+      children: [
+        for (final ajuste in ajustes)
+          _Ajuste(ajuste, anulado: porId[ajuste.anulaId], lineas: lineas),
+      ],
     );
   }
 }
@@ -111,11 +125,16 @@ class _Fallo extends ConsumerWidget {
   }
 }
 
-/// Un ajuste: su estado, su tipo y su motivo, y quién lo registró y cuándo.
+/// Un ajuste: su estado, su tipo y su motivo, sus movimientos y quién lo
+/// registró y lo revisó.
 class _Ajuste extends StatelessWidget {
-  const _Ajuste(this.ajuste);
+  const _Ajuste(this.ajuste, {required this.anulado, required this.lineas});
 
   final Ajuste ajuste;
+
+  /// El ajuste que anula, si es una anulación (D115).
+  final Ajuste? anulado;
+  final Map<String, String> lineas;
 
   @override
   Widget build(BuildContext context) {
@@ -130,11 +149,10 @@ class _Ajuste extends StatelessWidget {
         spacing: _separacionCorta,
         children: [
           _Encabezado(ajuste),
-          Text(
-            'Registró ${ajuste.registradoPor} el '
-            '${_fecha(ajuste.registradoEn)}',
-            style: tenue,
-          ),
+          for (final movimiento in ajuste.movimientos)
+            _Movimiento(movimiento, lineas: lineas),
+          for (final paso in _historiaDelAjuste(ajuste, anulado: anulado))
+            Text(paso, style: tenue),
         ],
       ),
     );
@@ -166,6 +184,52 @@ class _Encabezado extends StatelessWidget {
     );
   }
 }
+
+class _Movimiento extends StatelessWidget {
+  const _Movimiento(this.movimiento, {required this.lineas});
+
+  final MovimientoDeAjuste movimiento;
+  final Map<String, String> lineas;
+
+  @override
+  Widget build(BuildContext context) {
+    final nueva = movimiento.lineaNueva;
+    final linea = nueva == null
+        ? lineas[movimiento.lineaId] ?? ''
+        : '${nueva.cuenta} · ${nueva.descripcion} (línea nueva)';
+    return Row(
+      children: [
+        Expanded(child: Text(linea, style: TipografiaMaat.celda)),
+        SizedBox(
+          width: _anchoDelMes,
+          child: Text(
+            nombreDelMes(movimiento.mes),
+            style: TipografiaMaat.celda,
+          ),
+        ),
+        SizedBox(
+          width: _anchoDelMonto,
+          child: Text(
+            formatearMonto(movimiento.monto),
+            textAlign: TextAlign.end,
+            style: TipografiaMaat.monto,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Quién hizo qué con el ajuste, en orden: el que anula, quién lo registró
+/// y cuándo, y quién lo aprobó o lo rechazó, con el motivo del rechazo.
+List<String> _historiaDelAjuste(Ajuste ajuste, {required Ajuste? anulado}) => [
+  if (ajuste.anulaId != null)
+    'Anula el ajuste «${anulado?.motivo ?? ajuste.anulaId}»',
+  'Registró ${ajuste.registradoPor} el ${_fecha(ajuste.registradoEn)}',
+  if (ajuste.aprobadoPor case final quien?) 'Aprobó $quien',
+  if (ajuste.rechazadoPor case final quien?)
+    'Rechazó $quien: ${ajuste.motivoDelRechazo ?? ''}',
+];
 
 /// El día en la zona del usuario, como dd/MM/aaaa.
 String _fecha(DateTime momento) {

@@ -52,10 +52,7 @@ class BotonDeAjuste extends StatelessWidget {
     final registrado = await registrarAjusteConDialogo(context, (
       ejercicio: (empresaId: empresa.id, anio: vista.anio),
       estado: vista.estado,
-      lineas: {
-        for (final linea in vista.lineas.map((l) => l.linea))
-          linea.id: etiquetaDeLaLinea(linea, presupuesto.areas),
-      },
+      lineas: etiquetasDeLasLineas(vista.lineas, presupuesto.areas),
       mesAbierto: empresa.mesAbierto,
     ));
     if (registrado && context.mounted) alRegistrar();
