@@ -54,18 +54,21 @@ const _tamanoDelLienzo = Size(1440, 900);
 
 /// Monta una pantalla como cuerpo del cascarón, con el tema de Maat, la
 /// sesión ya en [empresa] y el adaptador falso con [respuestas]. Devuelve
-/// el cliente, para que el test revise lo que la pantalla envió.
+/// el cliente, para que el test revise lo que la pantalla envió. Un test
+/// que decide cuándo responde la API arma su falso con [crearCliente].
 Future<ClienteHttpFalso> montarPantalla(
   WidgetTester tester,
   Widget pantalla, {
   Map<String, Object?> respuestas = const {},
   EmpresaElegida empresa = empresaDePrueba,
+  ClienteHttpFalso Function(Map<String, Object?>) crearCliente =
+      ClienteHttpFalso.new,
 }) async {
   tester.view
     ..physicalSize = _tamanoDelLienzo
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final cliente = ClienteHttpFalso(respuestas);
+  final cliente = crearCliente(respuestas);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
