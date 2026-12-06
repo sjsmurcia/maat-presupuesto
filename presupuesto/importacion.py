@@ -38,4 +38,8 @@ def leer_presupuesto(
 
     Junta los errores de todas las filas: que no entre ninguna si hay alguno lo decide la API (40).
     """
-    raise NotImplementedError
+    lineas: list[FilaDelPresupuesto] = []
+    errores: list[ErrorDeFila] = []
+    for fila in filas:
+        lineas.append(fila)
+    return LecturaDelPresupuesto(tuple(lineas), tuple(errores))
