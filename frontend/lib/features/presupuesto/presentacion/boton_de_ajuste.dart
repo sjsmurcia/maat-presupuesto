@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
-import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/dialogo_de_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
@@ -30,20 +30,11 @@ class BotonDeAjuste extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final puedeAjustar = empresa.tienePermiso(_permisoAjustar);
-    final tokens = context.tokens;
-    return Opacity(
-      opacity: puedeAjustar ? 1 : MedidasMaat.opacidadDeshabilitado,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, MedidasMaat.botonCabecera),
-          disabledBackgroundColor: tokens.accion,
-          disabledForegroundColor: tokens.onAccion,
-          disabledMouseCursor: SystemMouseCursors.forbidden,
-        ),
-        onPressed: puedeAjustar ? () => unawaited(_abrir(context)) : null,
-        icon: const Icon(Symbols.swap_horiz),
-        label: const Text('Ajuste presupuestario'),
-      ),
+    return AccionAtenuable(
+      texto: 'Ajuste presupuestario',
+      icono: Symbols.swap_horiz,
+      alto: MedidasMaat.botonCabecera,
+      alTocar: puedeAjustar ? () => unawaited(_abrir(context)) : null,
     );
   }
 

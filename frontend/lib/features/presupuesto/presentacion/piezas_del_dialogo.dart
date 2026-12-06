@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
 
 const _separacion = 12.0;
 const _separacionRotulo = 4.0;
@@ -145,7 +146,6 @@ class BotonesDelDialogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.tokens;
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       spacing: _separacion,
@@ -154,18 +154,10 @@ class BotonesDelDialogo extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        Opacity(
-          opacity: alConfirmar == null ? MedidasMaat.opacidadDeshabilitado : 1,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, MedidasMaat.botonDialogo),
-              disabledBackgroundColor: tokens.accion,
-              disabledForegroundColor: tokens.onAccion,
-              disabledMouseCursor: SystemMouseCursors.forbidden,
-            ),
-            onPressed: alConfirmar,
-            child: Text(verbo),
-          ),
+        AccionAtenuable(
+          texto: verbo,
+          alto: MedidasMaat.botonDialogo,
+          alTocar: alConfirmar,
         ),
       ],
     );

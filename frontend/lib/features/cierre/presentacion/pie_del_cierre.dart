@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
-import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_dialogo_confirmar.dart';
 import 'package:maat_presupuesto/core/widgets/maat_pie_de_accion.dart';
@@ -67,20 +67,11 @@ class _BotonCerrar extends ConsumerWidget {
     final estaEnCamino = ref.watch(cerrarMesProvider) is CierreEnCamino;
     final puedeCerrar =
         !estaEnCamino && (empresa?.tienePermiso('cierre.ejecutar') ?? false);
-    final tokens = context.tokens;
-    return Opacity(
-      opacity: puedeCerrar ? 1 : MedidasMaat.opacidadDeshabilitado,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, MedidasMaat.botonPie),
-          disabledBackgroundColor: tokens.accion,
-          disabledForegroundColor: tokens.onAccion,
-          disabledMouseCursor: SystemMouseCursors.forbidden,
-        ),
-        onPressed: puedeCerrar ? () => _cerrar(context, ref) : null,
-        icon: const Icon(Symbols.lock),
-        label: Text('Cerrar ${nombreDelMes(mes.mes)} ${mes.anio}'),
-      ),
+    return AccionAtenuable(
+      texto: 'Cerrar ${nombreDelMes(mes.mes)} ${mes.anio}',
+      icono: Symbols.lock,
+      alto: MedidasMaat.botonPie,
+      alTocar: puedeCerrar ? () => _cerrar(context, ref) : null,
     );
   }
 
