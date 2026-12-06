@@ -44,8 +44,12 @@ def leer_presupuesto(
     """
     lineas: list[FilaDelPresupuesto] = []
     errores: list[ErrorDeFila] = []
+    vistas: dict[Clave, int] = {}  # la primera fila del archivo con cada línea
     for fila in filas:
         resultado = _leer_fila(fila, cuentas, areas, centros)
+        if isinstance(resultado, FilaDelPresupuesto):
+            resultado = _sin_repetir(resultado, existentes, vistas)
+        vistas.setdefault(_clave(fila), fila.numero)
         if isinstance(resultado, ErrorDeFila):
             errores.append(resultado)
         else:
@@ -85,3 +89,19 @@ def _leer_fila(
     except ValueError as error:
         return ErrorDeFila(fila.numero, str(error))
     return fila
+
+
+def _sin_repetir(
+    fila: FilaDelPresupuesto, existentes: frozenset[Clave], vistas: Mapping[Clave, int]
+) -> FilaDelPresupuesto | ErrorDeFila:
+    """Una línea repetida es un error (decisión 35), contra el borrador o dentro del archivo."""
+    linea = f"La línea {fila.cuenta} «{fila.descripcion}» de {fila.responsable}"
+    if _clave(fila) in existentes:
+        return ErrorDeFila(fila.numero, f"{linea} ya está en el borrador")
+    if _clave(fila) in vistas:
+        return ErrorDeFila(fila.numero, f"{linea} ya está en la fila {vistas[_clave(fila)]}")
+    return fila
+
+
+def _clave(fila: FilaDelPresupuesto) -> Clave:
+    return (fila.cuenta, fila.descripcion, fila.responsable)
