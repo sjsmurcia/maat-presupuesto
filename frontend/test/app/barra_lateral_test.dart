@@ -4,6 +4,7 @@ import 'package:maat_presupuesto/app/barra_lateral.dart';
 import 'package:maat_presupuesto/app/destinos.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 
+import '../core/montar_pantalla.dart';
 import '../core/widgets/montar.dart';
 
 /// El ítem de la barra que tiene ese título: el `Semantics` que dice si
@@ -83,6 +84,44 @@ void main() {
       );
     });
   }
+
+  testWidgets('la barra con la empresa elegida muestra su nombre y su mes '
+      'abierto', (tester) async {
+    // Arrange y Act
+    await montar(
+      tester,
+      const BarraLateral(activo: null, empresa: empresaDePrueba),
+    );
+
+    // Assert
+    expect(find.text('EMPRESA'), findsOneWidget);
+    expect(find.text('Empresa Demo'), findsOneWidget);
+    expect(find.text('Octubre 2026'), findsOneWidget);
+    expect(find.text('ABIERTO'), findsOneWidget);
+  });
+
+  testWidgets('la barra con los 12 meses cerrados muestra la empresa sin mes '
+      'abierto', (tester) async {
+    // Arrange y Act
+    await montar(
+      tester,
+      BarraLateral(activo: null, empresa: empresaCon(mesAbierto: null)),
+    );
+
+    // Assert
+    expect(find.text('Empresa Demo'), findsOneWidget);
+    expect(find.text('ABIERTO'), findsNothing);
+  });
+
+  testWidgets('la barra sin empresa elegida no muestra la empresa', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await montar(tester, const BarraLateral(activo: null));
+
+    // Assert
+    expect(find.text('EMPRESA'), findsNothing);
+  });
 
   testWidgets('la barra sin destino activo no marca ninguno', (tester) async {
     // Arrange y Act
