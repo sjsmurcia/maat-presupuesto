@@ -13,6 +13,8 @@ const _dialogo = 'Ejercicio 2026 · APROBADO';
 const _sueldos = '5101 · Sueldos y salarios · Tecnología';
 const _nube = '5204 · Nube y correo compartidos · Tecnología';
 
+/// Sin ajustes en la lista, para que sus movimientos no se confundan con
+/// las líneas del diálogo.
 Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
   EmpresaElegida empresa = empresaDePrueba,
@@ -21,7 +23,11 @@ Future<ClienteHttpFalso> _montar(
   final cliente = await montarPantalla(
     tester,
     const PantallaPresupuesto(),
-    respuestas: {...ejemplosPresupuesto, ...cambios},
+    respuestas: {
+      ...ejemplosPresupuesto,
+      rutaDeLosAjustes: const <Object?>[],
+      ...cambios,
+    },
     empresa: empresa,
   );
   await tester.pumpAndSettle();

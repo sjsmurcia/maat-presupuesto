@@ -16,6 +16,7 @@ import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuest
 import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _separacionCifras = 32.0;
@@ -192,6 +193,7 @@ class _Cuerpo extends StatelessWidget {
           if (veLosAjustes)
             AjustesDelEjercicio(
               ejercicio: (empresaId: empresa.id, anio: vista.anio),
+              lineas: etiquetasDeLasLineas(vista.lineas, presupuesto.areas),
             ),
         ],
       ),
