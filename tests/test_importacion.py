@@ -23,7 +23,7 @@ CUENTAS = {
     "5299": CuentaDelCatalogo(Naturaleza.GASTO, es_detalle=True, esta_activa=False),
 }
 AREAS = {"TI": True, "VTA": True, "BOD": False}  # Bodega está inactiva
-CENTROS = {
+CENTROS = {  # solo los activos: uno inactivo no recibe (decisiones 74 y 86)
     "CC-1920": TipoCeco.GENERICO,
     "CC-1600": TipoCeco.ESPECIFICO,
     "CC-1000": TipoCeco.INSTITUCIONAL,
@@ -81,9 +81,10 @@ def test_leer_presupuesto_con_una_cuenta_de_gasto_costo_o_ingreso_la_acepta(cuen
     assert lectura == LecturaDelPresupuesto(lineas=(fila,), errores=())
 
 
-def test_leer_presupuesto_un_gasto_compartido_con_su_generico_entra() -> None:
+@pytest.mark.parametrize("cuenta", ["5201", "6101"])
+def test_leer_presupuesto_un_gasto_o_costo_compartido_con_su_generico_entra(cuenta: str) -> None:
     # Arrange: la línea dice de qué genérico es (decisión 29)
-    fila = _fila(generico="CC-1920")
+    fila = _fila(cuenta=cuenta, generico="CC-1920")
     # Act
     lectura = _leer(fila)
     # Assert
@@ -127,11 +128,19 @@ def test_leer_presupuesto_un_area_inactiva_es_error() -> None:
 def test_leer_presupuesto_un_generico_que_no_es_un_centro_generico_es_error(
     generico: str,
 ) -> None:
-    # Act: específico, institucional, CeBe y uno que no existe
+    # Act: específico, institucional, CeBe y uno que no existe o está inactivo
     error = _unico_error(_leer(_fila(generico=generico)))
     # Assert
     assert error.fila == 2
-    assert f"El centro {generico} no es un genérico" in error.mensaje
+    assert f"El centro {generico} no es un genérico activo" in error.mensaje
+
+
+def test_leer_presupuesto_un_ingreso_con_generico_es_error() -> None:
+    # Act: los ingresos no se reparten (decisión 85), así que no llevan genérico
+    error = _unico_error(_leer(_fila(cuenta="4101", generico="CC-1920")))
+    # Assert
+    assert error.fila == 2
+    assert "La cuenta 4101 no se reparte" in error.mensaje
 
 
 @pytest.mark.parametrize("mes", [0, 11])  # enero y diciembre
@@ -144,6 +153,17 @@ def test_leer_presupuesto_un_monto_con_mas_de_2_decimales_es_error(mes: int) -> 
     # Assert
     assert error.fila == 2
     assert "más de 2 decimales" in error.mensaje
+
+
+def test_leer_presupuesto_un_monto_negativo_es_error_que_dice_su_mes() -> None:
+    # Arrange: marzo en negativo (decisión 127)
+    montos = list(DOCE_MESES)
+    montos[2] = Decimal("-100.00")
+    # Act
+    error = _unico_error(_leer(_fila(montos=tuple(montos))))
+    # Assert
+    assert error.fila == 2
+    assert "El monto de marzo no puede ser negativo" in error.mensaje
 
 
 def test_leer_presupuesto_una_linea_repetida_en_el_archivo_es_error_de_la_segunda() -> None:
