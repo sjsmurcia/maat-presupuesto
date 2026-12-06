@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/registrar_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/campos_del_ajuste.dart';
@@ -80,6 +81,7 @@ class _EstadoDelDialogo extends ConsumerState<_DialogoDeAjuste> {
     ref.listen(registrarAjusteProvider, (_, registro) {
       if (registro is AjusteRegistrado) Navigator.of(context).pop(true);
     });
+    final registro = ref.watch(registrarAjusteProvider);
     return MarcoDelDialogo(
       children: [
         _Titulo(widget.datos),
@@ -90,9 +92,13 @@ class _EstadoDelDialogo extends ConsumerState<_DialogoDeAjuste> {
           motivo: _motivo,
           alCambiar: () => setState(() {}),
         ),
+        if (registro case AjusteRechazado(:final mensaje))
+          MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: mensaje),
         BotonesDelDialogo(
           verbo: 'Registrar el ajuste',
-          alConfirmar: _registrar,
+          alConfirmar: registro is AjusteEnCamino
+              ? null
+              : _registrarSiEstaListo,
         ),
       ],
     );
@@ -119,11 +125,14 @@ class _EstadoDelDialogo extends ConsumerState<_DialogoDeAjuste> {
     ];
   }
 
-  void _registrar() => unawaited(
-    ref
-        .read(registrarAjusteProvider.notifier)
-        .registrar(widget.datos.ejercicio, _formulario),
-  );
+  /// Null mientras le falta algo al formulario: el botón se ve atenuado.
+  VoidCallback? get _registrarSiEstaListo {
+    final formulario = _formulario;
+    if (movimientosDelFormulario(formulario) == null) return null;
+    final registro = ref.read(registrarAjusteProvider.notifier);
+    return () =>
+        unawaited(registro.registrar(widget.datos.ejercicio, formulario));
+  }
 }
 
 class _Titulo extends StatelessWidget {
