@@ -7,6 +7,7 @@ from presupuesto.meses import (
     Periodo,
     periodos_de,
     repartir_en_meses,
+    validar_montos,
     validar_periodos,
 )
 
@@ -123,3 +124,24 @@ def test_validar_periodos_que_dejan_meses_sin_cubrir_lanza_error(
     # Act / Assert
     with pytest.raises(ValueError, match="cubrir los 12 meses"):
         validar_periodos(periodos)
+
+
+def test_validar_montos_en_cero_o_positivos_no_lanza() -> None:
+    # Arrange: una línea de temporada deja meses en cero (decisión 126)
+    montos = (Decimal("0.00"),) * 6 + (Decimal("250.00"),) * 6
+    # Act / Assert: no lanza
+    validar_montos(montos)
+
+
+@pytest.mark.parametrize(
+    ("mes", "nombre"), [(1, "enero"), (3, "marzo"), (9, "septiembre"), (12, "diciembre")]
+)
+def test_validar_montos_con_un_mes_negativo_lanza_error_con_su_nombre(
+    mes: int, nombre: str
+) -> None:
+    # Arrange: el signo lo pone la naturaleza de la cuenta (decisión 127)
+    montos = [Decimal("100.00")] * 12
+    montos[mes - 1] = Decimal("-0.01")
+    # Act / Assert
+    with pytest.raises(ValueError, match=f"El monto de {nombre} no puede ser negativo"):
+        validar_montos(montos)
