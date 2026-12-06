@@ -4,7 +4,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from presupuesto.clasificacion import TipoCeco
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
+
+_TIPOS = frozenset(tipo.value for tipo in TipoCeco)
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class _Palabras:
 
 
 _AREA = _Palabras("El área", "repetida", "inactiva")
+_CENTRO = _Palabras("El centro", "repetido", "inactivo")
 
 
 class _FilaDelArbol(Protocol):
@@ -100,7 +104,10 @@ def buscar_errores_de_centros(
 
     Un centro inactivo sigue ocupando su código; lo inactivo no recibe centros nuevos (120).
     """
-    raise NotImplementedError
+    activos = frozenset(codigo for codigo, centro in existentes.items() if centro.esta_activo)
+    arbol = _arbol(filas, existentes, activos, _CENTRO)
+    propios = [_error_del_centro(fila, areas) for fila in filas]
+    return _juntar(filas, _errores_del_arbol(filas, arbol), propios)
 
 
 def buscar_errores_de_cuentas(
@@ -196,3 +203,19 @@ def _errores_de_los_nombres(
             mensajes.append(None)
         vistos.add(fila.nombre)
     return mensajes
+
+
+def _error_del_centro(fila: FilaDeCentro, areas: Mapping[str, AreaDelCatalogo]) -> str | None:
+    if fila.tipo not in _TIPOS:
+        return f"El tipo «{fila.tipo}» no existe: va {', '.join(sorted(_TIPOS))}"
+    return error_del_area(fila.area, areas)
+
+
+def error_del_area(codigo: str, areas: Mapping[str, AreaDelCatalogo]) -> str | None:
+    """Un centro va en un área que existe y está activa (decisiones 26 y 120)."""
+    area = areas.get(codigo)
+    if area is None:
+        return f"El área {codigo} no existe"
+    if not area.esta_activa:
+        return f"El área {codigo} está inactiva"
+    return None
