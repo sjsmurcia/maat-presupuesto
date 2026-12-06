@@ -10,6 +10,11 @@ import 'package:material_symbols_icons/symbols.dart';
 const _separacion = 8.0;
 const _anchoDeLaLetra = 18.0;
 const _anchoDelPorcentaje = 90.0;
+const _anchoDelAlcance = 210.0;
+const _anchoDelDestinoNuevo = 260.0;
+const _sangria = EdgeInsets.only(left: _anchoDeLaLetra + _separacion);
+const _formas = {false: 'Entero a un centro', true: 'Por una base'};
+const _alcances = {true: 'Toda la base', false: 'Solo algunos destinos'};
 
 /// Un pedazo mientras se edita: su porcentaje como se teclea y a dónde va,
 /// entero a un centro o por una base, toda o algunos destinos (D43 y D80).
@@ -108,8 +113,8 @@ class PedazosDelEditor extends StatelessWidget {
   }
 }
 
-/// Sus campos llevan la letra del pedazo en su clave (`A-porcentaje`,
-/// `B-centro`), para distinguirlos de los de otro pedazo.
+/// Cada lista lleva la letra del pedazo en su clave (`A-forma`, `B-base`),
+/// para distinguirla de la misma lista en otro pedazo.
 class _BloqueDelPedazo extends StatelessWidget {
   const _BloqueDelPedazo(
     this.pedazo, {
@@ -127,17 +132,24 @@ class _BloqueDelPedazo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: _separacion,
       children: [
-        SizedBox(width: _anchoDeLaLetra, child: _Letra(letra)),
-        SizedBox(width: _anchoDelPorcentaje, child: _porcentaje(context)),
-        Expanded(child: _destino()),
-        IconButton(
-          onPressed: alQuitar,
-          tooltip: 'Quitar este pedazo',
-          icon: const Icon(Symbols.close),
+        Row(
+          spacing: _separacion,
+          children: [
+            SizedBox(width: _anchoDeLaLetra, child: _Letra(letra)),
+            SizedBox(width: _anchoDelPorcentaje, child: _porcentaje(context)),
+            Expanded(child: _forma()),
+            IconButton(
+              onPressed: alQuitar,
+              tooltip: 'Quitar este pedazo',
+              icon: const Icon(Symbols.close),
+            ),
+          ],
         ),
+        Padding(padding: _sangria, child: _destino()),
       ],
     );
   }
@@ -155,11 +167,22 @@ class _BloqueDelPedazo extends StatelessWidget {
     onChanged: (_) => alCambiar(),
   );
 
-  /// Uno por una base se ve en palabras, como en el detalle de la regla.
+  Widget _forma() => ListaDelDialogo<bool>(
+    key: ValueKey('$letra-forma'),
+    valor: pedazo.esPorBase,
+    opciones: _formas,
+    alElegir: (esPorBase) {
+      pedazo.esPorBase = esPorBase;
+      alCambiar();
+    },
+  );
+
   Widget _destino() => pedazo.esPorBase
-      ? Text(
-          describirPedazo(pedazo.aPedazo(), opciones.bases),
-          style: TipografiaMaat.celda,
+      ? _PorUnaBase(
+          pedazo,
+          letra: letra,
+          opciones: opciones,
+          alCambiar: alCambiar,
         )
       : ListaDelDialogo<String>(
           key: ValueKey('$letra-centro'),
@@ -185,4 +208,115 @@ class _Letra extends StatelessWidget {
       style: TipografiaMaat.codigo.copyWith(color: context.tokens.tenue),
     );
   }
+}
+
+class _PorUnaBase extends StatelessWidget {
+  const _PorUnaBase(
+    this.pedazo, {
+    required this.letra,
+    required this.opciones,
+    required this.alCambiar,
+  });
+
+  final PedazoEnEdicion pedazo;
+  final String letra;
+  final OpcionesDelPedazo opciones;
+  final VoidCallback alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: _separacion,
+      children: [
+        Row(
+          spacing: _separacion,
+          children: [
+            Expanded(child: _base()),
+            SizedBox(width: _anchoDelAlcance, child: _alcance()),
+          ],
+        ),
+        if (!pedazo.todaLaBase)
+          _Destinos(
+            pedazo,
+            letra: letra,
+            centros: opciones.centros,
+            alCambiar: alCambiar,
+          ),
+      ],
+    );
+  }
+
+  Widget _base() => ListaDelDialogo<String>(
+    key: ValueKey('$letra-base'),
+    valor: pedazo.baseId,
+    opciones: opciones.bases,
+    pista: 'Elige la base',
+    alElegir: (baseId) {
+      pedazo.baseId = baseId;
+      alCambiar();
+    },
+  );
+
+  Widget _alcance() => ListaDelDialogo<bool>(
+    key: ValueKey('$letra-alcance'),
+    valor: pedazo.todaLaBase,
+    opciones: _alcances,
+    alElegir: (todaLaBase) {
+      pedazo.todaLaBase = todaLaBase;
+      alCambiar();
+    },
+  );
+}
+
+/// Los destinos elegidos, que se quitan con su cruz, y la lista para sumar
+/// otro de los centros que reciben.
+class _Destinos extends StatelessWidget {
+  const _Destinos(
+    this.pedazo, {
+    required this.letra,
+    required this.centros,
+    required this.alCambiar,
+  });
+
+  final PedazoEnEdicion pedazo;
+  final String letra;
+  final Map<String, String> centros;
+  final VoidCallback alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: _separacion,
+      runSpacing: _separacion,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final destino in pedazo.destinos) _chip(destino),
+        SizedBox(width: _anchoDelDestinoNuevo, child: _destinoNuevo()),
+      ],
+    );
+  }
+
+  Widget _chip(String destino) => InputChip(
+    label: Text(destino, style: TipografiaMaat.codigo),
+    deleteButtonTooltipMessage: 'Quitar $destino',
+    onDeleted: () {
+      pedazo.destinos.remove(destino);
+      alCambiar();
+    },
+  );
+
+  Widget _destinoNuevo() => ListaDelDialogo<String>(
+    key: ValueKey('$letra-destino'),
+    valor: null,
+    opciones: {
+      for (final MapEntry(:key, :value) in centros.entries)
+        if (!pedazo.destinos.contains(key)) key: value,
+    },
+    pista: 'Agregar un destino',
+    alElegir: (destino) {
+      pedazo.destinos.add(destino);
+      alCambiar();
+    },
+  );
 }

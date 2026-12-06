@@ -282,7 +282,7 @@ void main() {
       return cuerpo['pedazos']! as List<Object?>;
     }
 
-    /// Cada lista de un pedazo lleva su letra: `C-centro`…
+    /// Cada lista de un pedazo lleva su letra: `A-forma`, `B-base`…
     Future<void> elegir(
       WidgetTester tester,
       String lista,
@@ -310,6 +310,68 @@ void main() {
         'porcentaje': '10',
         'centro': 'CC-1600',
       });
+    });
+
+    testWidgets('uno que pasa a repartirse por una base se guarda con toda '
+        'la base', (tester) async {
+      // Arrange
+      final cliente = await _abrirEnElGasto(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await elegir(tester, 'A-forma', 'Por una base');
+      await elegir(tester, 'A-base', 'Usuarios de sistemas');
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect((await pedazosGuardados(cliente)).first, {
+        'porcentaje': '40',
+        'base_id': 'base-usuarios',
+        'toda_la_base': true,
+        'destinos': <String>[],
+      });
+    });
+
+    testWidgets('con solo algunos destinos se guardan los que se eligen', (
+      tester,
+    ) async {
+      // Arrange
+      final cliente = await _abrirEnElGasto(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await elegir(tester, 'B-alcance', 'Solo algunos destinos');
+      await elegir(tester, 'B-destino', 'CC-1100 · Contabilidad');
+      await elegir(tester, 'B-destino', 'CC-1600 · Tecnología');
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect((await pedazosGuardados(cliente)).last, {
+        'porcentaje': '60',
+        'base_id': 'base-metros',
+        'toda_la_base': false,
+        'destinos': ['CC-1100', 'CC-1600'],
+      });
+    });
+
+    testWidgets('un destino que se quita no se guarda', (tester) async {
+      // Arrange: la vigente de octubre de 5201 va solo a CC-1000 y CC-1600.
+      final cliente = await _abrirEnElGasto(tester, gasto: '5201');
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.byTooltip('Quitar CC-1000'));
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(await pedazosGuardados(cliente), [
+        {
+          'porcentaje': '100',
+          'base_id': 'base-metros',
+          'toda_la_base': false,
+          'destinos': ['CC-1600'],
+        },
+      ]);
     });
 
     testWidgets('uno que se quita no se guarda', (tester) async {
