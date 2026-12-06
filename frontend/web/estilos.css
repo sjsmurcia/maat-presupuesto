@@ -1,0 +1,106 @@
+/* Lo que se ve sin Flutter: la pantalla de «Cargando» de index.html y la 404.
+   Los colores son los del tema de la app (tokens_maat.dart), en claro y en
+   oscuro, porque la app sigue el tema del sistema. */
+:root {
+  --chrome: #EDE9E6;
+  --surface: #FBFAF9;
+  --texto: #5C4F4A;
+  --tenue: #8B807A;
+  --accion: #5C766D;
+  --on-accion: #FFFFFF;
+  --acento: #C9996B;
+  --borde: #D8D2CC;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chrome: #262220;
+    --surface: #1D1A18;
+    --texto: #E5DFDA;
+    --tenue: #9A8F89;
+    --accion: #8FA89E;
+    --on-accion: #14201B;
+    --borde: #413B37;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.centrada {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--chrome);
+  color: var(--texto);
+  font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.tarjeta {
+  width: min(26rem, 100% - 3rem);
+  box-sizing: border-box;
+  padding: 2rem;
+  background: var(--surface);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+}
+
+.rotulo {
+  margin: 0;
+  color: var(--tenue);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+}
+
+.tarjeta h1 {
+  margin: 0.5rem 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.tarjeta p {
+  line-height: 1.5;
+}
+
+.boton {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: var(--accion);
+  color: var(--on-accion);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.boton:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.barra {
+  height: 3px;
+  margin-top: 1rem;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--borde) 0 35%, var(--accion) 35% 65%, var(--borde) 65%);
+  background-size: 300% 100%;
+  animation: avanzar 1.4s linear infinite;
+}
+
+@keyframes avanzar {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (max-width: 480px) {
+  .tarjeta {
+    width: calc(100% - 2rem);
+    padding: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra {
+    animation: none;
+  }
+}

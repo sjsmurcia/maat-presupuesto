@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,8 +18,25 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <!-- Flutter pone su propia meta viewport al arrancar; esta es para quien lee el HTML sin correrlo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Frontend web de Maat Presupuesto: presupuesto por cuenta y su ejecución por área.">
   <meta name="theme-color" content="#5C766D">
+
+  <!-- Cómo se ve el enlace al compartirlo (Open Graph y X). -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Maat Presupuesto">
+  <meta property="og:title" content="Maat Presupuesto">
+  <meta property="og:description" content="Presupuesto por cuenta contable y su ejecución por área.">
+  <meta property="og:url" content="https://maat-presupuesto.vercel.app/">
+  <meta property="og:image" content="https://maat-presupuesto.vercel.app/icons/Icon-512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:locale" content="es_HN">
+  <meta name="twitter:card" content="summary">
+
+  <!-- El código de verificación del curso (LEARN), el mismo del README. -->
+  <meta name="learn-verification" content="LEARN-CAP-D1D54FCE">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,8 +49,17 @@
 
   <title>Maat Presupuesto</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
+  <!-- Lo que se ve mientras baja el motor de Flutter; flutter_bootstrap.js lo quita al arrancar la app. -->
+  <div id="cargando" class="centrada" role="status">
+    <div class="tarjeta">
+      <p class="rotulo">MAAT PRESUPUESTO</p>
+      <p>Cargando la app…</p>
+      <div class="barra"></div>
+    </div>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
