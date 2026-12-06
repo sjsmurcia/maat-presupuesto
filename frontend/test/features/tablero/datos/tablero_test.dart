@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/features/tablero/datos/ejemplos_tablero.dart';
 import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
 
+import '../respuestas.dart';
+
 /// El ejemplo de la empresa demo en octubre, el mes abierto.
 Map<String, Object?> get _octubre =>
     ejemplosTablero.values.single! as Map<String, Object?>;
@@ -42,6 +44,30 @@ void main() {
     // Assert
     expect((total.naturaleza, total.cuenta), ('GASTO', null));
     expect(total.celdas[Rango.mes]!.real, Decimal.parse('121000.00'));
+  });
+
+  test('AreaDelTablero.desdeJson lee cada aviso con su motivo y lo de cada '
+      'rango (D110)', () {
+    // Arrange
+    final json = area(
+      'adm',
+      'Administración',
+      avisos: [aviso('CC-1910', '5202', 'SIN_REGLA')],
+    );
+
+    // Act
+    final leido = AreaDelTablero.desdeJson(json).avisos.single;
+
+    // Assert
+    expect(
+      (leido.generico, leido.cuenta, leido.motivo),
+      ('CC-1910', '5202', 'SIN_REGLA'),
+    );
+    expect(leido.montos[Rango.mes], (
+      presupuesto: Decimal.parse('400.00'),
+      real: Decimal.parse('500.00'),
+    ));
+    expect(leido.montos[Rango.acumulado]!.real, Decimal.parse('2650.00'));
   });
 
   test('Celda.desdeJson con presupuesto cero deja el porcentaje en null', () {

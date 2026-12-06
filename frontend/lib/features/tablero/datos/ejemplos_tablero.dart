@@ -46,6 +46,7 @@ const Map<String, Object?> _tecnologia = {
       'acumulado': _gastosDelAcumulado,
     },
   ],
+  'avisos': <Object?>[],
 };
 
 const _sueldosDelMes = {
