@@ -13,11 +13,17 @@ class ClienteHttpFalso implements ClienteHttp {
   /// Lo que se envió, en orden, para que un test lo pueda revisar.
   final List<({String metodo, String ruta, Object? cuerpo})> enviados = [];
 
+  /// Las rutas que se leyeron, en orden, para probar que algo no se pidió.
+  final List<String> leidas = [];
+
   @override
   Future<Object?> obtener(
     String ruta, {
     Map<String, String> parametros = const {},
-  }) async => _respuestaDe(ruta);
+  }) async {
+    leidas.add(ruta);
+    return _respuestaDe(ruta);
+  }
 
   @override
   Future<Object?> enviar(String ruta, {Object? cuerpo}) async =>
