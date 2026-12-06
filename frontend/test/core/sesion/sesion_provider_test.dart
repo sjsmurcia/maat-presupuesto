@@ -9,7 +9,7 @@ const _universidad = EmpresaElegida(
   permisos: {'catalogo.editar'},
   areas: null,
   ejercicioActual: 2026,
-  mesAbierto: '2026-10',
+  mesAbierto: 10,
   estadoPresupuesto: 'APROBADO',
 );
 
@@ -75,5 +75,21 @@ void main() {
 
     // Assert
     expect(contenedor.read(sesionProvider), isNull);
+  });
+
+  test('empresaElegidaProvider es null hasta que se elige la empresa', () {
+    // Arrange
+    final contenedor = ProviderContainer.test();
+    contenedor
+        .read(sesionProvider.notifier)
+        .iniciar(token: 'tk-1', correo: 'analista@ejemplo.edu');
+
+    // Act
+    final antes = contenedor.read(empresaElegidaProvider);
+    contenedor.read(sesionProvider.notifier).elegirEmpresa(_universidad);
+
+    // Assert
+    expect(antes, isNull);
+    expect(contenedor.read(empresaElegidaProvider), _universidad);
   });
 }
