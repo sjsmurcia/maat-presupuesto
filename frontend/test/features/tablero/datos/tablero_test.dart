@@ -70,6 +70,35 @@ void main() {
     expect(leido.montos[Rango.acumulado]!.real, Decimal.parse('2650.00'));
   });
 
+  test('AreaDelTablero.desdeJson lee el total con sus sub-áreas por '
+      'naturaleza (D109)', () {
+    // Arrange
+    final tecnologia = (_octubre['areas']! as List<Object?>).single! as Json;
+    final json = area(
+      'com',
+      'Comercial',
+      conSubAreas: (tecnologia['totales']! as List<Object?>).cast<Json>(),
+    );
+
+    // Act
+    final conSubAreas = AreaDelTablero.desdeJson(json).totalesConSubAreas!;
+
+    // Assert
+    expect(conSubAreas.single.naturaleza, 'GASTO');
+    expect(
+      conSubAreas.single.celdas[Rango.mes]!.real,
+      Decimal.parse('121000.00'),
+    );
+  });
+
+  test('AreaDelTablero.desdeJson sin sub-áreas deja su total en null', () {
+    // Arrange y Act
+    final area = Tablero.desdeJson(_octubre).areas.single;
+
+    // Assert
+    expect(area.totalesConSubAreas, isNull);
+  });
+
   test('Celda.desdeJson con presupuesto cero deja el porcentaje en null', () {
     // Arrange
     const json = {

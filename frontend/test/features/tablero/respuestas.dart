@@ -12,6 +12,7 @@ Json area(
   String nombre, {
   List<Json> cuentas = const [],
   List<Json> avisos = const [],
+  List<Json>? conSubAreas,
 }) => {
   'area_id': id,
   'codigo': id.toUpperCase(),
@@ -20,6 +21,7 @@ Json area(
   'cuentas': cuentas,
   'totales': <Json>[],
   'avisos': avisos,
+  'totales_con_sub_areas': conSubAreas,
 };
 
 /// Lo que se quedó en un genérico, con montos distintos en cada rango.
