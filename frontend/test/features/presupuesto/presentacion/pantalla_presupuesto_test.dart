@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
+import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/pantalla_presupuesto.dart';
 
 import '../../../core/montar_pantalla.dart';
@@ -21,6 +23,14 @@ Future<void> _montar(
   await tester.pumpAndSettle();
 }
 
+/// Lo que se busca en la cabecera o en la tabla: la lista de los ajustes,
+/// debajo, también muestra estados, motivos y montos.
+Finder _enLaCabecera(Finder finder) =>
+    find.descendant(of: find.byType(MaatCabecera), matching: finder);
+
+Finder _enLaTabla(Finder finder) =>
+    find.descendant(of: find.byType(LineasDelPresupuesto), matching: finder);
+
 void main() {
   testWidgets('con líneas muestra el ejercicio, su estado y sus cifras', (
     tester,
@@ -30,7 +40,7 @@ void main() {
 
     // Assert: las cifras llegan sumadas de la API.
     expect(find.text('Presupuesto 2026'), findsOneWidget);
-    expect(find.text('APROBADO'), findsOneWidget);
+    expect(_enLaCabecera(find.text('APROBADO')), findsOneWidget);
     expect(find.text('L 16,466,000.00'), findsOneWidget);
     expect(find.text('L 2,352,000.00'), findsOneWidget);
     expect(find.text('4 áreas'), findsOneWidget);
@@ -58,9 +68,12 @@ void main() {
 
       // Assert: baja diciembre de los sueldos de Tecnología y sube el de la
       // nube; la fila de la línea sigue con el original (D118).
-      expect(find.text('Traslado · $motivoDelTraslado'), findsNWidgets(2));
+      expect(
+        _enLaTabla(find.text('Traslado · $motivoDelTraslado')),
+        findsNWidgets(2),
+      );
       expect(find.text('Vigente'), findsNWidgets(2));
-      expect(find.text('(10,000.00)'), findsNWidgets(2));
+      expect(_enLaTabla(find.text('(10,000.00)')), findsNWidgets(2));
       expect(find.text('210,000.00'), findsOneWidget);
       expect(find.text('1,530,000.00'), findsOneWidget);
       expect(find.text('550,000.00'), findsOneWidget);
