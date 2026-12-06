@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,8 @@ Future<(ClienteHttpFalso, Map<String, Object?>)> _montar(
   WidgetTester tester, {
   EmpresaElegida empresa = empresaDePrueba,
   Map<String, Object?> cambios = const {},
+  ClienteHttpFalso Function(Map<String, Object?>) crearCliente =
+      ClienteHttpFalso.new,
 }) async {
   final respuestas = {...ejemplosCierre, ...cambios};
   final cliente = await montarPantalla(
@@ -36,9 +40,25 @@ Future<(ClienteHttpFalso, Map<String, Object?>)> _montar(
     const PantallaCierre(),
     respuestas: respuestas,
     empresa: empresa,
+    crearCliente: crearCliente,
   );
   await tester.pumpAndSettle();
   return (cliente, respuestas);
+}
+
+/// El falso con el cierre en camino hasta que el test complete
+/// [_enCamino]: las lecturas responden enseguida.
+class _ConElCierreEnCamino extends ClienteHttpFalso {
+  _ConElCierreEnCamino(super._respuestas, this._enCamino);
+
+  final Completer<void> _enCamino;
+
+  @override
+  Future<Object?> enviar(String ruta, {Object? cuerpo}) async {
+    final respuesta = await super.enviar(ruta, cuerpo: cuerpo);
+    await _enCamino.future;
+    return respuesta;
+  }
 }
 
 Future<void> _cerrarY(WidgetTester tester, String respuesta) async {
@@ -69,6 +89,32 @@ void main() {
     expect(find.text('OCTUBRE 2026 · CERRADO'), findsOneWidget);
     expect(find.text('Foto del cierre'), findsOneWidget);
     expect(find.text(_boton), findsNothing);
+  });
+
+  testWidgets('mientras el cierre va en camino, «Cerrar» se ve a 0.45 y no '
+      'se manda otro', (tester) async {
+    // Arrange
+    final enCamino = Completer<void>();
+    final (cliente, _) = await _montar(
+      tester,
+      crearCliente: (respuestas) => _ConElCierreEnCamino(respuestas, enCamino),
+    );
+    await _cerrarY(tester, _verbo);
+
+    // Act: el botón y, si se abriera, el verbo del diálogo
+    await tester.tap(find.text(_boton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining(_verbo).last);
+    await tester.pumpAndSettle();
+
+    // Assert
+    final opacidad = tester.widget<Opacity>(
+      find.ancestor(of: _botonCerrar, matching: find.byType(Opacity)).first,
+    );
+    expect(opacidad.opacity, 0.45);
+    expect(cliente.enviados, [(metodo: 'POST', ruta: _octubre, cuerpo: null)]);
+    enCamino.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('un mes que la API ya da cerrado no ofrece cerrarlo, aunque la '
