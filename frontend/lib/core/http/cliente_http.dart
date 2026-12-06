@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 /// El puerto por el que las pantallas hablan con la API. Las pantallas no
@@ -24,6 +27,9 @@ abstract interface class ClienteHttp {
     required List<int> bytes,
     Map<String, String> campos,
   });
+
+  /// GET de un archivo, como la plantilla de una importación: sus bytes.
+  Future<Uint8List> descargar(String ruta);
 }
 
 /// Un error de la API, con el mensaje que la pantalla muestra tal cual: las
@@ -95,20 +101,48 @@ class ClienteHttpDio implements ClienteHttp {
     return _pedir(() => _dio.post<Object?>(ruta, data: formulario));
   }
 
+  @override
+  Future<Uint8List> descargar(String ruta) async {
+    final bytes = await _pedir(
+      () => _dio.get<Object?>(
+        ruta,
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    return Uint8List.fromList(bytes! as List<int>);
+  }
+
   /// Un error que trae `{mensaje}` sale como `ErrorDeApi`, para que la
   /// pantalla lo muestre tal cual. Uno sin mensaje no se disfraza.
   Future<Object?> _pedir(Future<Response<Object?>> Function() pedido) async {
     try {
       return (await pedido()).data;
     } on DioException catch (error) {
-      if (error.response case Response(
-        statusCode: final int codigo,
-        data: {'mensaje': final String mensaje},
+      final respuesta = error.response;
+      if ((respuesta?.statusCode, _mensajeDe(respuesta?.data)) case (
+        final int codigo,
+        final String mensaje,
       )) {
         throw ErrorDeApi(codigo, mensaje);
       }
       rethrow;
     }
+  }
+}
+
+/// El `{mensaje}` de un error. Al descargar un archivo, el error llega en
+/// bytes: se lee como el JSON que es.
+String? _mensajeDe(Object? datos) =>
+    switch (datos is List<int> ? _jsonDe(datos) : datos) {
+      {'mensaje': final String mensaje} => mensaje,
+      _ => null,
+    };
+
+Object? _jsonDe(List<int> bytes) {
+  try {
+    return jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    return null;
   }
 }
 

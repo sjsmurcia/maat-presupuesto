@@ -107,6 +107,20 @@ void main() {
     expect(enviado.cuerpo, {'mes_desde': '10', 'archivo': 'octubre.csv'});
   });
 
+  test('descargar devuelve los bytes de su ejemplo y anota la ruta', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({
+      '/empresas/e1/cuentas/plantilla': [1, 2, 3],
+    });
+
+    // Act
+    final bytes = await cliente.descargar('/empresas/e1/cuentas/plantilla');
+
+    // Assert
+    expect(bytes, [1, 2, 3]);
+    expect(cliente.leidas, ['/empresas/e1/cuentas/plantilla']);
+  });
+
   test('una respuesta ErrorDeApi 401 se lanza con su código y mensaje', () {
     // Arrange
     final cliente = ClienteHttpFalso({

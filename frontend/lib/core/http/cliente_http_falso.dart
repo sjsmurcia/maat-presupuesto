@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 
 /// El adaptador falso: responde con datos de ejemplo guardados por ruta.
@@ -49,6 +51,13 @@ class ClienteHttpFalso implements ClienteHttp {
     required List<int> bytes,
     Map<String, String> campos = const {},
   }) async => _registrar('POST', ruta, {...campos, 'archivo': nombre});
+
+  /// El ejemplo de la ruta son los bytes del archivo.
+  @override
+  Future<Uint8List> descargar(String ruta) async {
+    leidas.add(ruta);
+    return Uint8List.fromList(_respuestaDe(ruta)! as List<int>);
+  }
 
   Object? _registrar(String metodo, String ruta, Object? cuerpo) {
     enviados.add((metodo: metodo, ruta: ruta, cuerpo: cuerpo));
