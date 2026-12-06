@@ -80,6 +80,42 @@ void main() {
     expect(cliente.enviados, isEmpty);
   });
 
+  testWidgets('rechazar un ajuste pendiente pide su motivo y lo envía', (
+    tester,
+  ) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.text('Rechazar'));
+    await tester.enterText(find.byType(TextField), 'Falta la cotización');
+    await tester.pump();
+
+    // Act
+    await _tocar(tester, find.text('Rechazar el ajuste').last);
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.ruta, '$_pendiente/rechazar');
+    expect(enviado.cuerpo, {'motivo': 'Falta la cotización'});
+  });
+
+  testWidgets('anular un ajuste aprobado pide su motivo y lo envía', (
+    tester,
+  ) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.text('Anular'));
+    await tester.enterText(find.byType(TextField), 'Se registró dos veces');
+    await tester.pump();
+
+    // Act
+    await _tocar(tester, find.text('Anular el ajuste').last);
+
+    // Assert: queda pendiente, como cualquier ajuste (D115).
+    final enviado = cliente.enviados.single;
+    expect(enviado.ruta, '$_aprobado/anular');
+    expect(enviado.cuerpo, {'motivo': 'Se registró dos veces'});
+  });
+
   testWidgets('un rechazo de la API se ve con su mensaje', (tester) async {
     // Arrange: los cuatro ojos los decide la API (D116).
     const mensaje = 'Quien registró el ajuste no lo puede aprobar ni rechazar';
@@ -96,8 +132,8 @@ void main() {
     expect(find.text(mensaje), findsOneWidget);
   });
 
-  testWidgets('sin presupuesto.aprobar, «Aprobar» se ve a 0.45 y no abre '
-      'nada', (tester) async {
+  testWidgets('sin presupuesto.aprobar, «Aprobar» y «Rechazar» se ven a 0.45 '
+      'y no abren nada', (tester) async {
     // Arrange
     final permisos = permisosDelAnalista.difference({'presupuesto.aprobar'});
     await _montar(tester, empresa: empresaCon(permisos: permisos));
@@ -107,14 +143,33 @@ void main() {
 
     // Assert: se ven, atenuados, en vez de esconderse (D52).
     expect(_opacidadDe(tester, 'Aprobar'), 0.45);
+    expect(_opacidadDe(tester, 'Rechazar'), 0.45);
     expect(find.text('Aprobar el ajuste'), findsNothing);
   });
 
-  testWidgets('solo el ajuste pendiente ofrece «Aprobar»', (tester) async {
+  testWidgets('sin presupuesto.ajustar, «Anular» se ve a 0.45 y no abre nada', (
+    tester,
+  ) async {
+    // Arrange
+    final permisos = permisosDelAnalista.difference({'presupuesto.ajustar'});
+    await _montar(tester, empresa: empresaCon(permisos: permisos));
+
+    // Act
+    await _tocar(tester, find.text('Anular'));
+
+    // Assert
+    expect(_opacidadDe(tester, 'Anular'), 0.45);
+    expect(find.text('Anular el ajuste'), findsNothing);
+  });
+
+  testWidgets('cada estado ofrece lo suyo: el pendiente se revisa, el aprobado '
+      'se anula y el rechazado no tiene nada', (tester) async {
     // Arrange y Act
     await _montar(tester);
 
     // Assert: un ajuste de cada estado en los ejemplos.
     expect(find.text('Aprobar'), findsOneWidget);
+    expect(find.text('Rechazar'), findsOneWidget);
+    expect(find.text('Anular'), findsOneWidget);
   });
 }
