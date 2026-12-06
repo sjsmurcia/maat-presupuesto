@@ -144,7 +144,7 @@ def test_importar_lineas_las_agrega_al_borrador_con_sus_12_meses(con_borrador: T
     # Arrange: una línea a mano ya estaba, y el aguinaldo cae en diciembre
     con_borrador.post(
         f"/api/empresas/{EMPRESA_C}/ejercicios/2027/lineas", headers=encabezado_de(ANALISTA),
-        json={"cuenta": "5204", "descripcion": "A mano", "area_id": str(TI), "total": "12.00"},
+        json={"cuenta": "5204", "descripcion": "Bono", "area_id": str(TI), "total": "12.00"},
     )
     montos = ("100.00",) * 11 + ("1100.00",)
     # Act
@@ -154,8 +154,8 @@ def test_importar_lineas_las_agrega_al_borrador_con_sus_12_meses(con_borrador: T
     lineas = con_borrador.get(
         f"/api/empresas/{EMPRESA_C}/ejercicios/2027/lineas", headers=encabezado_de(ANALISTA)
     ).json()
-    assert [linea["descripcion"] for linea in lineas] == ["A mano", "Aguinaldo"]
-    assert (lineas[1]["area_id"], lineas[1]["montos"]) == (str(TI), list(montos))
+    assert [linea["descripcion"] for linea in lineas] == ["Aguinaldo", "Bono"]
+    assert (lineas[0]["area_id"], lineas[0]["montos"]) == (str(TI), list(montos))
 
 
 def test_importar_lineas_con_una_fila_con_error_no_guarda_ninguna(
