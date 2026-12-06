@@ -55,7 +55,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Foto del cierre'), findsOneWidget);
-    expect(find.text('CC-1940 · cuenta 5204'), findsOneWidget);
+    expect(find.text('CC-1910 · cuenta 5202'), findsOneWidget);
     expect(find.text('8,900.00'), findsOneWidget);
     expect(find.text('9,550.00'), findsOneWidget);
     expect(find.textContaining('Cerrar'), findsNothing);

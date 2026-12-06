@@ -29,7 +29,7 @@ const ejemplosAcceso = <String, Object?>{
       'areas': null,
       'ejercicio_actual': anioDemo,
       'mes_abierto': mesAbiertoDemo,
-      'estado_presupuesto': 'BORRADOR',
+      'estado_presupuesto': 'APROBADO',
     },
   ],
 };

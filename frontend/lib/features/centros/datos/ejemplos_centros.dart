@@ -62,41 +62,5 @@ const ejemplosCentros = <String, Object?>{
       'activo': true,
     },
   ],
-  '/empresas/$idEmpresaDemo/areas': [
-    {
-      'id': 'a0000000-0000-0000-0000-000000000001',
-      'codigo': 'ADM',
-      'nombre': 'Administración',
-      'area_superior_id': null,
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000002',
-      'codigo': 'COM',
-      'nombre': 'Comercial',
-      'area_superior_id': null,
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000004',
-      'codigo': 'CON',
-      'nombre': 'Contabilidad',
-      'area_superior_id': 'a0000000-0000-0000-0000-000000000001',
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000003',
-      'codigo': 'TI',
-      'nombre': 'Tecnología',
-      'area_superior_id': null,
-      'activa': true,
-    },
-    {
-      'id': 'a0000000-0000-0000-0000-000000000005',
-      'codigo': 'VTA',
-      'nombre': 'Ventas',
-      'area_superior_id': 'a0000000-0000-0000-0000-000000000002',
-      'activa': true,
-    },
-  ],
+  '/empresas/$idEmpresaDemo/areas': areasDemo,
 };

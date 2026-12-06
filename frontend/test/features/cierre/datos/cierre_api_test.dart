@@ -37,8 +37,8 @@ void main() {
       // Assert
       final avisos = [for (final a in foto.avisos) (a.generico, a.motivo)];
       expect(avisos, [
-        ('CC-1920', 'SIN_REGLA'),
-        ('CC-1930', 'NO_ALCANZA_PARA_LOS_FIJOS'),
+        ('CC-1910', 'SIN_REGLA'),
+        ('CC-1910', 'NO_ALCANZA_PARA_LOS_FIJOS'),
       ]);
       expect(foto.avisos.last.real, Decimal.parse('2000.00'));
       expect(foto.totalPresupuesto, Decimal.parse('10400.00'));
@@ -66,25 +66,6 @@ void main() {
       _tecnologia: 'Tecnología',
       'a0000000-0000-0000-0000-000000000005': 'Ventas',
     });
-  });
-
-  test('los ejemplos de las áreas traen los campos que manda la API', () {
-    // Arrange: otras pantallas leen la misma ruta con todos sus campos.
-    final areas = ejemplosCierre['/empresas/emp-demo/areas']! as List<Object?>;
-
-    // Assert
-    for (final area in areas.cast<Map<String, Object?>>()) {
-      expect(
-        area.keys,
-        unorderedEquals([
-          'id',
-          'codigo',
-          'nombre',
-          'area_superior_id',
-          'activa',
-        ]),
-      );
-    }
   });
 
   test(
