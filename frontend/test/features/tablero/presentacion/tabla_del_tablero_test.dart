@@ -7,10 +7,11 @@ import '../../../core/widgets/montar.dart';
 import '../respuestas.dart';
 
 /// La tabla de Tecnología en octubre, del ejemplo de la empresa demo, con
-/// los [avisos] que pida el test.
+/// los [avisos] y el total con sub-áreas que pida el test.
 Future<void> _montarTecnologia(
   WidgetTester tester, {
   List<AvisoDelTablero> avisos = const [],
+  bool conSubAreas = false,
 }) async {
   final tablero = Tablero.desdeJson(
     ejemplosTablero.values.single! as Map<String, Object?>,
@@ -23,6 +24,7 @@ Future<void> _montarTecnologia(
       cuentas: tecnologia.cuentas,
       totales: tecnologia.totales,
       avisos: avisos,
+      totalesConSubAreas: conSubAreas ? tecnologia.totales : null,
     ),
   );
 }
@@ -105,5 +107,29 @@ void main() {
 
     // Assert
     expect(find.text(_bandaDeAvisos), findsNothing);
+  });
+
+  testWidgets('el total con sub-áreas va debajo del propio, con su rótulo '
+      '(D109)', (tester) async {
+    // Arrange y Act
+    await _montarTecnologia(tester, conSubAreas: true);
+
+    // Assert
+    final conSubAreas = find.text('Total de gastos con sub-áreas');
+    expect(conSubAreas, findsOneWidget);
+    expect(
+      tester.getTopLeft(conSubAreas).dy,
+      greaterThan(tester.getTopLeft(find.text('Total de gastos')).dy),
+    );
+  });
+
+  testWidgets('sin sub-áreas no muestra el total con sub-áreas', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montarTecnologia(tester);
+
+    // Assert
+    expect(find.text('Total de gastos con sub-áreas'), findsNothing);
   });
 }
