@@ -17,7 +17,14 @@ from backend.auth import UsuarioActual
 from backend.db.modelos import Ajuste, Area, Cuenta, Ejercicio, Linea, MovimientoDeAjuste, Usuario
 from backend.ejercicios import buscar_ejercicio
 from backend.errores import ErrorDeLaApi
-from backend.lineas import CERO, Dinero, dinero_a_texto, montos_por_linea
+from backend.lineas import (
+    CERO,
+    Dinero,
+    LineaPropuesta,
+    dinero_a_texto,
+    montos_por_linea,
+    validar_linea,
+)
 from backend.permisos import requiere_permiso
 from presupuesto.ajustes import Ajuste as AjusteDelDominio
 from presupuesto.ajustes import (
@@ -32,18 +39,20 @@ from presupuesto.cuentas import Naturaleza
 from presupuesto.meses import MESES
 
 PresupuestoAjustar = Annotated[Session, Depends(requiere_permiso("presupuesto.ajustar"))]
-# Los ve quien los registra o los aprueba; qué ve el responsable de los ajustes está por decidir.
+# Los ve quien los registra o los aprueba; el responsable ve los aprobados en la pantalla (118).
 AjustesVer = Annotated[
     Session, Depends(requiere_permiso("presupuesto.ajustar", "presupuesto.aprobar"))
 ]
 Motivo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 ClaveDeLaLinea = Mapping[uuid.UUID, str]
+LINEA_O_LINEA_NUEVA = "Cada movimiento va a una línea o propone una línea nueva, una de las dos"
 
 rutas_de_los_ajustes = APIRouter(prefix="/empresas/{empresa_id}/ejercicios/{anio}/ajustes")
 
 
 class MovimientoNuevo(BaseModel):
-    linea_id: uuid.UUID
+    linea_id: uuid.UUID | None = None
+    linea_nueva: LineaPropuesta | None = None  # nace al aprobar el ajuste (decisión 114)
     mes: int
     monto: Dinero  # positivo sube y negativo baja
 
@@ -72,12 +81,19 @@ def registrar_ajuste(
     empresa_id: uuid.UUID, anio: int, datos: AjusteNuevo, usuario: UsuarioActual,
     sesion: PresupuestoAjustar,
 ) -> dict[str, Any]:
-    """Queda pendiente: el vigente cambia cuando otro usuario lo aprueba (decisión 116)."""
+    """Queda pendiente: el vigente cambia cuando otro usuario lo aprueba (decisión 116).
+
+    Una línea nueva se valida como en la captura, pero no se crea hasta aprobar (114).
+    """
     ejercicio = _ejercicio_aprobado(sesion, empresa_id, anio)
-    lineas = lineas_por_clave(sesion, ejercicio)
-    claves = {linea.id: clave for clave, linea in lineas.items()}
+    _exigir_una_linea_por_movimiento(datos.movimientos)
+    codigos = codigos_de_las_areas(sesion, ejercicio)
+    propuestas = [pedido.linea_nueva for pedido in datos.movimientos if pedido.linea_nueva]
+    nuevas = lineas_propuestas(sesion, ejercicio, propuestas, codigos)
+    lineas = {**lineas_por_clave(sesion, ejercicio), **nuevas}
+    claves = {linea.id: clave for clave, linea in lineas.items() if linea.id is not None}
     movimientos = tuple(
-        MovimientoDelDominio(_clave(claves, pedido.linea_id, anio), pedido.mes, pedido.monto)
+        MovimientoDelDominio(_clave(pedido, claves, codigos, anio), pedido.mes, pedido.monto)
         for pedido in datos.movimientos
     )
     nuevo = AjusteDelDominio(datos.tipo, movimientos)
@@ -95,10 +111,51 @@ def _ejercicio_aprobado(sesion: Session, empresa_id: uuid.UUID, anio: int) -> Ej
     return ejercicio
 
 
-def _clave(claves: ClaveDeLaLinea, linea_id: uuid.UUID, anio: int) -> str:
-    if linea_id not in claves:
-        raise ErrorDeLaApi(422, f"No existe la línea {linea_id} en el ejercicio {anio}")
-    return claves[linea_id]
+def _exigir_una_linea_por_movimiento(pedidos: Iterable[MovimientoNuevo]) -> None:
+    if any((pedido.linea_id is None) == (pedido.linea_nueva is None) for pedido in pedidos):
+        raise ErrorDeLaApi(422, LINEA_O_LINEA_NUEVA)
+
+
+def _clave(
+    pedido: MovimientoNuevo, claves: ClaveDeLaLinea, codigos: Mapping[uuid.UUID, str], anio: int
+) -> str:
+    if pedido.linea_nueva is not None:
+        return clave_de_la_propuesta(pedido.linea_nueva, codigos)
+    if pedido.linea_id not in claves:
+        raise ErrorDeLaApi(422, f"No existe la línea {pedido.linea_id} en el ejercicio {anio}")
+    return claves[pedido.linea_id]
+
+
+def lineas_propuestas(
+    sesion: Session, ejercicio: Ejercicio, propuestas: Iterable[LineaPropuesta],
+    codigos: Mapping[uuid.UUID, str],
+) -> dict[str, Linea]:
+    """Las líneas nuevas, validadas como en la captura y todavía sin guardar (35, 58 y 114)."""
+    nuevas: dict[str, Linea] = {}
+    for propuesta in propuestas:
+        validar_linea(sesion, ejercicio.empresa_id, ejercicio, propuesta)
+        clave = clave_de_la_propuesta(propuesta, codigos)
+        if clave in nuevas and nuevas[clave].generico != propuesta.generico:
+            raise ErrorDeLaApi(422, f"La línea nueva {clave} viene con dos genéricos distintos")
+        nuevas[clave] = Linea(
+            empresa_id=ejercicio.empresa_id, ejercicio_id=ejercicio.id, cuenta=propuesta.cuenta,
+            descripcion=propuesta.descripcion, area_id=propuesta.area_id,
+            generico=propuesta.generico,
+        )
+    return nuevas
+
+
+def codigos_de_las_areas(sesion: Session, ejercicio: Ejercicio) -> dict[uuid.UUID, str]:
+    consulta = select(Area.id, Area.codigo).where(Area.empresa_id == ejercicio.empresa_id)
+    return {area_id: codigo for area_id, codigo in sesion.execute(consulta)}
+
+
+def clave_de_la_propuesta(propuesta: LineaPropuesta, codigos: Mapping[uuid.UUID, str]) -> str:
+    return _clave_de_la_linea(propuesta.cuenta, propuesta.descripcion, codigos[propuesta.area_id])
+
+
+def _clave_de_la_linea(cuenta: str, descripcion: str, codigo_del_area: str) -> str:
+    return f"{cuenta} «{descripcion}» de {codigo_del_area}"
 
 
 def lineas_por_clave(sesion: Session, ejercicio: Ejercicio) -> dict[str, Linea]:
@@ -112,7 +169,7 @@ def lineas_por_clave(sesion: Session, ejercicio: Ejercicio) -> dict[str, Linea]:
         .where(Linea.ejercicio_id == ejercicio.id)
     )
     return {
-        f"{linea.cuenta} «{linea.descripcion}» de {codigo}": linea
+        _clave_de_la_linea(linea.cuenta, linea.descripcion, codigo): linea
         for linea, codigo in sesion.execute(consulta)
     }
 
@@ -121,7 +178,8 @@ def calcular_el_vigente(
     sesion: Session, ejercicio: Ejercicio, lineas: Mapping[str, Linea]
 ) -> dict[LineaYMes, Decimal]:
     """Los montos de cada línea más los ajustes aprobados, por clave y mes (decisión 118)."""
-    claves = {linea.id: clave for clave, linea in lineas.items()}
+    # una línea propuesta todavía no se guardó: no tiene id ni montos (decisión 114)
+    claves = {linea.id: clave for clave, linea in lineas.items() if linea.id is not None}
     montos = montos_por_linea(sesion, list(claves))
     original = {
         (claves[linea_id], mes): monto
@@ -225,6 +283,7 @@ def guardar_ajuste(
         MovimientoDeAjuste(
             ajuste_id=ajuste.id, orden=orden, empresa_id=ejercicio.empresa_id,
             linea_id=lineas[movimiento.linea].id, mes=movimiento.mes, monto=movimiento.monto,
+            **_lo_que_propone(lineas[movimiento.linea]),
         )
         for orden, movimiento in enumerate(nuevo.movimientos, start=1)
     )
@@ -237,10 +296,27 @@ def al_dominio(
     ajuste: Ajuste, movimientos: Iterable[MovimientoDeAjuste], claves: ClaveDeLaLinea
 ) -> AjusteDelDominio:
     convertidos = tuple(
-        MovimientoDelDominio(claves[movimiento.linea_id], movimiento.mes, movimiento.monto)
+        MovimientoDelDominio(_clave_guardada(movimiento, claves), movimiento.mes, movimiento.monto)
         for movimiento in movimientos
     )
     return AjusteDelDominio(TipoDeAjuste(ajuste.tipo), convertidos, EstadoDelAjuste(ajuste.estado))
+
+
+def _lo_que_propone(linea: Linea) -> dict[str, Any]:
+    """Una línea sin id es la que propone el movimiento: se guarda lo que la identifica (114)."""
+    if linea.id is not None:
+        return {}
+    return {
+        "cuenta": linea.cuenta, "descripcion": linea.descripcion, "area_id": linea.area_id,
+        "generico": linea.generico,
+    }
+
+
+def _clave_guardada(movimiento: MovimientoDeAjuste, claves: ClaveDeLaLinea) -> str:
+    """Sin línea, todavía la propone: solo uno aprobado tiene todas sus líneas (114)."""
+    if movimiento.linea_id is None:
+        return f"{movimiento.cuenta} «{movimiento.descripcion}» propuesta"
+    return claves[movimiento.linea_id]
 
 
 def movimientos_por_ajuste(
@@ -280,14 +356,24 @@ def _ajuste_a_json(
         "rechazado_por": _email(emails, ajuste.rechazado_por),
         "rechazado_en": _fecha(ajuste.rechazado_en),
         "motivo_del_rechazo": ajuste.motivo_del_rechazo,
-        "movimientos": [
-            {
-                "linea_id": str(movimiento.linea_id), "mes": movimiento.mes,
-                "monto": dinero_a_texto(movimiento.monto),
-            }
-            for movimiento in movimientos
-        ],
+        "movimientos": [_movimiento_a_json(movimiento) for movimiento in movimientos],
     }
+
+
+def _movimiento_a_json(movimiento: MovimientoDeAjuste) -> dict[str, Any]:
+    """La línea nueva que propuso queda a la vista también después de crearse (decisión 114)."""
+    propuesta = None
+    if movimiento.cuenta is not None:
+        propuesta = LineaPropuesta.model_validate(movimiento, from_attributes=True)
+    return {
+        "linea_id": _texto_o_null(movimiento.linea_id), "mes": movimiento.mes,
+        "monto": dinero_a_texto(movimiento.monto),
+        "linea_nueva": propuesta.model_dump(mode="json") if propuesta else None,
+    }
+
+
+def _texto_o_null(valor: uuid.UUID | None) -> str | None:
+    return str(valor) if valor is not None else None
 
 
 def _email(emails: Mapping[uuid.UUID, str], usuario: uuid.UUID | None) -> str | None:

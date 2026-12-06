@@ -17,15 +17,19 @@ from backend.ajustes import (
     PresupuestoAjustar,
     ajustes_a_json,
     al_dominio,
+    clave_de_la_propuesta,
+    codigos_de_las_areas,
     guardar_ajuste,
     lineas_por_clave,
+    lineas_propuestas,
     movimientos_por_ajuste,
     validar_contra_el_vigente,
 )
 from backend.auth import UsuarioActual
-from backend.db.modelos import Ajuste, Ejercicio
+from backend.db.modelos import Ajuste, Ejercicio, MovimientoDeAjuste
 from backend.ejercicios import PresupuestoAprobar, buscar_ejercicio
 from backend.errores import ErrorDeLaApi
+from backend.lineas import LineaPropuesta
 from presupuesto.ajustes import ajuste_al_reves, validar_cuatro_ojos
 
 rutas_de_la_aprobacion = APIRouter(
@@ -44,12 +48,16 @@ def aprobar_ajuste(
     empresa_id: uuid.UUID, anio: int, ajuste_id: uuid.UUID, usuario: UsuarioActual,
     sesion: PresupuestoAprobar,
 ) -> dict[str, Any]:
-    """Revisa otra vez sus meses y el vigente de ese día antes de cambiarlo (decisión 116)."""
+    """Revisa otra vez sus meses y el vigente de ese día antes de cambiarlo (decisión 116).
+
+    Si algo no pasa, la transacción se deshace entera, con las líneas nuevas que creó.
+    """
     ejercicio = _ejercicio_bloqueado(sesion, empresa_id, anio)
     ajuste = _pendiente_de_otro(sesion, ejercicio, ajuste_id, usuario)
+    movimientos = movimientos_por_ajuste(sesion, [ajuste.id])[ajuste.id]
+    _crear_las_lineas_propuestas(sesion, ejercicio, ajuste, movimientos)
     lineas = lineas_por_clave(sesion, ejercicio)
     claves = {linea.id: clave for clave, linea in lineas.items()}
-    movimientos = movimientos_por_ajuste(sesion, [ajuste.id])[ajuste.id]
     validar_contra_el_vigente(sesion, ejercicio, lineas, al_dominio(ajuste, movimientos, claves))
     ajuste.estado = "APROBADO"
     ajuste.aprobado_por = usuario
@@ -92,6 +100,25 @@ def anular_ajuste(
         raise ErrorDeLaApi(409, str(error)) from error
     validar_contra_el_vigente(sesion, ejercicio, lineas, al_reves)
     return guardar_ajuste(sesion, ejercicio, al_reves, lineas, datos.motivo, usuario, ajuste.id)
+
+
+def _crear_las_lineas_propuestas(
+    sesion: Session, ejercicio: Ejercicio, ajuste: Ajuste, movimientos: list[MovimientoDeAjuste]
+) -> None:
+    """Nacen al aprobar, con original en cero, validadas otra vez como en la captura (114)."""
+    propuestos = [movimiento for movimiento in movimientos if movimiento.linea_id is None]
+    propuestas = [
+        LineaPropuesta.model_validate(movimiento, from_attributes=True) for movimiento in propuestos
+    ]
+    codigos = codigos_de_las_areas(sesion, ejercicio)
+    nuevas = lineas_propuestas(sesion, ejercicio, propuestas, codigos)
+    for linea in nuevas.values():
+        linea.creada_por_ajuste_id = ajuste.id
+    sesion.add_all(nuevas.values())
+    sesion.flush()
+    for movimiento, propuesta in zip(propuestos, propuestas, strict=True):
+        movimiento.linea_id = nuevas[clave_de_la_propuesta(propuesta, codigos)].id
+    sesion.flush()
 
 
 def _ejercicio_bloqueado(sesion: Session, empresa_id: uuid.UUID, anio: int) -> Ejercicio:
