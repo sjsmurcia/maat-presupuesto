@@ -73,6 +73,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('(2,000.00)'), findsOneWidget);
+    expect(find.text('Octubre'), findsOneWidget);
+    expect(find.text('Noviembre'), findsOneWidget);
+    expect(find.text('Diciembre'), findsNWidgets(2));
   });
 
   testWidgets('un ajuste aprobado o rechazado dice quién lo revisó, y el '

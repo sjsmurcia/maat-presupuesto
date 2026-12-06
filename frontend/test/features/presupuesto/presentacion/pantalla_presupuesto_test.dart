@@ -59,6 +59,19 @@ void main() {
     },
   );
 
+  testWidgets('la tabla nombra sus meses con sus tres primeras letras', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester);
+
+    // Assert
+    const meses = 'ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC';
+    for (final mes in meses.split(' ')) {
+      expect(find.text(mes), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'una línea con un traslado aprobado muestra el ajuste con su motivo y '
     'el vigente',
