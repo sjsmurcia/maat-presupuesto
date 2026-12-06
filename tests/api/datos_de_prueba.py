@@ -15,6 +15,8 @@ ROL_DE_LA_API = "rol_api_prueba"
 ANALISTA = uuid.UUID("00000000-0000-0000-0000-0000000000a1")  # analista en la empresa C
 INACTIVO = uuid.UUID("00000000-0000-0000-0000-0000000000a2")
 RESPONSABLE = uuid.UUID("00000000-0000-0000-0000-0000000000a3")  # responsable en D, de un área
+# otro analista en la empresa C: aprueba lo que registra el primero (decisión 116)
+SEGUNDO_ANALISTA = uuid.UUID("00000000-0000-0000-0000-0000000000a4")
 AREA_D = uuid.UUID("00000000-0000-0000-0000-0000000000d1")
 ADMINISTRACION = uuid.UUID("00000000-0000-0000-0000-0000000000c2")
 NOMINA = uuid.UUID("00000000-0000-0000-0000-0000000000c3")  # sub-área de Administración
