@@ -12,9 +12,7 @@ LineaYMes = tuple[str, int]  # una línea de detalle en un mes del ejercicio
 
 
 class TipoDeAjuste(enum.StrEnum):
-    TRASLADO = (
-        "TRASLADO"  # mueve entre líneas o meses sin cambiar el total (decisión 111)
-    )
+    TRASLADO = "TRASLADO"  # mueve entre líneas o meses sin cambiar el total (decisión 111)
     AUMENTO = "AUMENTO"
     REBAJA = "REBAJA"
 
