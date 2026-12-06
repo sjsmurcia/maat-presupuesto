@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/features/acceso/datos/empresa_con_acceso.dart';
 
 final accesoApiProvider = Provider<AccesoApi>(
   (ref) => AccesoApi(ref.watch(clienteHttpProvider)),
@@ -26,5 +27,20 @@ class AccesoApi {
     );
     final json = respuesta! as Map<String, Object?>;
     return json['access_token']! as String;
+  }
+
+  /// Revoca la sesión y borra la cookie del refresco (D54).
+  Future<void> cerrarSesion() async {
+    await _cliente.enviar('/auth/logout');
+  }
+
+  /// Las empresas a las que el usuario tiene acceso: la base no deja ver
+  /// otras (D24).
+  Future<List<EmpresaConAcceso>> listarEmpresas() async {
+    final respuesta = await _cliente.obtener('/empresas');
+    return [
+      for (final fila in respuesta! as List<Object?>)
+        EmpresaConAcceso.desdeJson(fila! as Map<String, Object?>),
+    ];
   }
 }
