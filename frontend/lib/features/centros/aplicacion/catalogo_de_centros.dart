@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
-import 'package:maat_presupuesto/features/centros/aplicacion/ordenar_en_arbol.dart';
+import 'package:maat_presupuesto/core/arbol/ordenar_en_arbol.dart';
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/centros_api.dart';
