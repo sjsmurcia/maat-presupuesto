@@ -51,6 +51,18 @@ def test_leer_archivo_del_presupuesto_xlsx_lee_los_numeros_de_excel() -> None:
     assert filas[0].montos == (*[Decimal("0")] * 11, Decimal("1250.5"))
 
 
+def test_leer_archivo_del_presupuesto_un_mes_vacio_vale_cero() -> None:
+    # Arrange: una línea de temporada deja meses sin monto (decisión 126)
+    meses = ",".join([""] * 6 + ["100.00"] * 6)
+    # Act
+    filas, errores = leer_archivo_del_presupuesto(
+        "presupuesto.csv", _csv(f"5204,Uniformes de verano,TI,,{meses}")
+    )
+    # Assert
+    assert errores == ()
+    assert filas[0].montos == (Decimal("0.00"),) * 6 + (Decimal("100.00"),) * 6
+
+
 @pytest.mark.parametrize(
     ("fila", "mensaje"),
     [
