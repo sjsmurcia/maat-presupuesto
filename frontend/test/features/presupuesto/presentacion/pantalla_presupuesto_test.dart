@@ -36,6 +36,37 @@ void main() {
     expect(find.text('4 áreas'), findsOneWidget);
   });
 
+  testWidgets(
+    'una línea sin ajustes muestra su original con su responsable y su total',
+    (tester) async {
+      // Arrange y Act
+      await _montar(tester);
+
+      // Assert: el responsable sale por su nombre, del catálogo de áreas.
+      expect(find.text('4101 · Ventas de contado'), findsOneWidget);
+      expect(find.text('5,400,000.00'), findsOneWidget);
+      expect(find.text('Ventas'), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
+    'una línea con un traslado aprobado muestra el ajuste con su motivo y '
+    'el vigente',
+    (tester) async {
+      // Arrange y Act
+      await _montar(tester);
+
+      // Assert: baja diciembre de los sueldos de Tecnología y sube el de la
+      // nube; la fila de la línea sigue con el original (D118).
+      expect(find.text('Traslado · $motivoDelTraslado'), findsNWidgets(2));
+      expect(find.text('Vigente'), findsNWidgets(2));
+      expect(find.text('(10,000.00)'), findsNWidgets(2));
+      expect(find.text('210,000.00'), findsOneWidget);
+      expect(find.text('1,530,000.00'), findsOneWidget);
+      expect(find.text('550,000.00'), findsOneWidget);
+    },
+  );
+
   testWidgets('un ejercicio sin líneas muestra el vacío con su estado', (
     tester,
   ) async {
