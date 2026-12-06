@@ -1,11 +1,13 @@
-"""Cuándo un área o un centro se puede inactivar (decisiones 123 y 124)."""
+"""Cuándo un área, un centro o una cuenta se puede inactivar (decisiones 123 y 124)."""
 
 import pytest
 
 from presupuesto.catalogos import AreaDelCatalogo, CentroDelCatalogo
 from presupuesto.inactivacion import (
+    CuentaConSuperior,
     LineaConGenerico,
     VersionDeRegla,
+    validar_inactivacion_de_la_cuenta,
     validar_inactivacion_del_area,
     validar_inactivacion_del_centro,
 )
@@ -151,3 +153,32 @@ def test_validar_inactivacion_del_centro_en_dos_bases_de_una_regla_la_nombra_una
     assert (mensaje.count("regla de"), "«Empleados»" in mensaje, "«Metros»" in mensaje) == (
         1, True, True,
     )
+
+
+# Cuentas
+
+CUENTAS = {
+    "5": CuentaConSuperior(None, esta_activa=True),
+    "52": CuentaConSuperior("5", esta_activa=True),
+    "5201": CuentaConSuperior("52", esta_activa=True),
+    "51": CuentaConSuperior("5", esta_activa=True),
+    "53": CuentaConSuperior("5", esta_activa=False),
+    "6": CuentaConSuperior(None, esta_activa=True),
+    "61": CuentaConSuperior("6", esta_activa=False),
+}
+
+
+@pytest.mark.parametrize(
+    "codigo", ["5201", "6"], ids=["de-detalle", "con-lo-de-abajo-inactivo"]
+)
+def test_validar_inactivacion_de_la_cuenta_sin_cuentas_activas_debajo_no_lanza(
+    codigo: str,
+) -> None:
+    assert validar_inactivacion_de_la_cuenta(codigo, CUENTAS) is None
+
+
+def test_validar_inactivacion_de_la_cuenta_con_cuentas_activas_debajo_nombra_las_de_abajo() -> None:
+    # Act / Assert: el árbol se cierra de abajo hacia arriba, como las áreas (decisión 123)
+    mensaje = "La cuenta 5 todavía tiene debajo las cuentas activas 51, 52$"
+    with pytest.raises(ValueError, match=mensaje):
+        validar_inactivacion_de_la_cuenta("5", CUENTAS)
