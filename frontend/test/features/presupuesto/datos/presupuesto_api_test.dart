@@ -14,12 +14,12 @@ void main() {
         _ruta: [
           {
             'id': 'lin-1',
-            'cuenta': '6205',
-            'descripcion': 'Licencias de diseño',
-            'area_id': 'area-ti',
-            'generico': null,
-            'montos': List.filled(12, '5000.00'),
-            'total': '60000.00',
+            'cuenta': '5204',
+            'descripcion': 'Nube y correo compartidos',
+            'area_id': 'a0000000-0000-0000-0000-000000000003',
+            'generico': 'CC-1920',
+            'montos': List.filled(12, '45000.00'),
+            'total': '540000.00',
           },
         ],
       }),
@@ -29,7 +29,9 @@ void main() {
     final lineas = await api.listarLineas(empresaId: 'emp-1', anio: 2026);
 
     // Assert
-    expect(lineas.map((linea) => linea.descripcion), ['Licencias de diseño']);
+    expect(lineas.map((linea) => linea.descripcion), [
+      'Nube y correo compartidos',
+    ]);
   });
 
   test('listarLineas con un error de la API lo deja subir tal cual', () {
@@ -64,6 +66,9 @@ void main() {
     final vista = await api.verPresupuesto(empresaId: 'emp-demo', anio: 2026);
 
     // Assert
-    expect(vista.lineas.map((l) => l.linea.id), ['lin-1', 'lin-2', 'lin-3']);
+    expect(
+      vista.lineas.map((l) => l.linea.id),
+      List.generate(9, (i) => 'lin-${i + 1}'),
+    );
   });
 }
