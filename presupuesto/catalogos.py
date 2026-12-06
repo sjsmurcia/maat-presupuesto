@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from presupuesto.clasificacion import TipoCeco
+from presupuesto.cuentas import Naturaleza
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
 _TIPOS = frozenset(tipo.value for tipo in TipoCeco)
+_NATURALEZAS = frozenset(naturaleza.value for naturaleza in Naturaleza)
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,7 @@ class _Palabras:
 
 _AREA = _Palabras("El área", "repetida", "inactiva")
 _CENTRO = _Palabras("El centro", "repetido", "inactivo")
+_CUENTA = _Palabras("La cuenta", "repetida", "inactiva")
 
 
 class _FilaDelArbol(Protocol):
@@ -80,6 +83,12 @@ class _Arbol:
     activos: frozenset[str]  # los que pueden recibir algo nuevo
     del_archivo: Mapping[str, str | None]  # el superior de cada código nuevo del archivo
     palabras: _Palabras
+
+
+@dataclass(frozen=True)
+class _CuentaSuperior:
+    naturaleza: str
+    es_detalle: bool
 
 
 def buscar_errores_de_areas(
@@ -118,7 +127,12 @@ def buscar_errores_de_cuentas(
     Su superior, del archivo o de las que ya existen, es de grupo, de su naturaleza (122) y
     activo: lo inactivo no recibe cuentas nuevas, aunque su código siga ocupado (120).
     """
-    raise NotImplementedError
+    activas = frozenset(codigo for codigo, cuenta in existentes.items() if cuenta.esta_activa)
+    arbol = _arbol(filas, existentes, activas, _CUENTA)
+    propias = [_error_de_la_naturaleza(fila) for fila in filas]
+    superiores = _cuentas_superiores(filas, existentes)
+    del_superior = [_error_de_la_cuenta_superior(fila, superiores) for fila in filas]
+    return _juntar(filas, _errores_del_arbol(filas, arbol), propias, del_superior)
 
 
 def _arbol(
@@ -218,4 +232,40 @@ def error_del_area(codigo: str, areas: Mapping[str, AreaDelCatalogo]) -> str | N
         return f"El área {codigo} no existe"
     if not area.esta_activa:
         return f"El área {codigo} está inactiva"
+    return None
+
+
+def _error_de_la_naturaleza(fila: FilaDeCuenta) -> str | None:
+    if fila.naturaleza in _NATURALEZAS:
+        return None
+    return f"La naturaleza «{fila.naturaleza}» no existe: va {', '.join(sorted(_NATURALEZAS))}"
+
+
+def _cuentas_superiores(
+    filas: Sequence[FilaDeCuenta], existentes: Mapping[str, CuentaDelCatalogo]
+) -> dict[str, _CuentaSuperior]:
+    """Las que ya existen y las nuevas del archivo; una fila no pisa a la que ya existe."""
+    superiores = {
+        codigo: _CuentaSuperior(cuenta.naturaleza.value, cuenta.es_detalle)
+        for codigo, cuenta in existentes.items()
+    }
+    for fila in filas:
+        superiores.setdefault(fila.codigo, _CuentaSuperior(fila.naturaleza, fila.es_detalle))
+    return superiores
+
+
+def _error_de_la_cuenta_superior(
+    fila: FilaDeCuenta, superiores: Mapping[str, _CuentaSuperior]
+) -> str | None:
+    """Una de detalle no lleva cuentas debajo, y los totales no mezclan naturalezas (122)."""
+    superior = superiores.get(fila.superior) if fila.superior is not None else None
+    if superior is None:
+        return None
+    if superior.es_detalle:
+        return f"La cuenta superior {fila.superior} es de detalle: no lleva cuentas debajo"
+    if superior.naturaleza != fila.naturaleza:
+        return (
+            f"La cuenta superior {fila.superior} es de {superior.naturaleza}, "
+            f"no de {fila.naturaleza}"
+        )
     return None
