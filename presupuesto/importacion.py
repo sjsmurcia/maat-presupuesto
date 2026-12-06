@@ -6,7 +6,9 @@ from decimal import Decimal
 
 from presupuesto.clasificacion import TipoCeco
 from presupuesto.cuentas import recibe_presupuesto
+from presupuesto.dominio import CENTAVO
 from presupuesto.lineas import validar_generico
+from presupuesto.meses import validar_montos
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
 # Una línea es la misma si coinciden cuenta, descripción y responsable (decisión 35).
@@ -74,6 +76,12 @@ def _leer_fila(
         )
     try:
         validar_generico(fila.cuenta, cuenta, fila.generico, centros)
+    except ValueError as error:
+        return ErrorDeFila(fila.numero, str(error))
+    if any(monto != monto.quantize(CENTAVO) for monto in fila.montos):
+        return ErrorDeFila(fila.numero, "Los montos no pueden tener más de 2 decimales")
+    try:
+        validar_montos(fila.montos)
     except ValueError as error:
         return ErrorDeFila(fila.numero, str(error))
     return fila
