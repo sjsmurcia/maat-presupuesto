@@ -117,6 +117,8 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
             f" motivo_del_rechazo) ON ajustes TO {ROL_DE_LA_API}"
         )
     )
+    # Y de un movimiento, la línea que propuso, que nace al aprobarlo (114); en Azure, a mano.
+    conexion.execute(text(f"GRANT UPDATE (linea_id) ON ajustes_movimientos TO {ROL_DE_LA_API}"))
 
 
 def _limpiar(conexion: Connection) -> None:

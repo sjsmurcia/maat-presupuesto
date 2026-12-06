@@ -257,3 +257,46 @@ def test_rls_de_los_ajustes_esta_activo_y_forzado(conexion: Connection, tabla: s
     ).one()
     # Assert
     assert tuple(rls) == (True, True)
+
+
+PROPONER = (
+    "INSERT INTO ajustes_movimientos (ajuste_id, orden, empresa_id, linea_id, mes, monto,"
+    " cuenta, descripcion, area_id, generico)"
+    " VALUES (:ajuste, 2, :e, :linea, 4, 100.00, :cuenta, :descripcion, :area, :generico)"
+)
+PROPUESTA = {"linea": None, "descripcion": "Nube nueva", "generico": None}
+
+
+def test_movimiento_que_propone_una_linea_nueva_se_guarda_sin_linea(
+    con_ajustes: Connection,
+) -> None:
+    # Act: la línea nace al aprobar el ajuste (decisiones 114 y 116)
+    con_ajustes.execute(text(PROPONER), {**IDS_A, **PROPUESTA})
+    # Assert
+    guardado = con_ajustes.execute(
+        text("SELECT linea_id, cuenta, descripcion FROM ajustes_movimientos WHERE orden = 2")
+    ).one()
+    assert tuple(guardado) == (None, "5204", "Nube nueva")
+
+
+@pytest.mark.parametrize(
+    ("cambios", "error"),
+    [
+        ({"cuenta": None, "descripcion": None, "area": None}, "ck_ajustes_movimientos_linea"),
+        ({"descripcion": None}, "ck_ajustes_movimientos_propuesta"),
+        ({"area": None}, "ck_ajustes_movimientos_propuesta"),
+        (
+            {"linea": IDS_A["linea"], "cuenta": None, "descripcion": None, "area": None,
+             "generico": "CC-1920"},
+            "ck_ajustes_movimientos_propuesta",
+        ),
+        ({"area": IDS_B["area"]}, "ajustes_movimientos_empresa_id_area_id_fkey"),
+        ({"cuenta": "9999"}, "ajustes_movimientos_empresa_id_cuenta_fkey"),
+    ],
+)
+def test_movimiento_sin_linea_ni_una_propuesta_completa_de_su_empresa_lanza_error(
+    con_ajustes: Connection, cambios: dict[str, Any], error: str
+) -> None:
+    # Act / Assert: va a una línea o propone una con cuenta, descripción y responsable
+    with pytest.raises(IntegrityError, match=error):
+        con_ajustes.execute(text(PROPONER), {**IDS_A, **PROPUESTA, **cambios})
