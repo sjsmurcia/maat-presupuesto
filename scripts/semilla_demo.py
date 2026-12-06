@@ -1,6 +1,7 @@
-"""Semilla de la demo: la Empresa Demo con su catálogo y dos usuarios ficticios (decisión 53).
+"""Semilla de la demo: la Empresa Demo con su catálogo, dos usuarios y su ejercicio (decisión 53).
 
 Uso, desde la raíz del repo y con DATABASE_URL:  python -m scripts.semilla_demo
+El ejercicio entra por la API con su TestClient, que pide las dependencias de desarrollo.
 Fuera de desarrollo (MP_ENTORNO distinto de dev) exige MP_SEMILLA_PERMITIR igual al
 entorno, y la contraseña de los usuarios sale solo de MP_SEMILLA_PASSWORD. Se puede
 correr dos veces: lo que ya existe no se toca, tampoco la contraseña de un usuario.
@@ -16,6 +17,7 @@ from sqlalchemy import Connection, create_engine, text
 
 from backend.db.conexion import leer_url_de_la_base
 from backend.seguridad import crear_hasher, hashear_password
+from scripts.ejercicio_demo import ANIO, sembrar_ejercicio
 
 # Pública a propósito: solo vale en desarrollo y fuera de desarrollo se rechaza.
 PASSWORD_DEFAULT = "DemoPresupuesto2026"  # noqa: S105
@@ -52,9 +54,11 @@ CENTROS = (
     ("CC-1990", "Gerencia general", None, "INSTITUCIONAL", ADM),
     ("CB-0100", "Ventas", None, "CEBE", VTA),
 )
+ANALISTA = "analista@ejemplo.edu"  # el que arma el ejercicio por la API
 # (email, rol, área que ve): sin área, el acceso ve todas (decisión 52).
 USUARIOS = (
-    ("analista@ejemplo.edu", "analista", None),
+    (ANALISTA, "analista", None),
+    ("segundo.analista@ejemplo.edu", "analista", None),  # aprueba los ajustes del otro (116)
     ("responsable@ejemplo.edu", "responsable", TI),
 )
 SQL_EMPRESA = "INSERT INTO empresas (id, nombre) VALUES (:e, 'Empresa Demo') ON CONFLICT DO NOTHING"
@@ -106,12 +110,14 @@ def password_de_semilla(entorno: str, argv: Sequence[str], variables: Mapping[st
 
 
 def sembrar(conexion: Connection, password: str, hasher: PasswordHash | None = None) -> None:
-    """La empresa, su catálogo y los usuarios; lo que ya existe se deja como está."""
+    """La empresa, su catálogo, los usuarios y el ejercicio; lo que ya existe no se toca."""
     _sembrar_empresa(conexion)
     hasher = hasher or crear_hasher()
+    ids: dict[str, uuid.UUID] = {}
     for email, rol, area in USUARIOS:
-        usuario_id = _asegurar_usuario(conexion, hasher, email, password)
-        _asegurar_acceso(conexion, usuario_id, rol, area)
+        ids[email] = _asegurar_usuario(conexion, hasher, email, password)
+        _asegurar_acceso(conexion, ids[email], rol, area)
+    sembrar_ejercicio(conexion, EMPRESA_DEMO, ids[ANALISTA])
 
 
 def _sembrar_empresa(conexion: Connection) -> None:
@@ -185,7 +191,7 @@ def main(argv: Sequence[str] | None = None, variables: Mapping[str, str] | None 
         sys.exit(SALIDA_ABORTADA)
     sembrar_en_la_base(leer_url_de_la_base(variables), password)
     usuarios = ", ".join(email for email, _, _ in USUARIOS)
-    print(f"Semilla creada: Empresa Demo {EMPRESA_DEMO} con {usuarios}")
+    print(f"Semilla creada: Empresa Demo {EMPRESA_DEMO} con {usuarios} y el ejercicio {ANIO}")
     print("(la contraseña no se imprime)")
 
 
