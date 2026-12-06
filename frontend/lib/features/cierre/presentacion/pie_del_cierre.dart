@@ -54,7 +54,8 @@ class PieDelCierre extends ConsumerWidget {
   }
 }
 
-/// Sin `cierre.ejecutar` se ve atenuado, nunca se esconde.
+/// Sin `cierre.ejecutar`, o mientras el cierre va en camino, se ve
+/// atenuado: nunca se esconde.
 class _BotonCerrar extends ConsumerWidget {
   const _BotonCerrar(this.mes);
 
@@ -63,7 +64,9 @@ class _BotonCerrar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final empresa = ref.watch(empresaElegidaProvider);
-    final puedeCerrar = empresa?.tienePermiso('cierre.ejecutar') ?? false;
+    final estaEnCamino = ref.watch(cerrarMesProvider) is CierreEnCamino;
+    final puedeCerrar =
+        !estaEnCamino && (empresa?.tienePermiso('cierre.ejecutar') ?? false);
     final tokens = context.tokens;
     return Opacity(
       opacity: puedeCerrar ? 1 : MedidasMaat.opacidadDeshabilitado,
