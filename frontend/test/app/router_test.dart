@@ -6,8 +6,11 @@ import 'package:maat_presupuesto/app/destinos.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/app/router.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+
+import '../core/montar_pantalla.dart';
 
 /// El cliente real lee `Uri.base.origin`, que en un test no es una página.
 Widget _app(String inicio) => ProviderScope(
@@ -19,6 +22,25 @@ Widget _app(String inicio) => ProviderScope(
     routerConfig: crearRouter(inicio: inicio),
   ),
 );
+
+/// La app con la sesión iniciada y la empresa demo ya elegida.
+Widget _appConEmpresa(String inicio) {
+  final contenedor = ProviderContainer.test(
+    overrides: [
+      clienteHttpProvider.overrideWithValue(ClienteHttpFalso(const {})),
+    ],
+  );
+  contenedor.read(sesionProvider.notifier)
+    ..iniciar(token: 'tk-prueba', correo: 'analista@ejemplo.edu')
+    ..elegirEmpresa(empresaDePrueba);
+  return UncontrolledProviderScope(
+    container: contenedor,
+    child: MaterialApp.router(
+      theme: temaMaat(TokensMaat.claro, Brightness.light),
+      routerConfig: crearRouter(inicio: inicio),
+    ),
+  );
+}
 
 void main() {
   for (final destino in Destino.values) {
@@ -40,6 +62,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.byType(BarraLateral), findsNothing);
+  });
+
+  testWidgets('la barra del cascarón muestra la empresa de la sesión', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await tester.pumpWidget(_appConEmpresa(Destino.tablero.ruta));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.descendant(
+        of: find.byType(BarraLateral),
+        matching: find.text('Empresa Demo'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('tocar la empresa de la barra lleva a elegir otra', (
+    tester,
+  ) async {
+    // Arrange
+    await tester.pumpWidget(_appConEmpresa(Destino.tablero.ruta));
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.text('Empresa Demo'));
+    await tester.pumpAndSettle();
+
+    // Assert: la elección de empresa va sin barra.
+    expect(find.text('Elige la empresa'), findsOneWidget);
     expect(find.byType(BarraLateral), findsNothing);
   });
 
