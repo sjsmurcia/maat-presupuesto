@@ -31,9 +31,9 @@ void main() {
     // Assert: las cifras llegan sumadas de la API.
     expect(find.text('Presupuesto 2026'), findsOneWidget);
     expect(find.text('APROBADO'), findsOneWidget);
-    expect(find.text('L 1,500,000.00'), findsOneWidget);
-    expect(find.text('L 240,000.00'), findsOneWidget);
-    expect(find.text('3 áreas'), findsOneWidget);
+    expect(find.text('L 16,466,000.00'), findsOneWidget);
+    expect(find.text('L 2,352,000.00'), findsOneWidget);
+    expect(find.text('4 áreas'), findsOneWidget);
   });
 
   testWidgets('un ejercicio sin líneas muestra el vacío con su estado', (

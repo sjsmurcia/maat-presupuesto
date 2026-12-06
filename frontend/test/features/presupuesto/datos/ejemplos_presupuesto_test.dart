@@ -18,7 +18,17 @@ void main() {
       );
 
       // Assert
-      expect(lineas.map((linea) => linea.cuenta), ['6101', '6205', '6301']);
+      expect(lineas.map((linea) => linea.cuenta), [
+        '4101',
+        '5101',
+        '5101',
+        '5101',
+        '5201',
+        '5202',
+        '5203',
+        '5204',
+        '6101',
+      ]);
     },
   );
 }
