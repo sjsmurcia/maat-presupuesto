@@ -6,7 +6,11 @@ from decimal import Decimal
 import pytest
 from openpyxl import Workbook
 
-from backend.archivo_del_presupuesto import COLUMNAS, leer_archivo_del_presupuesto
+from backend.archivo_del_presupuesto import (
+    COLUMNAS,
+    escribir_plantilla,
+    leer_archivo_del_presupuesto,
+)
 from presupuesto.importacion import FilaDelPresupuesto
 
 ENCABEZADO = ",".join(COLUMNAS)
@@ -87,3 +91,14 @@ def test_leer_archivo_del_presupuesto_sin_un_mes_lanza_error() -> None:
     # Act / Assert
     with pytest.raises(ValueError, match="Al archivo le faltan las columnas: diciembre"):
         leer_archivo_del_presupuesto("presupuesto.csv", _csv(encabezado=encabezado))
+
+
+def test_escribir_plantilla_se_lee_de_vuelta_tal_cual() -> None:
+    # Arrange: una línea del año anterior, como la trae la plantilla (decisión 36)
+    meses = [Decimal("50.25")] * 12
+    # Act
+    contenido = escribir_plantilla([["5204", "Nube", "TI", "CC-1920", *meses]])
+    # Assert
+    filas, errores = leer_archivo_del_presupuesto("plantilla.xlsx", contenido)
+    assert filas == (FilaDelPresupuesto(2, "5204", "Nube", "TI", "CC-1920", tuple(meses)),)
+    assert errores == ()

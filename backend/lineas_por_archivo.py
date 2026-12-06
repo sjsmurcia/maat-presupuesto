@@ -1,4 +1,4 @@
-"""Las líneas del presupuesto por archivo, con vista previa y todo o nada (35 y 40).
+"""Las líneas del presupuesto por archivo, con plantilla, vista previa y todo o nada (35 y 40).
 
 Cada archivo agrega sus líneas al borrador, así cada área manda el suyo.
 """
@@ -7,12 +7,13 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, Response, UploadFile
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.archivo_del_presupuesto import leer_archivo_del_presupuesto
+from backend.archivo_del_presupuesto import escribir_plantilla, leer_archivo_del_presupuesto
+from backend.archivo_del_real import Celda
 from backend.auth import UsuarioActual
 from backend.cargas_del_real import (
     contenido_del_archivo,
@@ -21,9 +22,22 @@ from backend.cargas_del_real import (
     rechazo_del_archivo,
 )
 from backend.db.modelos import Area, Centro, Ejercicio, Linea, Monto
-from backend.ejercicios import PresupuestoEditar, buscar_ejercicio, exigir_borrador
+from backend.ejercicios import (
+    PresupuestoEditar,
+    PresupuestoVer,
+    buscar_ejercicio,
+    ejercicio_anterior_aprobado,
+    exigir_borrador,
+)
 from backend.errores import ErrorDeLaApi
-from backend.lineas import CERO, areas_visibles, dinero_a_texto
+from backend.lineas import (
+    CERO,
+    areas_visibles,
+    dinero_a_texto,
+    doce_meses,
+    lineas_del_ejercicio,
+    montos_por_linea,
+)
 from presupuesto.clasificacion import TipoCeco
 from presupuesto.importacion import (
     Clave,
@@ -33,9 +47,26 @@ from presupuesto.importacion import (
 )
 from presupuesto.real import ErrorDeFila
 
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 rutas_de_las_lineas_por_archivo = APIRouter(
     prefix="/empresas/{empresa_id}/ejercicios/{anio}/lineas"
 )
+
+
+@rutas_de_las_lineas_por_archivo.get("/plantilla")
+def descargar_plantilla(
+    empresa_id: uuid.UUID, anio: int, usuario: UsuarioActual, sesion: PresupuestoVer
+) -> Response:
+    """Trae llenas las líneas del año anterior aprobado de las áreas del usuario (36 y 67).
+
+    Basta con ver el presupuesto: cada área prepara su archivo con ella (decisión 35).
+    """
+    buscar_ejercicio(sesion, empresa_id, anio)
+    anterior = ejercicio_anterior_aprobado(sesion, empresa_id, anio)
+    filas = [] if anterior is None else _filas_del_anterior(sesion, anterior, usuario)
+    disposicion = {"Content-Disposition": f'attachment; filename="presupuesto-{anio}.xlsx"'}
+    return Response(escribir_plantilla(filas), media_type=XLSX, headers=disposicion)
 
 
 @rutas_de_las_lineas_por_archivo.post("/vista-previa")
@@ -131,6 +162,22 @@ def _guardar(sesion: Session, ejercicio: Ejercicio, lineas: Sequence[FilaDelPres
         for mes, monto in enumerate(fila.montos, start=1)
     )
     sesion.flush()
+
+
+def _filas_del_anterior(
+    sesion: Session, anterior: Ejercicio, usuario: uuid.UUID
+) -> list[list[Celda]]:
+    """Cada línea con el código de su responsable (decisión 49) y sus 12 meses."""
+    lineas = lineas_del_ejercicio(
+        sesion, anterior, areas_visibles(sesion, usuario, anterior.empresa_id)
+    )
+    montos = montos_por_linea(sesion, [linea.id for linea in lineas])
+    codigos = {area.id: area.codigo for area in _areas_de_la_empresa(sesion, anterior.empresa_id)}
+    return [
+        [linea.cuenta, linea.descripcion, codigos[linea.area_id], linea.generico,
+         *doce_meses(montos[linea.id])]
+        for linea in lineas
+    ]
 
 
 def _areas_de_la_empresa(sesion: Session, empresa_id: uuid.UUID) -> list[Area]:
