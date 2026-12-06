@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from presupuesto.clasificacion import TipoCeco
+from presupuesto.cuentas import recibe_presupuesto
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
 # Una línea es la misma si coinciden cuenta, descripción y responsable (decisión 35).
@@ -41,5 +42,24 @@ def leer_presupuesto(
     lineas: list[FilaDelPresupuesto] = []
     errores: list[ErrorDeFila] = []
     for fila in filas:
-        lineas.append(fila)
+        resultado = _leer_fila(fila, cuentas)
+        if isinstance(resultado, ErrorDeFila):
+            errores.append(resultado)
+        else:
+            lineas.append(resultado)
     return LecturaDelPresupuesto(tuple(lineas), tuple(errores))
+
+
+def _leer_fila(
+    fila: FilaDelPresupuesto, cuentas: Mapping[str, CuentaDelCatalogo]
+) -> FilaDelPresupuesto | ErrorDeFila:
+    cuenta = cuentas.get(fila.cuenta)
+    if cuenta is None:
+        return ErrorDeFila(
+            fila.numero, f"La cuenta {fila.cuenta} no está en el catálogo"
+        )
+    if not recibe_presupuesto(cuenta.naturaleza, cuenta.es_detalle, cuenta.esta_activa):
+        return ErrorDeFila(
+            fila.numero, f"La cuenta {fila.cuenta} no recibe presupuesto"
+        )
+    return fila
