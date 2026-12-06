@@ -223,6 +223,7 @@ void main() {
 
     // Assert
     expect(find.text('Sin ejercicio actual'), findsOneWidget);
+    expect(cliente.leidas, isEmpty);
     expect(cliente.enviados, isEmpty);
   });
 }

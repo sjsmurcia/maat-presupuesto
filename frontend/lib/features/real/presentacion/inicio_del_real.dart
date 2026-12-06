@@ -3,16 +3,15 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/features/real/presentacion/accion_atenuable.dart';
+import 'package:maat_presupuesto/features/real/presentacion/medidas_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-const _margen = EdgeInsets.fromLTRB(24, 18, 24, 24);
 const _separacion = 10.0;
 const _rellenoDeLaZona = EdgeInsets.symmetric(horizontal: 20, vertical: 28);
 const _tamanoIcono = 24.0;
 const _anchoDelNombre = 140.0;
 const _altoDeColumna = 30.0;
-const _estiloSubtitulo = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
 const _estiloInvitacion = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
 const _estiloExplicacion = TextStyle(fontSize: 12.5, height: 1.5);
 
@@ -49,7 +48,7 @@ class InicioDelReal extends StatelessWidget {
   Widget build(BuildContext context) {
     final mesAbierto = mes;
     return ListView(
-      padding: _margen,
+      padding: margenDeColumna,
       children: [
         ?aviso,
         if (aviso != null) const SizedBox(height: _separacion),
@@ -57,7 +56,7 @@ class InicioDelReal extends StatelessWidget {
           mesAbierto == null
               ? 'Subir el real'
               : 'Subir el real de ${mesYAnio(mesAbierto, anio)}',
-          style: _estiloSubtitulo,
+          style: estiloDelSubtitulo,
         ),
         const SizedBox(height: _separacion),
         _ZonaDeArchivo(alElegir: alElegir),

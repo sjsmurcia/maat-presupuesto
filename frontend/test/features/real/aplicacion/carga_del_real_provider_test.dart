@@ -183,8 +183,8 @@ void main() {
     expect(cliente.enviados, isEmpty);
   });
 
-  test('confirmar vuelve a pedir el historial, con la carga nueva como '
-      'vigente (D41)', () async {
+  test('confirmar vuelve a pedir el historial, que trae de la API la carga '
+      'nueva (D41)', () async {
     // Arrange
     final (contenedor, _) = _contenedor({
       '$_ruta/vista-previa': vistaPreviaSinErrores,

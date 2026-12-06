@@ -9,16 +9,17 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/real/aplicacion/historial_del_real_provider.dart';
 import 'package:maat_presupuesto/features/real/datos/carga_del_real.dart';
+import 'package:maat_presupuesto/features/real/presentacion/medidas_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-const _margen = EdgeInsets.fromLTRB(24, 18, 24, 24);
 const _separacion = 10.0;
 const _anchoDelMes = 120.0;
 const _anchoDeMovimientos = 100.0;
 const _anchoDelEstado = 110.0;
-const _estiloSubtitulo = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
 final _fecha = DateFormat('dd/MM/yyyy');
+const _sinRespuesta =
+    'El servidor no respondió. Vuelve a intentarlo en un momento.';
 
 const Map<bool, (String, TonoDeChip)> _estados = {
   true: ('VIGENTE', TonoDeChip.cuadra),
@@ -40,9 +41,9 @@ class HistorialDelReal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: _margen,
+      padding: margenDeColumna,
       children: [
-        Text('Cargas del ejercicio $anio', style: _estiloSubtitulo),
+        Text('Cargas del ejercicio $anio', style: estiloDelSubtitulo),
         const SizedBox(height: _separacion),
         if (puedeVerlo)
           _Cargas(anio: anio)
@@ -90,7 +91,7 @@ class _Cargas extends ConsumerWidget {
           error: (error, _) => MaatEstado(
             icono: Symbols.error,
             titulo: 'No se pudo leer el historial',
-            cuerpo: error is ErrorDeApi ? error.mensaje : '$error',
+            cuerpo: error is ErrorDeApi ? error.mensaje : _sinRespuesta,
           ),
           loading: () => const LinearProgressIndicator(),
         );
