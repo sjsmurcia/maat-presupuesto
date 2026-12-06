@@ -42,7 +42,7 @@ def leer_presupuesto(
     lineas: list[FilaDelPresupuesto] = []
     errores: list[ErrorDeFila] = []
     for fila in filas:
-        resultado = _leer_fila(fila, cuentas)
+        resultado = _leer_fila(fila, cuentas, areas)
         if isinstance(resultado, ErrorDeFila):
             errores.append(resultado)
         else:
@@ -51,7 +51,9 @@ def leer_presupuesto(
 
 
 def _leer_fila(
-    fila: FilaDelPresupuesto, cuentas: Mapping[str, CuentaDelCatalogo]
+    fila: FilaDelPresupuesto,
+    cuentas: Mapping[str, CuentaDelCatalogo],
+    areas: Mapping[str, bool],
 ) -> FilaDelPresupuesto | ErrorDeFila:
     cuenta = cuentas.get(fila.cuenta)
     if cuenta is None:
@@ -61,5 +63,11 @@ def _leer_fila(
     if not recibe_presupuesto(cuenta.naturaleza, cuenta.es_detalle, cuenta.esta_activa):
         return ErrorDeFila(
             fila.numero, f"La cuenta {fila.cuenta} no recibe presupuesto"
+        )
+    if fila.responsable not in areas:
+        return ErrorDeFila(fila.numero, f"El área {fila.responsable} no es de esta empresa")
+    if not areas[fila.responsable]:
+        return ErrorDeFila(
+            fila.numero, f"El área {fila.responsable} está inactiva: ya no recibe líneas nuevas"
         )
     return fila
