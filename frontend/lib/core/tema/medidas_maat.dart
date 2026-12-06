@@ -28,6 +28,13 @@ abstract final class MedidasMaat {
   static const pieTotales = 36.0;
   static const margenLateral = 24.0;
 
+  // Pie de acción
+  static const pieAccionPadding = EdgeInsets.symmetric(
+    horizontal: 24,
+    vertical: 12,
+  );
+  static const pieAccionGap = 12.0;
+
   // Botones
   static const botonCabecera = 34.0;
   static const botonPie = 38.0;
@@ -43,6 +50,7 @@ abstract final class MedidasMaat {
   static const dialogoMinimo = 460.0;
   static const dialogoMaximo = 620.0;
   static const dialogoPadding = 20.0;
+  static const opacidadVelo = 0.32;
 
   /// Una acción que no se puede usar se ve atenuada, nunca se esconde.
   static const opacidadDeshabilitado = 0.45;
