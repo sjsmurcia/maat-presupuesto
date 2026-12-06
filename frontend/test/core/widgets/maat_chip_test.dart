@@ -24,6 +24,17 @@ final _esperados = <EstadoChip, (String, Color, Color?, Color?)>{
   EstadoChip.sinRegla: ('SIN REGLA', _t.borrador, _t.borradorFondo, null),
 };
 
+/// Lo que pinta cada tono: color del texto, fondo y borde.
+final _tonos = <TonoDeChip, (Color, Color?, Color?)>{
+  TonoDeChip.cuadra: (_t.cuadra, _t.cuadraFondo, null),
+  TonoDeChip.descuadre: (_t.descuadre, _t.descuadreFondo, null),
+  TonoDeChip.borrador: (_t.borrador, _t.borradorFondo, null),
+  TonoDeChip.inmutable: (_t.inmutable, _t.inmutableFondo, null),
+  TonoDeChip.info: (_t.info, _t.infoFondo, null),
+  TonoDeChip.contorno: (_t.texto, null, _t.borde),
+  TonoDeChip.contornoAccion: (_t.accion, null, _t.accion),
+};
+
 BoxDecoration _decoracion(WidgetTester tester) =>
     tester
             .widget<DecoratedBox>(
@@ -67,6 +78,26 @@ void main() {
       expect(decoracion.color, fondo);
       expect((decoracion.border as Border?)?.top.color, borde);
       expect(decoracion.borderRadius, BorderRadius.circular(3));
+    });
+  }
+
+  test('la tabla de tonos cubre todos los tonos', () {
+    expect(_tonos.keys.toSet(), TonoDeChip.values.toSet());
+  });
+
+  for (final MapEntry(key: tono, value: esperado) in _tonos.entries) {
+    final (tinta, fondo, borde) = esperado;
+
+    testWidgets('el chip con tono ${tono.name} pinta su tinta, su fondo y '
+        'su borde', (tester) async {
+      // Arrange y Act
+      await montar(tester, MaatChip.conTexto('VIGENTE', tono));
+
+      // Assert
+      final decoracion = _decoracion(tester);
+      expect(tester.widget<Text>(find.text('VIGENTE')).style!.color, tinta);
+      expect(decoracion.color, fondo);
+      expect((decoracion.border as Border?)?.top.color, borde);
     });
   }
 }
