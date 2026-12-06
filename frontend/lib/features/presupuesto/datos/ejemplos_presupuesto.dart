@@ -4,7 +4,6 @@ const _ejercicio = '/empresas/$idEmpresaDemo/ejercicios/$anioDemo';
 
 // Las áreas de la semilla (`scripts/semilla_demo.py`), con sus mismos ids.
 const _adm = 'a0000000-0000-0000-0000-000000000001';
-const _com = 'a0000000-0000-0000-0000-000000000002';
 const _ti = 'a0000000-0000-0000-0000-000000000003';
 const _con = 'a0000000-0000-0000-0000-000000000004';
 const _vta = 'a0000000-0000-0000-0000-000000000005';
@@ -162,22 +161,7 @@ final ejemplosPresupuesto = <String, Object?>{
   '$_ejercicio/lineas': [for (final linea in _deLaSemilla) _aJson(linea)],
   '$_ejercicio/presupuesto': _vista,
   '$_ejercicio/ajustes': _ajustes,
-  '/empresas/$idEmpresaDemo/areas': [
-    for (final (id, codigo, nombre, superior) in [
-      (_adm, 'ADM', 'Administración', null),
-      (_com, 'COM', 'Comercial', null),
-      (_con, 'CON', 'Contabilidad', _adm),
-      (_ti, 'TI', 'Tecnología', null),
-      (_vta, 'VTA', 'Ventas', _com),
-    ])
-      {
-        'id': id,
-        'codigo': codigo,
-        'nombre': nombre,
-        'area_superior_id': superior,
-        'activa': true,
-      },
-  ],
+  '/empresas/$idEmpresaDemo/areas': areasDemo,
 };
 
 /// Aprobado y con octubre abierto, como la demo: cerrar un mes pide el
