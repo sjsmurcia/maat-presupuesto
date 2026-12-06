@@ -144,23 +144,27 @@ def _columnas(
 
 
 def _fila(numero: int, celdas: Celdas) -> FilaDelArchivo:
-    comprobante = _texto_de(celdas, "comprobante", obligatorio=True)
-    descripcion = _texto_de(celdas, "descripcion", obligatorio=True)
-    cuenta = _texto_de(celdas, "cuenta", obligatorio=True)
+    comprobante = texto_de(celdas, "comprobante", obligatorio=True)
+    descripcion = texto_de(celdas, "descripcion", obligatorio=True)
+    cuenta = texto_de(celdas, "cuenta", obligatorio=True)
     real = FilaDelReal(
         numero=numero,
         fecha=_fecha(celdas["fecha"]),
         cuenta=cuenta,
-        centro=_texto_de(celdas, "centro_costo") or None,  # vacío en una contrapartida
+        centro=texto_de(celdas, "centro_costo") or None,  # vacío en una contrapartida
         debe=_monto(celdas["debe"], "debe"),
         haber=_monto(celdas["haber"], "haber"),
     )
-    linea = _texto_de(celdas, OPCIONAL) or None
+    linea = texto_de(celdas, OPCIONAL) or None
     return FilaDelArchivo(real, comprobante, descripcion, linea)
 
 
-def _texto_de(celdas: Celdas, columna: str, obligatorio: bool = False) -> str:
-    nombre, largo = TEXTOS[columna]
+def texto_de(
+    celdas: Celdas, columna: str, obligatorio: bool = False,
+    textos: Mapping[str, tuple[str, int]] = TEXTOS,
+) -> str:
+    """El texto de la columna; `textos` dice cómo se nombra en el mensaje y su largo en la base."""
+    nombre, largo = textos[columna]
     texto = texto_de_la_celda(celdas.get(columna))
     if obligatorio and not texto:
         raise ValueError(f"Falta {nombre}")
