@@ -142,6 +142,48 @@ def test_registrar_ajuste_con_una_linea_que_no_es_del_ejercicio_da_422(
     assert respuesta.json() == {"mensaje": f"No existe la línea {ajena} en el ejercicio 2027"}
 
 
+INACTIVAR_VENTAS = "UPDATE areas SET activa = false WHERE id = :ven"
+INACTIVAR_TI = "UPDATE areas SET activa = false WHERE id = :ti"
+INACTIVAR_5204 = "UPDATE cuentas SET activa = false WHERE empresa_id = :c AND codigo = '5204'"
+
+
+@pytest.mark.parametrize(
+    ("inactivar", "tipo", "movimientos", "mensaje"),
+    [
+        (
+            INACTIVAR_VENTAS, "TRASLADO", TRASLADO_A_VENTAS,
+            "5204 «Correo» de VEN puede dar, pero no recibir: el área VEN está inactiva",
+        ),
+        (
+            INACTIVAR_5204, "AUMENTO", ((SERVIDORES, 3, "100.00"),),
+            "5204 «Servidores» de TI puede dar, pero no recibir: la cuenta 5204 está inactiva",
+        ),
+    ],
+)
+def test_registrar_ajuste_que_le_da_a_una_linea_inactiva_da_422_y_nombra_lo_inactivo(
+    con_el_presupuesto: TestClient, motor: Engine, inactivar: str, tipo: str,
+    movimientos: tuple[Movimiento, ...], mensaje: str,
+) -> None:
+    # Arrange: lo inactivo no recibe nada nuevo (decisiones 58 y 120)
+    ejecutar_sql(motor, inactivar, **IDS)
+    # Act
+    respuesta = registrar(con_el_presupuesto, tipo, *movimientos)
+    # Assert
+    assert respuesta.status_code == 422
+    assert mensaje in respuesta.json()["mensaje"]
+
+
+def test_registrar_ajuste_que_le_quita_a_una_linea_de_un_area_inactiva_queda_pendiente(
+    con_el_presupuesto: TestClient, motor: Engine,
+) -> None:
+    # Arrange: Servidores es de TI, que da a Ventas (decisión 58)
+    ejecutar_sql(motor, INACTIVAR_TI, **IDS)
+    # Act
+    respuesta = registrar(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Assert
+    assert respuesta.status_code == 201, respuesta.json()
+
+
 def test_registrar_ajuste_sin_motivo_da_422(con_el_presupuesto: TestClient) -> None:
     # Act: lleva motivo y fecha (decisión 32)
     respuesta = registrar(con_el_presupuesto, "AUMENTO", (SERVIDORES, 3, "1.00"), motivo="  ")
