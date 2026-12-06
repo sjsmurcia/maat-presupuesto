@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
+import 'package:maat_presupuesto/features/cierre/aplicacion/vista_del_mes.dart';
 import 'package:maat_presupuesto/features/cierre/datos/cierre_api.dart';
 import 'package:maat_presupuesto/features/cierre/datos/ejemplos_cierre.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/pantalla_cierre.dart';
@@ -81,6 +83,27 @@ void main() {
     expect(find.textContaining('Cerrar'), findsNothing);
     expect(find.textContaining('Octubre 2026 está cerrado.'), findsOneWidget);
     expect(find.text('Foto del cierre'), findsOneWidget);
+  });
+
+  testWidgets('confirmar cuando el botón ya no está en pantalla no envía '
+      'nada', (tester) async {
+    // Arrange: con el diálogo abierto, la pantalla pasa a septiembre y el
+    // botón de octubre se desmonta.
+    final (cliente, _) = await _montar(tester);
+    await tester.tap(find.text(_boton));
+    await tester.pumpAndSettle();
+    final pantalla = tester.element(find.byType(PantallaCierre));
+    ProviderScope.containerOf(pantalla).read(mesElegidoProvider.notifier).mes =
+        mesAbiertoDemo - 1;
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.text(_verbo));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.takeException(), isNull);
+    expect(cliente.enviados, isEmpty);
   });
 
   testWidgets('cancelar el diálogo no envía nada', (tester) async {
