@@ -7,7 +7,7 @@ const _universidad = EmpresaElegida(
   permisos: {'catalogo.editar', 'tablero.ver'},
   areas: null,
   ejercicioActual: 2026,
-  mesAbierto: '2026-10',
+  mesAbierto: 10,
   estadoPresupuesto: 'APROBADO',
 );
 
