@@ -13,6 +13,7 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -20,6 +21,9 @@ import 'package:material_symbols_icons/symbols.dart';
 const _separacionCifras = 32.0;
 const _bajoLasCifras = 14.0;
 const _permisoVer = 'presupuesto.ver';
+
+/// La lista de los ajustes la puede leer quien los registra o los aprueba.
+const _permisosDeLosAjustes = {'presupuesto.ajustar', 'presupuesto.aprobar'};
 const _sinConexion = 'Revisa tu conexión y vuelve a intentarlo.';
 
 const Map<String, TonoDeChip> _tonosDelEstado = {
@@ -151,27 +155,48 @@ class _EstadoDelContenido extends State<_Contenido> {
         MaatCabecera(titulo: titulo, estado: chip, acciones: _acciones()),
         _Cifras(vista.cifras),
         if (_quedoUnAjustePendiente) const _AjustePendiente(),
-        Expanded(
-          child: SingleChildScrollView(
-            child: LineasDelPresupuesto(
-              lineas: vista.lineas,
-              areas: widget.presupuesto.areas,
-            ),
-          ),
-        ),
+        Expanded(child: _Cuerpo(widget.presupuesto, empresa: widget.empresa)),
       ],
     );
   }
 
   /// Lo aprobado ya no se edita: cambia con ajustes (D32 y D59).
   List<Widget> _acciones() => [
-    if (widget.presupuesto.vista.estado == 'APROBADO')
+    if (_estaAprobado(widget.presupuesto.vista))
       BotonDeAjuste(
         presupuesto: widget.presupuesto,
         empresa: widget.empresa,
         alRegistrar: () => setState(() => _quedoUnAjustePendiente = true),
       ),
   ];
+}
+
+/// Las líneas y, en el ejercicio aprobado, sus ajustes, en un mismo
+/// desplazamiento. Sin un permiso de ajustes, la lista no se pide.
+class _Cuerpo extends StatelessWidget {
+  const _Cuerpo(this.presupuesto, {required this.empresa});
+
+  final PresupuestoEnPantalla presupuesto;
+  final EmpresaElegida empresa;
+
+  @override
+  Widget build(BuildContext context) {
+    final vista = presupuesto.vista;
+    final veLosAjustes =
+        _estaAprobado(vista) && _permisosDeLosAjustes.any(empresa.tienePermiso);
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LineasDelPresupuesto(lineas: vista.lineas, areas: presupuesto.areas),
+          if (veLosAjustes)
+            AjustesDelEjercicio(
+              ejercicio: (empresaId: empresa.id, anio: vista.anio),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AjustePendiente extends StatelessWidget {
@@ -195,6 +220,8 @@ class _AjustePendiente extends StatelessWidget {
     );
   }
 }
+
+bool _estaAprobado(VistaDelPresupuesto vista) => vista.estado == 'APROBADO';
 
 _Estado _vacioDe(int anio) => (
   icono: Symbols.savings,

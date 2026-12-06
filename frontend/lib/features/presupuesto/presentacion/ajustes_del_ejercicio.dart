@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
+import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
+import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
+import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
+import 'package:maat_presupuesto/features/presupuesto/aplicacion/ajustes_provider.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ajuste.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+const _separacion = 12.0;
+const _separacionCorta = 4.0;
+const _arriba = 24.0;
+const _relleno = EdgeInsets.symmetric(vertical: 10);
+const _sinConexion = 'Revisa tu conexión y vuelve a intentarlo.';
+
+const Map<String, TonoDeChip> _tonosDelEstado = {
+  'PENDIENTE': TonoDeChip.borrador,
+  'APROBADO': TonoDeChip.inmutable,
+  'RECHAZADO': TonoDeChip.contorno,
+};
+
+/// Los ajustes del ejercicio, debajo de las líneas, en el orden en que se
+/// registraron: ninguno se borra (D115).
+class AjustesDelEjercicio extends ConsumerWidget {
+  const AjustesDelEjercicio({required this.ejercicio, super.key});
+
+  final EjercicioDeLosAjustes ejercicio;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        MedidasMaat.margenLateral,
+        _arriba,
+        MedidasMaat.margenLateral,
+        _arriba,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: _separacion,
+        children: [
+          Text(
+            'AJUSTES DEL EJERCICIO',
+            style: TipografiaMaat.encabezado.copyWith(
+              color: context.tokens.tenue,
+            ),
+          ),
+          ref
+              .watch(ajustesProvider(ejercicio))
+              .when(
+                data: _lista,
+                loading: () => const LinearProgressIndicator(),
+                error: (error, _) => _Fallo(error, ejercicio: ejercicio),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lista(List<Ajuste> ajustes) {
+    if (ajustes.isEmpty) return _Vacio(ejercicio.anio);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final ajuste in ajustes) _Ajuste(ajuste)],
+    );
+  }
+}
+
+class _Vacio extends StatelessWidget {
+  const _Vacio(this.anio);
+
+  final int anio;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaatEstado(
+      icono: Symbols.swap_horiz,
+      titulo: 'Todavía no hay ajustes en el ejercicio $anio',
+      cuerpo:
+          'Un ajuste traslada, sube o baja el presupuesto aprobado. Queda '
+          'pendiente hasta que lo apruebe otro usuario.',
+    );
+  }
+}
+
+class _Fallo extends ConsumerWidget {
+  const _Fallo(this.error, {required this.ejercicio});
+
+  final Object error;
+  final EjercicioDeLosAjustes ejercicio;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final error = this.error;
+    return MaatEstado(
+      icono: Symbols.error,
+      titulo: 'No se pudieron cargar los ajustes',
+      cuerpo: error is ErrorDeApi ? error.mensaje : _sinConexion,
+      acciones: [
+        FilledButton(
+          onPressed: () => ref.invalidate(ajustesProvider(ejercicio)),
+          child: const Text('Reintentar'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Un ajuste: su estado, su tipo y su motivo, y quién lo registró y cuándo.
+class _Ajuste extends StatelessWidget {
+  const _Ajuste(this.ajuste);
+
+  final Ajuste ajuste;
+
+  @override
+  Widget build(BuildContext context) {
+    final tenue = TipografiaMaat.nota.copyWith(color: context.tokens.tenue);
+    return Container(
+      padding: _relleno,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.tokens.bordeVar)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: _separacionCorta,
+        children: [
+          _Encabezado(ajuste),
+          Text(
+            'Registró ${ajuste.registradoPor} el '
+            '${_fecha(ajuste.registradoEn)}',
+            style: tenue,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// El estado del ajuste, su tipo y su motivo.
+class _Encabezado extends StatelessWidget {
+  const _Encabezado(this.ajuste);
+
+  final Ajuste ajuste;
+
+  @override
+  Widget build(BuildContext context) {
+    final tipo = nombresDelTipo[ajuste.tipo] ?? ajuste.tipo;
+    return Wrap(
+      spacing: _separacion,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        MaatChip.conTexto(
+          ajuste.estado,
+          _tonosDelEstado[ajuste.estado] ?? TonoDeChip.contorno,
+        ),
+        Text(
+          '$tipo · ${ajuste.motivo}',
+          style: TipografiaMaat.celda.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+}
+
+/// El día en la zona del usuario, como dd/MM/aaaa.
+String _fecha(DateTime momento) {
+  final dia = momento.toLocal();
+  String dos(int n) => n.toString().padLeft(2, '0');
+  return '${dos(dia.day)}/${dos(dia.month)}/${dia.year}';
+}
