@@ -22,8 +22,15 @@ final clienteHttpProvider = Provider<ClienteHttp>(
     _modoCliente,
     '${Uri.base.origin}/api',
     token: () => ref.read(sesionProvider)?.token,
+    guardarToken: (nuevo) => _guardarToken(ref, nuevo),
   ),
 );
+
+/// El token del refresco sigue en la misma sesión; sin token, terminó.
+void _guardarToken(Ref ref, String? nuevo) {
+  final sesion = ref.read(sesionProvider.notifier);
+  nuevo == null ? sesion.cerrar() : sesion.renovarToken(nuevo);
+}
 
 /// Los ejemplos de todas las funcionalidades. Cada una llena el suyo, así
 /// que una pantalla nueva no toca esta lista. Es `final` porque los del
@@ -46,6 +53,7 @@ ClienteHttp elegirClienteHttp(
   String modo,
   String urlBase, {
   LeerToken? token,
+  GuardarToken? guardarToken,
 }) => modo == 'falso'
     ? ClienteHttpFalso({for (final ejemplos in _ejemplos) ...ejemplos})
-    : ClienteHttpDio(urlBase, token: token);
+    : ClienteHttpDio(urlBase, token: token, guardarToken: guardarToken);

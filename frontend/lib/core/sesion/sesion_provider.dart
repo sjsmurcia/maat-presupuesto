@@ -24,6 +24,11 @@ class SesionNotifier extends Notifier<Sesion?> {
     state = state?.conEmpresa(empresa);
   }
 
+  /// El token nuevo del refresco (D54): se sigue en la misma empresa.
+  void renovarToken(String token) {
+    state = state?.conToken(token);
+  }
+
   void cerrar() {
     state = null;
   }

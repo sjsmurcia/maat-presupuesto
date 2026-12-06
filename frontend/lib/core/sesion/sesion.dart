@@ -43,4 +43,7 @@ class Sesion {
 
   Sesion conEmpresa(EmpresaElegida empresa) =>
       Sesion(token: token, correo: correo, empresa: empresa);
+
+  Sesion conToken(String token) =>
+      Sesion(token: token, correo: correo, empresa: empresa);
 }
