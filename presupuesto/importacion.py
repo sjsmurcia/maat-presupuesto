@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from presupuesto.clasificacion import TipoCeco
 from presupuesto.cuentas import recibe_presupuesto
+from presupuesto.lineas import validar_generico
 from presupuesto.real import CuentaDelCatalogo, ErrorDeFila
 
 # Una línea es la misma si coinciden cuenta, descripción y responsable (decisión 35).
@@ -42,7 +43,7 @@ def leer_presupuesto(
     lineas: list[FilaDelPresupuesto] = []
     errores: list[ErrorDeFila] = []
     for fila in filas:
-        resultado = _leer_fila(fila, cuentas, areas)
+        resultado = _leer_fila(fila, cuentas, areas, centros)
         if isinstance(resultado, ErrorDeFila):
             errores.append(resultado)
         else:
@@ -54,6 +55,7 @@ def _leer_fila(
     fila: FilaDelPresupuesto,
     cuentas: Mapping[str, CuentaDelCatalogo],
     areas: Mapping[str, bool],
+    centros: Mapping[str, TipoCeco],
 ) -> FilaDelPresupuesto | ErrorDeFila:
     cuenta = cuentas.get(fila.cuenta)
     if cuenta is None:
@@ -70,4 +72,8 @@ def _leer_fila(
         return ErrorDeFila(
             fila.numero, f"El área {fila.responsable} está inactiva: ya no recibe líneas nuevas"
         )
+    try:
+        validar_generico(fila.cuenta, cuenta, fila.generico, centros)
+    except ValueError as error:
+        return ErrorDeFila(fila.numero, str(error))
     return fila
