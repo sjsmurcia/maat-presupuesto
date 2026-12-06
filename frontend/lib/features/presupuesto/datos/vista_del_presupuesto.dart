@@ -37,6 +37,25 @@ typedef Periodo = ({int desde, int hasta});
 /// con lo aprobado el año anterior (D36). `anterior` es null si no hay.
 typedef FilaDeLaVista = ({Montos montos, Decimal? anterior});
 
+/// Un movimiento aprobado de la línea, con el tipo y el motivo de su ajuste.
+/// Un traslado entre dos meses de la misma línea trae dos (D117).
+typedef AjusteDeLaLinea = ({
+  String ajusteId,
+  String tipo,
+  String motivo,
+  int mes,
+  Decimal monto,
+});
+
+/// Una línea de detalle con su original, sus ajustes aprobados y su vigente,
+/// que es el original más esos ajustes y lo calcula la API (D118).
+typedef LineaDeLaVista = ({
+  LineaDeDetalle linea,
+  FilaDeLaVista fila,
+  List<AjusteDeLaLinea> ajustes,
+  Montos vigente,
+});
+
 /// Las cifras de la tira de arriba, sobre las líneas que el usuario ve.
 typedef Cifras = ({
   Decimal total,
@@ -70,7 +89,7 @@ class VistaDelPresupuesto {
       ],
       lineas: [
         for (final l in (json['lineas']! as List<Object?>).cast<_Json>())
-          (linea: LineaDeDetalle.desdeJson(l), fila: _filaDe(l)),
+          _lineaDe(l),
       ],
       cuentas: [
         for (final c in (json['cuentas']! as List<Object?>).cast<_Json>())
@@ -87,6 +106,22 @@ class VistaDelPresupuesto {
     );
   }
 
+  static LineaDeLaVista _lineaDe(_Json json) => (
+    linea: LineaDeDetalle.desdeJson(json),
+    fila: _filaDe(json),
+    ajustes: [
+      for (final a in (json['ajustes']! as List<Object?>).cast<_Json>())
+        (
+          ajusteId: a['ajuste_id']! as String,
+          tipo: a['tipo']! as String,
+          motivo: a['motivo']! as String,
+          mes: a['mes']! as int,
+          monto: montoDesdeJson(a['monto']),
+        ),
+    ],
+    vigente: Montos.desdeJson(json['vigente']! as _Json),
+  );
+
   static FilaDeLaVista _filaDe(_Json json) =>
       (montos: Montos.desdeJson(json), anterior: _montoONull(json['anterior']));
 
@@ -95,7 +130,7 @@ class VistaDelPresupuesto {
   /// `BORRADOR` o `APROBADO`.
   final String estado;
   final List<Periodo> periodos;
-  final List<({LineaDeDetalle linea, FilaDeLaVista fila})> lineas;
+  final List<LineaDeLaVista> lineas;
 
   /// Una por cuenta, también la del año anterior que hoy no tiene líneas
   /// (D66): sale en cero para que se note que falta.

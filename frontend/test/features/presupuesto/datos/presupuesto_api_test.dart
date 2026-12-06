@@ -71,4 +71,38 @@ void main() {
       List.generate(9, (i) => 'lin-${i + 1}'),
     );
   });
+
+  test('nombresDeAreas pide el catálogo de áreas y da el nombre de cada una '
+      'por su id', () async {
+    // Arrange
+    final api = PresupuestoApi(
+      ClienteHttpFalso({
+        '/empresas/emp-1/areas': [
+          {
+            'id': 'a0000000-0000-0000-0000-000000000001',
+            'codigo': 'ADM',
+            'nombre': 'Administración',
+            'area_superior_id': null,
+            'activa': true,
+          },
+          {
+            'id': 'a0000000-0000-0000-0000-000000000004',
+            'codigo': 'CON',
+            'nombre': 'Contabilidad',
+            'area_superior_id': 'a0000000-0000-0000-0000-000000000001',
+            'activa': true,
+          },
+        ],
+      }),
+    );
+
+    // Act
+    final nombres = await api.nombresDeAreas('emp-1');
+
+    // Assert
+    expect(nombres, {
+      'a0000000-0000-0000-0000-000000000001': 'Administración',
+      'a0000000-0000-0000-0000-000000000004': 'Contabilidad',
+    });
+  });
 }

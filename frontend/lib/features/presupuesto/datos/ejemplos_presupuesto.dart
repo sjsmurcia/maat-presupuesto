@@ -4,6 +4,7 @@ const _ejercicio = '/empresas/$idEmpresaDemo/ejercicios/$anioDemo';
 
 // Las áreas de la semilla (`scripts/semilla_demo.py`), con sus mismos ids.
 const _adm = 'a0000000-0000-0000-0000-000000000001';
+const _com = 'a0000000-0000-0000-0000-000000000002';
 const _ti = 'a0000000-0000-0000-0000-000000000003';
 const _con = 'a0000000-0000-0000-0000-000000000004';
 const _vta = 'a0000000-0000-0000-0000-000000000005';
@@ -36,6 +37,10 @@ final _Bloque _vigilancia = _parejo('28000.00', '84000.00', '336000.00');
 final _Bloque _alquiler = _parejo('85000.00', '255000.00', '1020000.00');
 final _Bloque _nube = _parejo('45000.00', '135000.00', '540000.00');
 final _Bloque _costo = _parejo('270000.00', '810000.00', '3240000.00');
+final _Bloque _sueldosDeTecnologia = _conDecimos('110000.00', '220000.00', (
+  '330000.00',
+  '440000.00',
+), '1540000.00');
 
 typedef _Linea = (
   String id,
@@ -78,10 +83,7 @@ final List<_Linea> _deLaSemilla = [
     'Sueldos y salarios',
     _ti,
     null,
-    _conDecimos('110000.00', '220000.00', (
-      '330000.00',
-      '440000.00',
-    ), '1540000.00'),
+    _sueldosDeTecnologia,
   ),
   (
     'lin-5',
@@ -96,6 +98,48 @@ final List<_Linea> _deLaSemilla = [
   ('lin-8', '5204', 'Nube y correo compartidos', _ti, 'CC-1920', _nube),
   ('lin-9', '6101', 'Costo de la mercadería vendida', _vta, null, _costo),
 ];
+
+/// El mismo bloque con otro diciembre, que es lo que cambia el traslado.
+_Bloque _conDiciembre(
+  _Bloque original,
+  String diciembre,
+  String cuartoTrimestre,
+  String anio,
+) => {
+  'montos': [...(original['montos']! as List<Object?>).take(11), diciembre],
+  'por_periodo': [
+    ...(original['por_periodo']! as List<Object?>).take(3),
+    cuartoTrimestre,
+  ],
+  'total': anio,
+};
+
+Map<String, Object?> _movimientoDelTraslado(String monto) => {
+  'ajuste_id': 'aj-1',
+  'tipo': 'TRASLADO',
+  'motivo': 'Una plaza temporal de TI se cubre con la nube',
+  'mes': 12,
+  'monto': monto,
+};
+
+/// La semilla no registra ajustes. Este traslado aprobado de diciembre, de
+/// los sueldos de Tecnología a la nube, deja ver el vigente (D118).
+final Map<String, ({Map<String, Object?> movimiento, _Bloque vigente})>
+_ajustadas = {
+  'lin-4': (
+    movimiento: _movimientoDelTraslado('-10000.00'),
+    vigente: _conDiciembre(
+      _sueldosDeTecnologia,
+      '210000.00',
+      '430000.00',
+      '1530000.00',
+    ),
+  ),
+  'lin-8': (
+    movimiento: _movimientoDelTraslado('10000.00'),
+    vigente: _conDiciembre(_nube, '55000.00', '145000.00', '550000.00'),
+  ),
+};
 
 Map<String, Object?> _aJson(_Linea linea) {
   final (id, cuenta, descripcion, areaId, generico, original) = linea;
@@ -115,11 +159,28 @@ Map<String, Object?> _aJson(_Linea linea) {
 final ejemplosPresupuesto = <String, Object?>{
   '$_ejercicio/lineas': [for (final linea in _deLaSemilla) _aJson(linea)],
   '$_ejercicio/presupuesto': _vista,
+  '/empresas/$idEmpresaDemo/areas': [
+    for (final (id, codigo, nombre, superior) in [
+      (_adm, 'ADM', 'Administración', null),
+      (_com, 'COM', 'Comercial', null),
+      (_con, 'CON', 'Contabilidad', _adm),
+      (_ti, 'TI', 'Tecnología', null),
+      (_vta, 'VTA', 'Ventas', _com),
+    ])
+      {
+        'id': id,
+        'codigo': codigo,
+        'nombre': nombre,
+        'area_superior_id': superior,
+        'activa': true,
+      },
+  ],
 };
 
 /// Aprobado y con octubre abierto, como la demo: cerrar un mes pide el
 /// presupuesto aprobado (D95). Sin ajustes, el vigente es el original
 /// (D118), y sin ejercicio 2025 en la semilla, el anterior llega en null.
+/// Los subtotales y el total son del original, como los suma la API.
 final _vista = <String, Object?>{
   'ejercicio': {
     'anio': anioDemo,
@@ -136,8 +197,8 @@ final _vista = <String, Object?>{
         ..._aJson(linea),
         'por_periodo': linea.$6['por_periodo'],
         'anterior': null,
-        'ajustes': const <Object?>[],
-        'vigente': linea.$6,
+        'ajustes': [?_ajustadas[linea.$1]?.movimiento],
+        'vigente': _ajustadas[linea.$1]?.vigente ?? linea.$6,
       },
   ],
   'cuentas': [
