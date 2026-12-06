@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
@@ -117,7 +118,7 @@ class _Encabezado extends StatelessWidget {
       meses: [
         for (var mes = 1; mes <= _meses; mes++)
           Text(
-            abreviaturaDelMes(mes).toUpperCase(),
+            mesCorto(mes).toUpperCase(),
             style: estilo,
             textAlign: TextAlign.right,
           ),
