@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
-import 'package:maat_presupuesto/features/cuentas/aplicacion/ordenar_en_arbol.dart';
+import 'package:maat_presupuesto/core/arbol/ordenar_en_arbol.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuentas_api.dart';
 

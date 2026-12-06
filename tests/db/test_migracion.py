@@ -14,6 +14,7 @@ TABLAS = {
     "bases", "bases_vigencias", "bases_valores",
     "reglas", "reglas_fijos", "reglas_pedazos", "reglas_destinos",
     "cierres", "cierres_foto",
+    "ajustes", "ajustes_movimientos",
 }
 
 
