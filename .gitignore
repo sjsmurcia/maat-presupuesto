@@ -2,3 +2,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 CLAUDE.local.md
+.coverage
+coverage.xml
+frontend/coverage/
