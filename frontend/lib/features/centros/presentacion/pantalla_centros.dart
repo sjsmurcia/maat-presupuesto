@@ -8,9 +8,11 @@ import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
+import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/centros/aplicacion/catalogo_de_centros.dart';
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 const _sangriaPorNivel = 16.0;
 const _separacion = 12.0;
@@ -18,6 +20,11 @@ const _separacion = 12.0;
 const _inicioDelArbol = 32.0;
 const _altoDePestana = 38.0;
 const _rellenoDePestana = EdgeInsets.symmetric(horizontal: 14);
+const _pestanas = [
+  Tab(height: _altoDePestana, text: 'Centros'),
+  Tab(height: _altoDePestana, text: 'Áreas'),
+];
+const _rellenoDelFallo = EdgeInsets.all(MedidasMaat.margenLateral);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
 const _margenDeLaTabla = EdgeInsets.fromLTRB(24, 12, 24, 0);
 const _notaDeCentros =
@@ -75,6 +82,11 @@ class _Catalogo extends ConsumerWidget {
           Expanded(
             child: switch (catalogo) {
               AsyncData(:final value) => _Pestanas(value),
+              AsyncError(:final error) => _FalloDeCarga(
+                mensajeDelFallo(error),
+                alReintentar: () =>
+                    ref.invalidate(catalogoDeCentrosProvider(empresa.id)),
+              ),
               _ => const Align(
                 alignment: Alignment.topCenter,
                 child: LinearProgressIndicator(),
@@ -85,6 +97,29 @@ class _Catalogo extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _FalloDeCarga extends StatelessWidget {
+  const _FalloDeCarga(this.mensaje, {required this.alReintentar});
+
+  final String mensaje;
+  final VoidCallback alReintentar;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: _rellenoDelFallo,
+    child: MaatEstado(
+      icono: Symbols.cloud_off,
+      titulo: 'No se pudieron cargar los centros y las áreas',
+      cuerpo: mensaje,
+      acciones: [
+        OutlinedButton(
+          onPressed: alReintentar,
+          child: const Text('Reintentar'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Pestanas extends StatelessWidget {
@@ -139,10 +174,7 @@ class _BarraDePestanas extends StatelessWidget {
         unselectedLabelColor: tokens.tenue,
         labelStyle: TipografiaMaat.celda.copyWith(fontWeight: FontWeight.w500),
         unselectedLabelStyle: TipografiaMaat.celda,
-        tabs: const [
-          Tab(height: _altoDePestana, text: 'Centros'),
-          Tab(height: _altoDePestana, text: 'Áreas'),
-        ],
+        tabs: _pestanas,
       ),
     );
   }

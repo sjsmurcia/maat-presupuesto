@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/features/centros/datos/ejemplos_centros.dart';
@@ -150,5 +151,19 @@ void main() {
 
     // Assert
     expect(_chipsDe(EstadoChip.inactiva), findsOneWidget);
+  });
+
+  testWidgets('un fallo de la API muestra su mensaje y reintentar', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, {
+      ...ejemplosCentros,
+      _rutaCentros: const ErrorDeApi(404, 'No existe la empresa emp-demo'),
+    });
+
+    // Assert
+    expect(find.text('No existe la empresa emp-demo'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
   });
 }
