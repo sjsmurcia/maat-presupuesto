@@ -10,15 +10,16 @@ import 'package:maat_presupuesto/features/cierre/datos/foto_del_cierre.dart';
 
 const _anchoMinimo = 900.0;
 const _relleno = EdgeInsets.symmetric(horizontal: 8);
-const _separacion = 6.0;
 
 typedef _Columna = ({String titulo, double? ancho, Alignment alineacion});
 
-/// Las columnas de la tabla; la de ancho null se queda con lo que sobra.
+/// Las columnas de la tabla, con los nombres de la API y del lienzo; la de
+/// ancho null se queda con lo que sobra.
 const List<_Columna> _columnas = [
   (titulo: 'CUENTA', ancho: 80, alineacion: Alignment.centerLeft),
-  (titulo: 'DÓNDE CAYÓ', ancho: null, alineacion: Alignment.centerLeft),
-  (titulo: 'VIENE DE', ancho: 110, alineacion: Alignment.centerLeft),
+  (titulo: 'DÓNDE CAYÓ', ancho: 110, alineacion: Alignment.centerLeft),
+  (titulo: 'CENTRO', ancho: 110, alineacion: Alignment.centerLeft),
+  (titulo: 'ÁREA', ancho: null, alineacion: Alignment.centerLeft),
   (titulo: 'PRESUPUESTO', ancho: 120, alineacion: Alignment.centerRight),
   (titulo: 'REAL DEL MES', ancho: 130, alineacion: Alignment.centerRight),
   (titulo: 'DESTINO', ancho: 150, alineacion: Alignment.centerLeft),
@@ -71,6 +72,8 @@ class TablaDeLaFoto extends StatelessWidget {
   }
 }
 
+/// Cada campo de la fila en su columna. Donde cayó el monto es el `origen`
+/// de la API: el mismo centro o el genérico que lo repartió.
 class _FilaDelReparto extends StatelessWidget {
   const _FilaDelReparto(this.fila, {required this.area});
 
@@ -82,41 +85,20 @@ class _FilaDelReparto extends StatelessWidget {
     final tono = fila.motivo == null
         ? _tonos[fila.destino] ?? TonoDeChip.contorno
         : TonoDeChip.borrador;
-    // Solo se nombra el origen cuando el monto llegó de otro centro.
-    final vieneDe = fila.origen == fila.centro ? '' : fila.origen ?? '';
     return _Fila(
       alto: MedidasMaat.filaLectura,
       celdas: [
         Text(fila.cuenta, style: TipografiaMaat.codigo),
-        _DondeCayo(centro: fila.centro, area: area ?? fila.areaId),
-        Text(vieneDe, style: TipografiaMaat.codigo),
+        Text(fila.origen ?? '', style: TipografiaMaat.codigo),
+        Text(fila.centro ?? '', style: TipografiaMaat.codigo),
+        Text(
+          area ?? fila.areaId,
+          style: TipografiaMaat.celda,
+          overflow: TextOverflow.ellipsis,
+        ),
         CeldaMonto(fila.presupuesto),
         CeldaMonto(fila.real),
         MaatChip.conTexto(fila.destino, tono),
-      ],
-    );
-  }
-}
-
-class _DondeCayo extends StatelessWidget {
-  const _DondeCayo({required this.centro, required this.area});
-
-  final String? centro;
-  final String area;
-
-  @override
-  Widget build(BuildContext context) {
-    final estiloArea = TipografiaMaat.celda.copyWith(
-      color: context.tokens.tenue,
-    );
-    return Row(
-      spacing: _separacion,
-      children: [
-        if (centro case final centro?)
-          Text(centro, style: TipografiaMaat.codigo),
-        Flexible(
-          child: Text(area, style: estiloArea, overflow: TextOverflow.ellipsis),
-        ),
       ],
     );
   }
@@ -136,8 +118,9 @@ class _Total extends StatelessWidget {
         fondo: context.tokens.chrome,
         celdas: [
           const SizedBox.shrink(),
-          const Text('Total del mes'),
           const SizedBox.shrink(),
+          const SizedBox.shrink(),
+          const Text('Total del mes'),
           CeldaMonto(foto.totalPresupuesto),
           CeldaMonto(foto.totalReal),
           const SizedBox.shrink(),
