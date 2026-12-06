@@ -11,6 +11,7 @@ import 'package:maat_presupuesto/features/cierre/aplicacion/meses.dart';
 import 'package:maat_presupuesto/features/cierre/aplicacion/vista_del_mes.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/foto_del_mes.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/nombres_de_mes.dart';
+import 'package:maat_presupuesto/features/cierre/presentacion/pie_del_cierre.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/tira_de_meses.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -72,11 +73,13 @@ class _Cierre extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mes = ref.watch(mesElegidoProvider);
+    final clave = (empresa: empresa, anio: anio, mes: mes);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const TiraDeMeses(),
-        Expanded(child: _Contenido((empresa: empresa, anio: anio, mes: mes))),
+        Expanded(child: _Contenido(clave)),
+        PieDelCierre(mes: clave),
       ],
     );
   }
