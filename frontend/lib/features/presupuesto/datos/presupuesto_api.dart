@@ -4,6 +4,8 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/linea_de_detalle.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
 
+typedef _Json = Map<String, Object?>;
+
 final presupuestoApiProvider = Provider<PresupuestoApi>(
   (ref) => PresupuestoApi(ref.watch(clienteHttpProvider)),
 );
@@ -39,5 +41,15 @@ class PresupuestoApi {
       '/empresas/$empresaId/ejercicios/$anio/presupuesto',
     );
     return VistaDelPresupuesto.desdeJson(respuesta! as Map<String, Object?>);
+  }
+
+  /// El nombre de cada área por su id: la vista dice el responsable de una
+  /// línea solo por su id. Leer el catálogo solo pide acceso (D52).
+  Future<Map<String, String>> nombresDeAreas(String empresaId) async {
+    final respuesta = await _cliente.obtener('/empresas/$empresaId/areas');
+    return {
+      for (final area in (respuesta! as List<Object?>).cast<_Json>())
+        area['id']! as String: area['nombre']! as String,
+    };
   }
 }
