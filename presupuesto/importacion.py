@@ -63,43 +63,63 @@ def _leer_fila(
     areas: Mapping[str, bool],
     centros: Mapping[str, TipoCeco],
 ) -> FilaDelPresupuesto | ErrorDeFila:
+    """La fila tal cual, o el primer error que tiene contra el catálogo."""
     cuenta = cuentas.get(fila.cuenta)
     if cuenta is None:
-        return ErrorDeFila(
-            fila.numero, f"La cuenta {fila.cuenta} no está en el catálogo"
-        )
-    if not recibe_presupuesto(cuenta.naturaleza, cuenta.es_detalle, cuenta.esta_activa):
-        return ErrorDeFila(
-            fila.numero, f"La cuenta {fila.cuenta} no recibe presupuesto"
-        )
-    if fila.responsable not in areas:
-        return ErrorDeFila(fila.numero, f"El área {fila.responsable} no es de esta empresa")
-    if not areas[fila.responsable]:
-        return ErrorDeFila(
-            fila.numero, f"El área {fila.responsable} está inactiva: ya no recibe líneas nuevas"
-        )
+        return ErrorDeFila(fila.numero, f"La cuenta {fila.cuenta} no está en el catálogo")
+    mensaje = (
+        _buscar_error_de_la_cuenta(fila.cuenta, cuenta)
+        or _buscar_error_del_area(fila.responsable, areas)
+        or _buscar_error_del_generico(fila, cuenta, centros)
+        or _buscar_error_de_los_montos(fila.montos)
+    )
+    return fila if mensaje is None else ErrorDeFila(fila.numero, mensaje)
+
+
+def _buscar_error_de_la_cuenta(codigo: str, cuenta: CuentaDelCatalogo) -> str | None:
+    if recibe_presupuesto(cuenta.naturaleza, cuenta.es_detalle, cuenta.esta_activa):
+        return None
+    return f"La cuenta {codigo} no recibe presupuesto"
+
+
+def _buscar_error_del_area(responsable: str, areas: Mapping[str, bool]) -> str | None:
+    if responsable not in areas:
+        return f"El área {responsable} no es de esta empresa"
+    if not areas[responsable]:
+        return f"El área {responsable} está inactiva: ya no recibe líneas nuevas"
+    return None
+
+
+def _buscar_error_del_generico(
+    fila: FilaDelPresupuesto, cuenta: CuentaDelCatalogo, centros: Mapping[str, TipoCeco]
+) -> str | None:
     try:
         validar_generico(fila.cuenta, cuenta, fila.generico, centros)
     except ValueError as error:
-        return ErrorDeFila(fila.numero, str(error))
-    if any(monto != monto.quantize(CENTAVO) for monto in fila.montos):
-        return ErrorDeFila(fila.numero, "Los montos no pueden tener más de 2 decimales")
+        return str(error)
+    return None
+
+
+def _buscar_error_de_los_montos(montos: Sequence[Decimal]) -> str | None:
+    if any(monto != monto.quantize(CENTAVO) for monto in montos):
+        return "Los montos no pueden tener más de 2 decimales"
     try:
-        validar_montos(fila.montos)
+        validar_montos(montos)
     except ValueError as error:
-        return ErrorDeFila(fila.numero, str(error))
-    return fila
+        return str(error)
+    return None
 
 
 def _sin_repetir(
     fila: FilaDelPresupuesto, existentes: frozenset[Clave], vistas: Mapping[Clave, int]
 ) -> FilaDelPresupuesto | ErrorDeFila:
     """Una línea repetida es un error (decisión 35), contra el borrador o dentro del archivo."""
+    clave = _clave(fila)
     linea = f"La línea {fila.cuenta} «{fila.descripcion}» de {fila.responsable}"
-    if _clave(fila) in existentes:
+    if clave in existentes:
         return ErrorDeFila(fila.numero, f"{linea} ya está en el borrador")
-    if _clave(fila) in vistas:
-        return ErrorDeFila(fila.numero, f"{linea} ya está en la fila {vistas[_clave(fila)]}")
+    if clave in vistas:
+        return ErrorDeFila(fila.numero, f"{linea} ya está en la fila {vistas[clave]}")
     return fila
 
 
