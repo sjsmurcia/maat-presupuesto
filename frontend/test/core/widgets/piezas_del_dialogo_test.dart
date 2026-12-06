@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
@@ -58,6 +59,33 @@ void main() {
     // Assert
     expect(find.text('MONTO (L)'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('decoracionDelDialogo dibuja el recuadro con el alto del campo, '
+      'el mismo de una lista', (tester) async {
+    // Arrange
+    await _montar(
+      tester,
+      Builder(
+        builder: (context) =>
+            TextField(decoration: decoracionDelDialogo(context)),
+      ),
+    );
+    double? alto;
+
+    // Act: el primer rectángulo redondeado es el fondo del recuadro, que se
+    // dibuja con el mismo rect que su borde.
+    expect(
+      find.byType(TextField),
+      paints..something((metodo, argumentos) {
+        if (metodo != #drawRRect) return false;
+        alto = (argumentos.first as RRect).height;
+        return true;
+      }),
+    );
+
+    // Assert: lo dibujado, no solo el espacio que ocupa.
+    expect(alto, MedidasMaat.campoDialogo);
   });
 
   testWidgets('ListaDelDialogo sin nada elegido muestra su pista', (
