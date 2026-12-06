@@ -6,6 +6,7 @@ import 'package:maat_presupuesto/features/cierre/datos/cierre_api.dart';
 import 'package:maat_presupuesto/features/cierre/datos/ejemplos_cierre.dart';
 
 final _api = CierreApi(ClienteHttpFalso(ejemplosCierre));
+const _tecnologia = 'a0000000-0000-0000-0000-000000000003';
 
 void main() {
   test(
@@ -19,7 +20,7 @@ void main() {
       expect((foto.mes, foto.estaCerrado, foto.filas.length), (10, false, 4));
       expect(
         (directo.areaId, directo.centro, directo.origen),
-        ('area-tec', null, null),
+        (_tecnologia, null, null),
       );
       expect((directo.destino, directo.motivo), ('DIRECTO', null));
       expect(directo.presupuesto, Decimal.parse('9000.00'));
@@ -57,8 +58,33 @@ void main() {
     // Act
     final nombres = await _api.verNombresDeAreas(idEmpresaDemo);
 
+    // Assert: son las áreas de la semilla de la demo, con sus mismos ids.
+    expect(nombres, {
+      'a0000000-0000-0000-0000-000000000001': 'Administración',
+      'a0000000-0000-0000-0000-000000000002': 'Comercial',
+      'a0000000-0000-0000-0000-000000000004': 'Contabilidad',
+      _tecnologia: 'Tecnología',
+      'a0000000-0000-0000-0000-000000000005': 'Ventas',
+    });
+  });
+
+  test('los ejemplos de las áreas traen los campos que manda la API', () {
+    // Arrange: otras pantallas leen la misma ruta con todos sus campos.
+    final areas = ejemplosCierre['/empresas/emp-demo/areas']! as List<Object?>;
+
     // Assert
-    expect(nombres, {'area-tec': 'Tecnología', 'area-ven': 'Ventas'});
+    for (final area in areas.cast<Map<String, Object?>>()) {
+      expect(
+        area.keys,
+        unorderedEquals([
+          'id',
+          'codigo',
+          'nombre',
+          'area_superior_id',
+          'activa',
+        ]),
+      );
+    }
   });
 
   test(
