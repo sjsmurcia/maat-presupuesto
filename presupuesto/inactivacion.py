@@ -39,7 +39,17 @@ def validar_inactivacion_del_area(
 
     Sus líneas no la detienen: se quedan, como las de una cuenta inactiva (58 y 123).
     """
-    raise NotImplementedError
+    centros_activos = sorted(
+        c for c, centro in centros.items() if centro.area == codigo and centro.esta_activo
+    )
+    sub_areas = sorted(
+        a for a, area in areas.items() if area.superior == codigo and area.esta_activa
+    )
+    motivos = _juntar_motivos(
+        ("los centros activos", centros_activos, ", "), ("las sub-áreas activas", sub_areas, ", ")
+    )
+    if motivos:
+        raise ValueError(f"El área {codigo} todavía tiene {motivos}")
 
 
 def validar_inactivacion_del_centro(
@@ -64,3 +74,9 @@ def validar_inactivacion_de_la_cuenta(
     Sus líneas se quedan, como las de un área inactiva (58 y 123).
     """
     raise NotImplementedError
+
+
+def _juntar_motivos(*motivos: tuple[str, Sequence[str], str]) -> str:
+    """Los motivos que tienen algo, cada uno con lo suyo y su separador, unidos con «y»."""
+    con_algo = [(que, separador.join(cosas)) for que, cosas, separador in motivos if cosas]
+    return " y ".join(f"{que} {cosas}" for que, cosas in con_algo)
