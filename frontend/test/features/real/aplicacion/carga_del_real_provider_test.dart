@@ -29,7 +29,7 @@ final _sinConexion = Exception('sin conexión');
 /// El falso que, al subir a …/real, falla sin mensaje de la API, como dio
 /// cuando no hay red.
 class _SinConexion extends ClienteHttpFalso {
-  _SinConexion(super.respuestas);
+  _SinConexion(super._respuestas);
 
   @override
   Future<Object?> subirArchivo(
