@@ -34,7 +34,7 @@ void main() {
     expect(fila.empresa.areas, isNull);
     expect(fila.empresa.ejercicioActual, anioDemo);
     expect(fila.empresa.mesAbierto, mesAbiertoDemo);
-    expect(fila.empresa.estadoPresupuesto, 'BORRADOR');
+    expect(fila.empresa.estadoPresupuesto, 'APROBADO');
   });
 
   test('desdeJson con un responsable sin ejercicio trae sus áreas y los '
