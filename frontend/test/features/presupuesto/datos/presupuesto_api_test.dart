@@ -14,12 +14,12 @@ void main() {
         _ruta: [
           {
             'id': 'lin-1',
-            'cuenta': '6205',
-            'descripcion': 'Licencias de diseño',
-            'area_id': 'area-ti',
-            'generico': null,
-            'montos': List.filled(12, '5000.00'),
-            'total': '60000.00',
+            'cuenta': '5204',
+            'descripcion': 'Nube y correo compartidos',
+            'area_id': 'a0000000-0000-0000-0000-000000000003',
+            'generico': 'CC-1920',
+            'montos': List.filled(12, '45000.00'),
+            'total': '540000.00',
           },
         ],
       }),
@@ -29,7 +29,9 @@ void main() {
     final lineas = await api.listarLineas(empresaId: 'emp-1', anio: 2026);
 
     // Assert
-    expect(lineas.map((linea) => linea.descripcion), ['Licencias de diseño']);
+    expect(lineas.map((linea) => linea.descripcion), [
+      'Nube y correo compartidos',
+    ]);
   });
 
   test('listarLineas con un error de la API lo deja subir tal cual', () {
@@ -64,6 +66,43 @@ void main() {
     final vista = await api.verPresupuesto(empresaId: 'emp-demo', anio: 2026);
 
     // Assert
-    expect(vista.lineas.map((l) => l.linea.id), ['lin-1', 'lin-2', 'lin-3']);
+    expect(
+      vista.lineas.map((l) => l.linea.id),
+      List.generate(9, (i) => 'lin-${i + 1}'),
+    );
+  });
+
+  test('nombresDeAreas pide el catálogo de áreas y da el nombre de cada una '
+      'por su id', () async {
+    // Arrange
+    final api = PresupuestoApi(
+      ClienteHttpFalso({
+        '/empresas/emp-1/areas': [
+          {
+            'id': 'a0000000-0000-0000-0000-000000000001',
+            'codigo': 'ADM',
+            'nombre': 'Administración',
+            'area_superior_id': null,
+            'activa': true,
+          },
+          {
+            'id': 'a0000000-0000-0000-0000-000000000004',
+            'codigo': 'CON',
+            'nombre': 'Contabilidad',
+            'area_superior_id': 'a0000000-0000-0000-0000-000000000001',
+            'activa': true,
+          },
+        ],
+      }),
+    );
+
+    // Act
+    final nombres = await api.nombresDeAreas('emp-1');
+
+    // Assert
+    expect(nombres, {
+      'a0000000-0000-0000-0000-000000000001': 'Administración',
+      'a0000000-0000-0000-0000-000000000004': 'Contabilidad',
+    });
   });
 }
