@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
-import 'package:maat_presupuesto/features/presupuesto/presentacion/piezas_del_dialogo.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 

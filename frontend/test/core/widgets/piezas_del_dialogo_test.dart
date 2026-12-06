@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
-import 'package:maat_presupuesto/features/presupuesto/presentacion/piezas_del_dialogo.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 
 const _meses = {10: 'Octubre', 11: 'Noviembre', 12: 'Diciembre'};
 
