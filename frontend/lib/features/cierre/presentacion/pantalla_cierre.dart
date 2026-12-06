@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
+import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
+import 'package:maat_presupuesto/features/cierre/aplicacion/meses.dart';
 import 'package:maat_presupuesto/features/cierre/aplicacion/vista_del_mes.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/foto_del_mes.dart';
+import 'package:maat_presupuesto/features/cierre/presentacion/nombres_de_mes.dart';
+import 'package:maat_presupuesto/features/cierre/presentacion/tira_de_meses.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _relleno = EdgeInsets.all(MedidasMaat.margenLateral);
 
-/// El cierre del mes: la foto del mes abierto. El título se ve siempre,
-/// también antes de elegir la empresa.
+const Map<EstadoDelMes, TonoDeChip> _tonosDelMes = {
+  EstadoDelMes.cerrado: TonoDeChip.inmutable,
+  EstadoDelMes.abierto: TonoDeChip.cuadra,
+  EstadoDelMes.futuro: TonoDeChip.contorno,
+};
+
+/// El cierre del mes: la tira de los 12 meses y la foto del mes elegido. El
+/// título se ve siempre, también antes de elegir la empresa.
 class PantallaCierre extends StatelessWidget {
   const PantallaCierre({super.key});
 
@@ -21,7 +32,7 @@ class PantallaCierre extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MaatCabecera(titulo: 'Cierre del mes'),
+        const MaatCabecera(titulo: 'Cierre del mes', estado: _ChipDelMes()),
         Expanded(
           child: ConEmpresa(
             pantalla: (empresa) => switch (empresa.ejercicioActual) {
@@ -35,6 +46,23 @@ class PantallaCierre extends StatelessWidget {
   }
 }
 
+/// El mes elegido con su estado; sin empresa o sin ejercicio no hay mes.
+class _ChipDelMes extends ConsumerWidget {
+  const _ChipDelMes();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final anio = ref.watch(empresaElegidaProvider)?.ejercicioActual;
+    if (anio == null) return const SizedBox.shrink();
+    final mes = ref.watch(mesElegidoProvider);
+    final estado = ref.watch(estadosDeLosMesesProvider)[mes - 1];
+    return MaatChip.conTexto(
+      '${nombreDelMes(mes).toUpperCase()} $anio · ${estado.rotulo}',
+      _tonosDelMes[estado]!,
+    );
+  }
+}
+
 class _Cierre extends ConsumerWidget {
   const _Cierre({required this.empresa, required this.anio});
 
@@ -44,7 +72,13 @@ class _Cierre extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mes = ref.watch(mesElegidoProvider);
-    return _Contenido((empresa: empresa, anio: anio, mes: mes));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TiraDeMeses(),
+        Expanded(child: _Contenido((empresa: empresa, anio: anio, mes: mes))),
+      ],
+    );
   }
 }
 
