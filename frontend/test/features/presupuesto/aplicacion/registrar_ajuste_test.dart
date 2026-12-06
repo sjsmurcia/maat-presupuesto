@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/presupuesto/aplicacion/ajustes_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/registrar_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
 
 import '../respuestas_de_prueba.dart';
 
@@ -113,6 +115,25 @@ void main() {
       });
     },
   );
+
+  test('registrar con la API que lo acepta vuelve a pedir la lista de los '
+      'ajustes', () async {
+    // Arrange: el falso responde lo mismo al GET y al POST de la ruta.
+    final respuestas = <String, Object?>{rutaDeLosAjustes: const <Object?>[]};
+    final contenedor = _contenedor(ClienteHttpFalso(respuestas))
+      ..listen(ajustesProvider(_ejercicio), (_, _) {});
+    await contenedor.read(ajustesProvider(_ejercicio).future);
+    respuestas[rutaDeLosAjustes] = ejemplosPresupuesto[rutaDeLosAjustes];
+
+    // Act
+    await contenedor
+        .read(registrarAjusteProvider.notifier)
+        .registrar(_ejercicio, _formulario());
+
+    // Assert: aj-1, aj-2 y aj-3, los de la API ahora.
+    final ajustes = await contenedor.read(ajustesProvider(_ejercicio).future);
+    expect(ajustes.map((a) => a.id), ['aj-1', 'aj-2', 'aj-3']);
+  });
 
   test(
     'registrar con un rechazo de la API guarda su mensaje tal cual',

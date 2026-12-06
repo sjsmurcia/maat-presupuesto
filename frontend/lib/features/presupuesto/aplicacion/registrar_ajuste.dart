@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/features/presupuesto/aplicacion/ajustes_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
 
 /// Lo que se lleva escrito en el diálogo del ajuste: el monto, como texto.
@@ -80,8 +81,9 @@ class RegistrarAjuste extends Notifier<RegistroDelAjuste> {
   @override
   RegistroDelAjuste build() => const SinRegistrar();
 
-  /// Un fallo sin mensaje de la API, como un corte de red, deja volver a
-  /// intentar y sigue su camino: no se disfraza de rechazo.
+  /// Si la API lo acepta, vuelve a pedir la lista de los ajustes. Un fallo
+  /// sin mensaje de la API, como un corte de red, deja volver a intentar y
+  /// sigue su camino: no se disfraza de rechazo.
   Future<void> registrar(
     EjercicioDeLosAjustes ejercicio,
     FormularioDeAjuste formulario,
@@ -98,7 +100,9 @@ class RegistrarAjuste extends Notifier<RegistroDelAjuste> {
             motivo: formulario.motivo.trim(),
             movimientos: movimientos,
           );
-      if (ref.mounted) state = const AjusteRegistrado();
+      if (!ref.mounted) return;
+      state = const AjusteRegistrado();
+      ref.invalidate(ajustesProvider(ejercicio));
     } on ErrorDeApi catch (error) {
       if (ref.mounted) state = AjusteRechazado(error.mensaje);
     } on Object {
