@@ -8,7 +8,7 @@ import 'package:maat_presupuesto/features/cierre/presentacion/tabla_de_la_foto.d
 import '../../../core/widgets/montar.dart';
 
 const _ventas = 'a0000000-0000-0000-0000-000000000005';
-const _areas = {
+const Map<String, String> _areas = {
   'a0000000-0000-0000-0000-000000000003': 'Tecnología',
   _ventas: 'Ventas',
 };
