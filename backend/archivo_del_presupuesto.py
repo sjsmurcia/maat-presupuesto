@@ -1,0 +1,55 @@
+"""El archivo del presupuesto (CSV o XLSX) leído como filas, con las columnas de la decisión 35.
+
+Es un adaptador del borde: lee celdas, y qué fila entra lo decide `leer_presupuesto`.
+"""
+
+from decimal import Decimal
+from functools import partial
+
+from backend.archivo_del_real import Celda, Celdas, leer_filas, numero_de_la_celda, texto_de
+from presupuesto.importacion import FilaDelPresupuesto
+from presupuesto.meses import NOMBRES_DE_LOS_MESES
+from presupuesto.real import ErrorDeFila
+
+COLUMNAS = ("cuenta", "descripcion", "responsable", "generico", *NOMBRES_DE_LOS_MESES)
+# Cómo se nombra cada texto en un mensaje, y su largo en la base.
+TEXTOS = {
+    "cuenta": ("la cuenta", 30),
+    "descripcion": ("la descripción", 200),
+    "responsable": ("el responsable", 30),
+    "generico": ("el genérico", 30),
+}
+TOPE = Decimal(10) ** 12  # un monto de la base lleva 14 cifras, 2 de ellas decimales
+
+_texto = partial(texto_de, textos=TEXTOS)
+
+
+def leer_archivo_del_presupuesto(
+    nombre: str, contenido: bytes
+) -> tuple[tuple[FilaDelPresupuesto, ...], tuple[ErrorDeFila, ...]]:
+    """Las filas del archivo y sus errores; lanza ValueError si no se lee entero."""
+    return leer_filas(nombre, contenido, COLUMNAS, _fila)
+
+
+def _fila(numero: int, celdas: Celdas) -> FilaDelPresupuesto:
+    return FilaDelPresupuesto(
+        numero=numero,
+        cuenta=_texto(celdas, "cuenta", obligatorio=True),
+        descripcion=_texto(celdas, "descripcion", obligatorio=True),
+        responsable=_texto(celdas, "responsable", obligatorio=True),
+        generico=_texto(celdas, "generico") or None,  # solo en un gasto compartido (29)
+        montos=tuple(_monto(celdas[mes], mes) for mes in NOMBRES_DE_LOS_MESES),
+    )
+
+
+def _monto(valor: Celda, mes: str) -> Decimal:
+    """Un mes vacío vale cero (decisión 126), como un lado vacío en el archivo del real (75)."""
+    try:
+        monto = numero_de_la_celda(valor)
+    except ValueError as error:
+        raise ValueError(f"El monto de {mes} «{error}» no es un número") from error
+    if monto is None:
+        return Decimal("0.00")
+    if abs(monto) >= TOPE:
+        raise ValueError(f"El monto de {mes} tiene más de 12 cifras enteras")
+    return monto
