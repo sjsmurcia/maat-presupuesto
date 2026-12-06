@@ -18,6 +18,8 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <!-- Flutter pone su propia meta viewport al arrancar; esta es para quien lee el HTML sin correrlo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Frontend web de Maat Presupuesto: presupuesto por cuenta y su ejecución por área.">
   <meta name="theme-color" content="#5C766D">
 
@@ -47,8 +49,17 @@
 
   <title>Maat Presupuesto</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
+  <!-- Lo que se ve mientras baja el motor de Flutter; flutter_bootstrap.js lo quita al arrancar la app. -->
+  <div id="cargando" class="centrada" role="status">
+    <div class="tarjeta">
+      <p class="rotulo">MAAT PRESUPUESTO</p>
+      <p>Cargando la app…</p>
+      <div class="barra"></div>
+    </div>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
