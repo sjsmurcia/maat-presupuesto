@@ -5,11 +5,14 @@ import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/ajustes_provider.dart';
+import 'package:maat_presupuesto/features/presupuesto/aplicacion/revisar_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/acciones_del_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -54,12 +57,11 @@ class AjustesDelEjercicio extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: _separacion,
         children: [
-          Text(
-            'AJUSTES DEL EJERCICIO',
-            style: TipografiaMaat.encabezado.copyWith(
-              color: context.tokens.tenue,
-            ),
-          ),
+          const _Titulo(),
+          if (ref.watch(revisarAjusteProvider) case RevisionRechazada(
+            :final mensaje,
+          ))
+            MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: mensaje),
           ref
               .watch(ajustesProvider(ejercicio))
               .when(
@@ -79,8 +81,25 @@ class AjustesDelEjercicio extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final ajuste in ajustes)
-          _Ajuste(ajuste, anulado: porId[ajuste.anulaId], lineas: lineas),
+          _Ajuste(
+            ajuste,
+            anulado: porId[ajuste.anulaId],
+            lineas: lineas,
+            ejercicio: ejercicio,
+          ),
       ],
+    );
+  }
+}
+
+class _Titulo extends StatelessWidget {
+  const _Titulo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      'AJUSTES DEL EJERCICIO',
+      style: TipografiaMaat.encabezado.copyWith(color: context.tokens.tenue),
     );
   }
 }
@@ -125,16 +144,22 @@ class _Fallo extends ConsumerWidget {
   }
 }
 
-/// Un ajuste: su estado, su tipo y su motivo, sus movimientos y quién lo
-/// registró y lo revisó.
+/// Un ajuste: su estado, su tipo y su motivo, sus movimientos, quién lo
+/// registró y lo revisó, y lo que se puede hacer con él.
 class _Ajuste extends StatelessWidget {
-  const _Ajuste(this.ajuste, {required this.anulado, required this.lineas});
+  const _Ajuste(
+    this.ajuste, {
+    required this.anulado,
+    required this.lineas,
+    required this.ejercicio,
+  });
 
   final Ajuste ajuste;
 
   /// El ajuste que anula, si es una anulación (D115).
   final Ajuste? anulado;
   final Map<String, String> lineas;
+  final EjercicioDeLosAjustes ejercicio;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +178,7 @@ class _Ajuste extends StatelessWidget {
             _Movimiento(movimiento, lineas: lineas),
           for (final paso in _historiaDelAjuste(ajuste, anulado: anulado))
             Text(paso, style: tenue),
+          AccionesDelAjuste(ajuste, ejercicio: ejercicio),
         ],
       ),
     );
