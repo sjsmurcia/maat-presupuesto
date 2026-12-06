@@ -1,0 +1,16 @@
+name: Preparar Flutter
+description: La versión de frontend/.fvmrc (la misma del grupo y de Vercel), con sus dependencias.
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "flutter=$(jq -r .flutter frontend/.fvmrc)" >> "$GITHUB_OUTPUT"
+    - uses: subosito/flutter-action@v2
+      with:
+        flutter-version: ${{ steps.version.outputs.flutter }}
+        channel: stable
+        cache: true
+    - shell: bash
+      working-directory: frontend
+      run: flutter pub get
