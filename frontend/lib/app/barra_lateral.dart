@@ -224,31 +224,33 @@ class _Item extends StatelessWidget {
             color: esActivo ? tokens.surface : null,
             borderRadius: BorderRadius.circular(MedidasMaat.radio),
           ),
-          child: Row(
-            spacing: 8,
-            children: [
-              // La marca de 2px al borde izquierdo dice cuál está activo.
-              Container(
-                width: MedidasMaat.marca,
-                color: esActivo ? tokens.accion : null,
-              ),
-              Icon(destino.icono, size: MedidasMaat.iconoBarra),
-              // Un título largo se corta con «…» en vez de desbordar.
-              Expanded(
-                child: Text(
-                  destino.titulo,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: esActivo ? FontWeight.w500 : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          child: _contenido(tokens),
         ),
       ),
     );
   }
+
+  Widget _contenido(TokensMaat tokens) => Row(
+    spacing: 8,
+    children: [
+      // La marca de 2px al borde izquierdo dice cuál está activo.
+      Container(
+        width: MedidasMaat.marca,
+        color: esActivo ? tokens.accion : null,
+      ),
+      Icon(destino.icono, size: MedidasMaat.iconoBarra),
+      // Un título largo se corta con «…» en vez de desbordar.
+      Expanded(
+        child: Text(
+          destino.titulo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: esActivo ? FontWeight.w500 : FontWeight.w400,
+          ),
+        ),
+      ),
+    ],
+  );
 }
