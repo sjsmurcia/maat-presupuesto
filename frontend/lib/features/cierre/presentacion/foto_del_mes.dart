@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/avisos/motivos.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
@@ -13,14 +14,6 @@ const _relleno = EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral);
 const _rellenoDelTitulo = EdgeInsets.only(top: 14, bottom: 8);
 const _separacion = 8.0;
 const _estiloTitulo = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
-
-/// Por qué un monto se quedó en su genérico (D12, D45, D82 y D102).
-const Map<String, String> _motivos = {
-  'SIN_REGLA': 'No tiene regla.',
-  'NO_ALCANZA_PARA_LOS_FIJOS':
-      'El monto del mes no alcanza para los fijos de su regla.',
-  'BASE_SIN_VALORES': 'La base de su regla no tiene valores este mes.',
-};
 
 /// La foto del mes elegido. La del abierto es la vista previa, que no se
 /// guarda; la de un cerrado es la guardada y solo se lee (D21).
@@ -114,7 +107,7 @@ class _Titulo extends StatelessWidget {
 }
 
 String _explicar(AvisoDelCierre aviso) =>
-    '${_motivos[aviso.motivo] ?? aviso.motivo} Lo real '
+    '${motivoEnPalabras(aviso.motivo)} Lo real '
     '(L ${formatearMonto(aviso.real)}) y lo presupuestado '
     '(L ${formatearMonto(aviso.presupuesto)}) quedan centralizados en el '
     'genérico, y los explica su dueño.';
