@@ -1,4 +1,7 @@
-"""Los ajustes del presupuesto aprobado: registrarlos, revisarlos y anularlos (32 y 111 a 117)."""
+"""Los ajustes del presupuesto aprobado: registrarlos, revisarlos, anularlos y su vigente.
+
+Decisiones 32 y 111 a 118.
+"""
 
 import uuid
 from typing import Any
@@ -474,3 +477,98 @@ def test_anular_ajuste_que_dejaria_una_linea_en_negativo_da_422(
     # Assert
     assert respuesta.status_code == 422
     assert "quedaría en negativo en el mes 3" in respuesta.json()["mensaje"]
+
+
+NUBE = uuid.UUID("00000000-0000-0000-0000-0000000000e4")  # 5204 compartido de TI: 2000 al mes
+PRESUPUESTO = f"/api/empresas/{EMPRESA_C}/ejercicios/2027/presupuesto"
+CIERRE_DE_MARZO = f"/api/empresas/{EMPRESA_C}/ejercicios/2027/meses/3/cierre"
+
+
+def _linea_de_la_vista(cliente: TestClient, linea: uuid.UUID) -> dict[str, Any]:
+    respuesta = cliente.get(PRESUPUESTO, headers=encabezado_de(ANALISTA))
+    assert respuesta.status_code == 200, respuesta.json()
+    return next(fila for fila in respuesta.json()["lineas"] if fila["id"] == str(linea))
+
+
+def _filas_de_marzo(cliente: TestClient) -> set[tuple[str | None, ...]]:
+    """La foto suma sus filas iguales: ninguna se repite."""
+    respuesta = cliente.get(CIERRE_DE_MARZO, headers=encabezado_de(ANALISTA))
+    assert respuesta.status_code == 200, respuesta.json()
+    return {
+        (fila["cuenta"], fila["area_id"], fila["centro"], fila["destino"], fila["presupuesto"])
+        for fila in respuesta.json()["filas"]
+    }
+
+
+def _sembrar_la_nube(motor: Engine) -> None:
+    """Una línea de gasto compartido en el genérico CC-1920, que no tiene regla."""
+    sentencias = (
+        "INSERT INTO centros (empresa_id, codigo, nombre, tipo, area_id)"
+        " VALUES (:c, 'CC-1920', 'Nube', 'GENERICO', :ti)",
+        "INSERT INTO lineas (id, empresa_id, ejercicio_id, cuenta, descripcion, area_id, generico)"
+        " SELECT :nube, :c, id, '5204', 'Nube', :ti, 'CC-1920'"
+        " FROM ejercicios WHERE empresa_id = :c",
+        "INSERT INTO montos (linea_id, mes, empresa_id, monto)"
+        " SELECT :nube, mes, :c, 2000 FROM generate_series(1, 12) AS mes",
+    )
+    for sentencia in sentencias:
+        ejecutar_sql(motor, sentencia, c=EMPRESA_C, ti=TI, nube=NUBE)
+
+
+def test_ver_presupuesto_cada_linea_trae_su_original_sus_ajustes_aprobados_y_su_vigente(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange
+    ajuste_id = aprobado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    servidores = _linea_de_la_vista(con_el_presupuesto, SERVIDORES)
+    # Assert: el original no cambia y el vigente le suma lo aprobado (decisión 118)
+    assert (servidores["montos"], servidores["total"]) == (["1000.00"] * 12, "12000.00")
+    assert servidores["ajustes"] == [
+        {
+            "ajuste_id": ajuste_id, "tipo": "TRASLADO", "motivo": "Más servidores para el cierre",
+            "mes": 3, "monto": "-300.00",
+        },
+    ]
+    vigente = servidores["vigente"]
+    assert (vigente["montos"], vigente["total"]) == (
+        ["1000.00"] * 2 + ["700.00"] + ["1000.00"] * 9, "11700.00",
+    )
+
+
+def test_ver_presupuesto_un_ajuste_pendiente_no_sale_ni_cambia_el_vigente(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange: solo el aprobado cambia el vigente (decisión 116)
+    registrado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    correo = _linea_de_la_vista(con_el_presupuesto, CORREO)
+    # Assert
+    assert (correo["ajustes"], correo["vigente"]["montos"]) == ([], ["500.00"] * 12)
+
+
+def test_ver_cierre_del_mes_abierto_calcula_lo_directo_con_el_vigente(
+    con_el_presupuesto: TestClient,
+) -> None:
+    # Arrange
+    aprobado(con_el_presupuesto, "TRASLADO", *TRASLADO_A_VENTAS)
+    # Act
+    filas = _filas_de_marzo(con_el_presupuesto)
+    # Assert: el mes abierto se calcula con el vigente (decisión 118)
+    assert filas == {
+        ("4101", str(VENTAS), None, "DIRECTO", "8000.00"),
+        ("5204", str(TI), None, "DIRECTO", "700.00"),
+        ("5204", str(VENTAS), None, "DIRECTO", "800.00"),
+    }
+
+
+def test_ver_cierre_del_mes_abierto_reparte_lo_compartido_con_el_vigente(
+    con_el_presupuesto: TestClient, motor: Engine,
+) -> None:
+    # Arrange: sin regla, el genérico se queda con lo suyo (decisión 12)
+    _sembrar_la_nube(motor)
+    aprobado(con_el_presupuesto, "AUMENTO", (NUBE, 3, "250.00"))
+    # Act
+    filas = _filas_de_marzo(con_el_presupuesto)
+    # Assert: el reparto de un gasto compartido usa el vigente (decisión 118)
+    assert ("5204", str(TI), "CC-1920", "CENTRALIZADO", "2250.00") in filas
