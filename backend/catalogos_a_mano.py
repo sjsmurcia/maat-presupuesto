@@ -1,4 +1,4 @@
-"""Los catálogos a mano después del archivo: agregar y renombrar (decisión 39)."""
+"""Las áreas y los centros a mano después del archivo: agregar y renombrar (decisión 39)."""
 
 import uuid
 from collections.abc import Mapping, Sequence
@@ -10,13 +10,21 @@ from sqlalchemy import select
 
 from backend.areas import area_a_json
 from backend.catalogos_por_archivo import CatalogoEditar, areas_de, areas_del_catalogo
-from backend.db.modelos import Area
+from backend.centros import centro_a_json
+from backend.centros_por_archivo import centros_del_catalogo
+from backend.db.modelos import Area, Centro
 from backend.errores import ErrorDeLaApi
-from presupuesto.catalogos import FilaDeArea, buscar_errores_de_areas
+from presupuesto.catalogos import (
+    FilaDeArea,
+    FilaDeCentro,
+    buscar_errores_de_areas,
+    buscar_errores_de_centros,
+)
 from presupuesto.real import ErrorDeFila
 
 Codigo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 Nombre = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Tipo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)]
 
 rutas_de_los_catalogos_a_mano = APIRouter(prefix="/empresas/{empresa_id}")
 rutas = rutas_de_los_catalogos_a_mano
@@ -26,6 +34,14 @@ class AreaNueva(BaseModel):
     codigo: Codigo
     nombre: Nombre
     area_superior_id: uuid.UUID | None = None
+
+
+class CentroNuevo(BaseModel):
+    codigo: Codigo
+    nombre: Nombre
+    codigo_superior: Codigo | None = None
+    tipo: Tipo
+    area_id: uuid.UUID
 
 
 class NombreNuevo(BaseModel):
@@ -71,6 +87,39 @@ def renombrar_area(
     area.nombre = datos.nombre
     sesion.flush()
     return area_a_json(area)
+
+
+@rutas.post("/centros", status_code=201)
+def agregar_centro(
+    empresa_id: uuid.UUID, datos: CentroNuevo, sesion: CatalogoEditar
+) -> dict[str, Any]:
+    """Pasa por las mismas reglas que una fila de la plantilla."""
+    codigos = {area.id: area.codigo for area in areas_de(sesion, empresa_id)}
+    del_area = _codigo_del_area(codigos, datos.area_id)
+    fila = FilaDeCentro(1, datos.codigo, datos.nombre, datos.codigo_superior, datos.tipo, del_area)
+    existentes = centros_del_catalogo(sesion, empresa_id)
+    areas = areas_del_catalogo(sesion, empresa_id)
+    _exigir_sin_errores(buscar_errores_de_centros([fila], existentes, areas))
+    centro = Centro(
+        empresa_id=empresa_id, codigo=datos.codigo, nombre=datos.nombre,
+        codigo_superior=datos.codigo_superior, tipo=datos.tipo, area_id=datos.area_id, activo=True,
+    )
+    sesion.add(centro)
+    sesion.flush()
+    return centro_a_json(centro)
+
+
+@rutas.patch("/centros/{codigo}")
+def renombrar_centro(
+    empresa_id: uuid.UUID, codigo: str, datos: NombreNuevo, sesion: CatalogoEditar
+) -> dict[str, Any]:
+    """El código no cambia: con él lo amarran lo real, las reglas y las líneas (decisión 70)."""
+    centro = sesion.get(Centro, (empresa_id, codigo))
+    if centro is None:
+        raise ErrorDeLaApi(404, f"No existe el centro {codigo}")
+    centro.nombre = datos.nombre
+    sesion.flush()
+    return centro_a_json(centro)
 
 
 def _codigo_del_area(

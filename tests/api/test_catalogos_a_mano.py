@@ -1,4 +1,4 @@
-"""Las áreas a mano: agregar y renombrar, sin borrar (decisiones 39, 49 y 120)."""
+"""Las áreas y los centros a mano: agregar y renombrar, sin borrar (decisiones 39, 49 y 120)."""
 
 import uuid
 from collections.abc import Iterator
@@ -26,12 +26,18 @@ RUTA_C = f"/api/empresas/{EMPRESA_C}"
 
 @pytest.fixture
 def con_catalogo(cliente: TestClient, motor: Engine) -> Iterator[TestClient]:
-    """La empresa C con Administración y su sub-área Nómina."""
+    """La empresa C con Administración, su sub-área Nómina y el centro CC-1600."""
     ejecutar_sql(
         motor,
         "INSERT INTO areas (id, empresa_id, codigo, nombre, area_superior_id) VALUES"
         " (:adm, :c, 'ADM', 'Administración', NULL), (:nom, :c, 'NOM', 'Nómina', :adm)",
         adm=ADMINISTRACION, nom=NOMINA, c=EMPRESA_C,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO centros (empresa_id, codigo, nombre, tipo, area_id)"
+        " VALUES (:c, 'CC-1600', 'Administración', 'ESPECIFICO', :adm)",
+        c=EMPRESA_C, adm=ADMINISTRACION,
     )
     yield cliente
 
@@ -116,11 +122,90 @@ def test_renombrar_area_de_otra_empresa_devuelve_404(con_catalogo: TestClient) -
     assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
 
 
+def test_agregar_centro_lo_guarda_activo_con_su_tipo_su_area_y_su_superior(
+    con_catalogo: TestClient,
+) -> None:
+    # Act
+    cuerpo = {
+        "codigo": "CC-1610", "nombre": "Nómina", "codigo_superior": "CC-1600",
+        "tipo": "ESPECIFICO", "area_id": str(NOMINA),
+    }
+    respuesta = _enviar(con_catalogo, "POST", f"{RUTA_C}/centros", cuerpo)
+    # Assert
+    assert respuesta.status_code == 201
+    assert respuesta.json() == {**cuerpo, "activo": True}
+
+
+@pytest.mark.parametrize(
+    ("cambios", "subcadena"),
+    [
+        ({"codigo": "CC-1600"}, "CC-1600 ya existe"),
+        ({"tipo": "COSTO"}, "tipo «COSTO» no existe"),
+        ({"codigo_superior": "CC-9999"}, "superior CC-9999 no existe"),
+        ({"area_id": str(AREA_D)}, f"El área {AREA_D} no es de esta empresa"),
+    ],
+)
+def test_agregar_centro_que_no_puede_entrar_devuelve_422(
+    con_catalogo: TestClient, cambios: dict[str, str], subcadena: str
+) -> None:
+    # Act
+    cuerpo = {"codigo": "CC-1610", "nombre": "Nómina", "tipo": "ESPECIFICO",
+              "area_id": str(NOMINA), **cambios}
+    respuesta = _enviar(con_catalogo, "POST", f"{RUTA_C}/centros", cuerpo)
+    # Assert
+    assert respuesta.status_code == 422
+    assert subcadena in respuesta.json()["mensaje"]
+
+
+@pytest.mark.parametrize(
+    ("cambios", "mensaje"),
+    [
+        ({"area_id": str(NOMINA)}, "El área NOM está inactiva"),
+        ({"codigo_superior": "CC-1600"}, "El centro superior CC-1600 está inactivo"),
+    ],
+)
+def test_agregar_centro_en_lo_inactivo_devuelve_422(
+    con_catalogo: TestClient, motor: Engine, cambios: dict[str, str], mensaje: str
+) -> None:
+    # Arrange: Nómina y CC-1600 quedan inactivos
+    ejecutar_sql(motor, "UPDATE areas SET activa = false WHERE id = :nom", nom=NOMINA)
+    ejecutar_sql(motor, "UPDATE centros SET activo = false WHERE empresa_id = :c", c=EMPRESA_C)
+    # Act
+    cuerpo = {"codigo": "CC-1610", "nombre": "Nómina", "tipo": "ESPECIFICO",
+              "area_id": str(ADMINISTRACION), **cambios}
+    respuesta = _enviar(con_catalogo, "POST", f"{RUTA_C}/centros", cuerpo)
+    # Assert: lo inactivo no recibe nada nuevo (decisión 120)
+    assert (respuesta.status_code, respuesta.json()) == (422, {"mensaje": mensaje})
+
+
+def test_renombrar_centro_cambia_el_nombre_y_nada_mas(con_catalogo: TestClient) -> None:
+    # Act
+    ruta = f"{RUTA_C}/centros/CC-1600"
+    respuesta = _enviar(con_catalogo, "PATCH", ruta, {"nombre": "Gerencia administrativa"})
+    # Assert
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {
+        "codigo": "CC-1600", "nombre": "Gerencia administrativa", "codigo_superior": None,
+        "tipo": "ESPECIFICO", "area_id": str(ADMINISTRACION), "activo": True,
+    }
+
+
+def test_renombrar_centro_que_no_existe_devuelve_404(con_catalogo: TestClient) -> None:
+    # Act
+    respuesta = _enviar(con_catalogo, "PATCH", f"{RUTA_C}/centros/CC-9999", {"nombre": "Otro"})
+    # Assert
+    mensaje = "No existe el centro CC-9999"
+    assert (respuesta.status_code, respuesta.json()) == (404, {"mensaje": mensaje})
+
+
 @pytest.mark.parametrize(
     ("metodo", "ruta", "cuerpo"),
     [
         ("POST", "areas", {"codigo": "SOP", "nombre": "Soporte"}),
         ("PATCH", f"areas/{AREA_D}", {"nombre": "Tecnología"}),
+        ("POST", "centros", {"codigo": "CC-1", "nombre": "TI", "tipo": "CEBE",
+                             "area_id": str(AREA_D)}),
+        ("PATCH", "centros/CC-1", {"nombre": "TI"}),
     ],
 )
 def test_editar_el_catalogo_sin_catalogo_editar_devuelve_403(
