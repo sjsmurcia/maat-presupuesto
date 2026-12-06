@@ -114,10 +114,12 @@ _Bloque _conDiciembre(
   'total': anio,
 };
 
+const _motivoDelTraslado = 'Una plaza temporal de TI se cubre con la nube';
+
 Map<String, Object?> _movimientoDelTraslado(String monto) => {
   'ajuste_id': 'aj-1',
   'tipo': 'TRASLADO',
-  'motivo': 'Una plaza temporal de TI se cubre con la nube',
+  'motivo': _motivoDelTraslado,
   'mes': 12,
   'monto': monto,
 };
@@ -159,6 +161,7 @@ Map<String, Object?> _aJson(_Linea linea) {
 final ejemplosPresupuesto = <String, Object?>{
   '$_ejercicio/lineas': [for (final linea in _deLaSemilla) _aJson(linea)],
   '$_ejercicio/presupuesto': _vista,
+  '$_ejercicio/ajustes': _ajustes,
   '/empresas/$idEmpresaDemo/areas': [
     for (final (id, codigo, nombre, superior) in [
       (_adm, 'ADM', 'Administración', null),
@@ -233,3 +236,67 @@ final _vista = <String, Object?>{
     'responsables': 4,
   },
 };
+
+const _analista = 'analista@ejemplo.edu';
+const _segundoAnalista = 'segundo.analista@ejemplo.edu';
+
+Map<String, Object?> _movimiento(String lineaId, int mes, String monto) => {
+  'linea_id': lineaId,
+  'mes': mes,
+  'monto': monto,
+  'linea_nueva': null,
+};
+
+/// Uno de cada estado, como los manda `GET …/ajustes`: el traslado aprobado
+/// por el segundo analista (cuatro ojos, D116), una rebaja que rechazó con
+/// su motivo y un aumento que espera su aprobación.
+final List<Map<String, Object?>> _ajustes = [
+  {
+    'id': 'aj-1',
+    'tipo': 'TRASLADO',
+    'estado': 'APROBADO',
+    'motivo': _motivoDelTraslado,
+    'anula_id': null,
+    'registrado_por': _analista,
+    'registrado_en': '2026-10-05T15:30:00+00:00',
+    'aprobado_por': _segundoAnalista,
+    'aprobado_en': '2026-10-06T14:10:00+00:00',
+    'rechazado_por': null,
+    'rechazado_en': null,
+    'motivo_del_rechazo': null,
+    'movimientos': [
+      _movimiento('lin-4', 12, '-10000.00'),
+      _movimiento('lin-8', 12, '10000.00'),
+    ],
+  },
+  {
+    'id': 'aj-2',
+    'tipo': 'REBAJA',
+    'estado': 'RECHAZADO',
+    'motivo': 'Se renegocia el contrato de vigilancia',
+    'anula_id': null,
+    'registrado_por': _analista,
+    'registrado_en': '2026-10-08T15:00:00+00:00',
+    'aprobado_por': null,
+    'aprobado_en': null,
+    'rechazado_por': _segundoAnalista,
+    'rechazado_en': '2026-10-09T17:45:00+00:00',
+    'motivo_del_rechazo': 'El contrato nuevo todavía no está firmado',
+    'movimientos': [_movimiento('lin-6', 11, '-2000.00')],
+  },
+  {
+    'id': 'aj-3',
+    'tipo': 'AUMENTO',
+    'estado': 'PENDIENTE',
+    'motivo': 'La tarifa de energía sube desde octubre',
+    'anula_id': null,
+    'registrado_por': _analista,
+    'registrado_en': '2026-10-12T16:00:00+00:00',
+    'aprobado_por': null,
+    'aprobado_en': null,
+    'rechazado_por': null,
+    'rechazado_en': null,
+    'motivo_del_rechazo': null,
+    'movimientos': [_movimiento('lin-5', 10, '4000.00')],
+  },
+];
