@@ -3,6 +3,7 @@ import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/reglas/datos/leer_lista.dart';
 import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
+import 'package:maat_presupuesto/features/reglas/datos/version_nueva.dart';
 
 final reglasApiProvider = Provider<ReglasApi>(
   (ref) => ReglasApi(ref.watch(clienteHttpProvider)),
@@ -26,5 +27,18 @@ class ReglasApi {
   ) async {
     final json = await _cliente.obtener(rutaDeLasReglas(empresaId, anio));
     return leerLista(json, VersionDeRegla.desdeJson);
+  }
+
+  /// Una versión nueva desde un mes abierto (D79). La API la revisa con
+  /// `validar_regla`, y un rechazo sube con su mensaje.
+  Future<void> crearVersion(
+    String empresaId,
+    int anio,
+    VersionNueva version,
+  ) async {
+    await _cliente.enviar(
+      rutaDeLasReglas(empresaId, anio),
+      cuerpo: version.aJson(),
+    );
   }
 }
