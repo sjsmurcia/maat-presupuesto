@@ -6,6 +6,7 @@ import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
 import 'package:maat_presupuesto/features/centros/datos/ejemplos_centros.dart';
 import 'package:maat_presupuesto/features/cierre/datos/ejemplos_cierre.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
 import 'package:maat_presupuesto/features/real/datos/ejemplos_real.dart';
 import 'package:maat_presupuesto/features/reglas/datos/ejemplos_reglas.dart';
 import 'package:maat_presupuesto/features/tablero/datos/ejemplos_tablero.dart';
@@ -25,12 +26,14 @@ final clienteHttpProvider = Provider<ClienteHttp>(
 );
 
 /// Los ejemplos de todas las funcionalidades. Cada una llena el suyo, así
-/// que una pantalla nueva no toca esta lista.
-const List<Map<String, Object?>> _ejemplos = [
+/// que una pantalla nueva no toca esta lista. Es `final` porque los del
+/// presupuesto arman sus 12 meses con una función.
+final List<Map<String, Object?>> _ejemplos = [
   ejemplosAcceso,
   ejemplosCuentas,
   ejemplosCentros,
   ejemplosReglas,
+  ejemplosPresupuesto,
   ejemplosReal,
   ejemplosCierre,
   ejemplosTablero,
