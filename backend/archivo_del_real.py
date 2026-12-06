@@ -163,6 +163,7 @@ def texto_de(
     celdas: Celdas, columna: str, obligatorio: bool = False,
     textos: Mapping[str, tuple[str, int]] = TEXTOS,
 ) -> str:
+    """El texto de la columna; `textos` dice cómo se nombra en el mensaje y su largo en la base."""
     nombre, largo = textos[columna]
     texto = texto_de_la_celda(celdas.get(columna))
     if obligatorio and not texto:
