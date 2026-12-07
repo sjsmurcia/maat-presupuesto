@@ -78,6 +78,10 @@ class UsuariosApi {
   Future<void> inactivar(String empresaId, String usuarioId) =>
       _cliente.enviar('/empresas/$empresaId/usuarios/$usuarioId/inactivar');
 
+  /// Vuelve a dar el acceso inactivo, con el rol y las áreas que tenía.
+  Future<void> reactivar(String empresaId, String usuarioId) =>
+      _cliente.enviar('/empresas/$empresaId/usuarios/$usuarioId/reactivar');
+
   Future<List<Map<String, Object?>>> _listar(String ruta) async {
     final respuesta = await _cliente.obtener(ruta);
     return (respuesta! as List<Object?>).cast<Map<String, Object?>>();

@@ -50,18 +50,21 @@ void main() {
     );
   });
 
-  test('cada usuario de la demo se puede inactivar sin la API', () async {
+  test('cada usuario de la demo se puede inactivar y reactivar sin la '
+      'API', () async {
     // Arrange
     final cliente = ClienteHttpFalso(ejemplosUsuarios);
     final api = UsuariosApi(cliente);
 
     // Act
     for (final json in usuariosDeEjemplo) {
-      await api.inactivar(idEmpresaDemo, json['id']! as String);
+      final id = json['id']! as String;
+      await api.inactivar(idEmpresaDemo, id);
+      await api.reactivar(idEmpresaDemo, id);
     }
 
     // Assert
-    expect(cliente.enviados, hasLength(usuariosDeEjemplo.length));
+    expect(cliente.enviados, hasLength(2 * usuariosDeEjemplo.length));
   });
 
   test(

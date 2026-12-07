@@ -223,6 +223,24 @@ void main() {
     );
   });
 
+  test('reactivar manda un POST a la ruta de reactivar del usuario', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({
+      '$_empresa/usuarios/u-1/reactivar': null,
+    });
+    final api = UsuariosApi(cliente);
+
+    // Act
+    await api.reactivar('emp-1', 'u-1');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(
+      (enviado.metodo, enviado.ruta, enviado.cuerpo),
+      ('POST', '$_empresa/usuarios/u-1/reactivar', null),
+    );
+  });
+
   test('cambiarRolYAreas con un 422 sube el mensaje de la API', () async {
     // Arrange
     const mensaje = 'El rol Responsable es por áreas: elige al menos un área';
