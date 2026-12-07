@@ -105,6 +105,48 @@ void main() {
     expect(contenedor.read(sesionProvider), isNull);
   });
 
+  test(
+    'elegirEmpresa deja el id de la empresa en la memoria de la pestaña',
+    () {
+      // Arrange
+      final contenedor = ProviderContainer.test();
+      contenedor
+          .read(sesionProvider.notifier)
+          .iniciar(token: 'tk-1', correo: 'analista@ejemplo.edu');
+
+      // Act
+      contenedor.read(sesionProvider.notifier).elegirEmpresa(_universidad);
+
+      // Assert
+      expect(contenedor.read(memoriaDeLaPestanaProvider).leerEmpresa(), 'e1');
+    },
+  );
+
+  test('elegirEmpresa sin sesión no deja nada en la memoria de la pestaña', () {
+    // Arrange
+    final contenedor = ProviderContainer.test();
+
+    // Act
+    contenedor.read(sesionProvider.notifier).elegirEmpresa(_universidad);
+
+    // Assert
+    expect(contenedor.read(memoriaDeLaPestanaProvider).leerEmpresa(), isNull);
+  });
+
+  test('cerrar hace que la pestaña olvide la empresa', () {
+    // Arrange
+    final contenedor = ProviderContainer.test();
+    contenedor.read(sesionProvider.notifier)
+      ..iniciar(token: 'tk-1', correo: 'analista@ejemplo.edu')
+      ..elegirEmpresa(_universidad);
+
+    // Act
+    contenedor.read(sesionProvider.notifier).cerrar();
+
+    // Assert
+    expect(contenedor.read(memoriaDeLaPestanaProvider).leerEmpresa(), isNull);
+  });
+
   test('empresaElegidaProvider es null hasta que se elige la empresa', () {
     // Arrange
     final contenedor = ProviderContainer.test();

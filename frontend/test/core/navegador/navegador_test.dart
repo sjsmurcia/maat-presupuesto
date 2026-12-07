@@ -12,6 +12,27 @@ void main() {
     expect(resultado, 'tk-nuevo');
   });
 
+  test('la memoria de la pestaña devuelve la empresa que se guardó', () {
+    // Arrange
+    final memoria = crearMemoriaDeLaPestana()..guardarEmpresa('emp-demo');
+
+    // Act
+    final empresa = memoria.leerEmpresa();
+
+    // Assert
+    expect(empresa, 'emp-demo');
+  });
+
+  test('guardar null hace que la pestaña olvide la empresa', () {
+    // Arrange y Act
+    final memoria = crearMemoriaDeLaPestana()
+      ..guardarEmpresa('emp-demo')
+      ..guardarEmpresa(null);
+
+    // Assert
+    expect(memoria.leerEmpresa(), isNull);
+  });
+
   test(
     'en el navegador, dos tareas en turno no se cruzan: la segunda espera a '
     'la primera',
