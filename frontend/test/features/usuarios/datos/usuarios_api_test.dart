@@ -1,0 +1,241 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/usuario_nuevo.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/usuarios_api.dart';
+
+const _empresa = '/empresas/emp-1';
+
+/// Un usuario como lo manda `GET /empresas/{e}/usuarios`.
+Map<String, Object?> _usuario({List<String>? areas, bool activo = true}) => {
+  'id': 'u-1',
+  'email': 'responsable@ejemplo.edu',
+  'rol': {'id': 'r-2', 'codigo': 'responsable', 'nombre': 'Responsable'},
+  'areas': areas,
+  'activo': activo,
+};
+
+const _nuevo = UsuarioNuevo(
+  email: 'nueva@ejemplo.edu',
+  password: 'dieciseis-letras',
+  rolId: 'r-2',
+  areas: ['a-1'],
+);
+
+void main() {
+  test(
+    'listarUsuarios lee el correo, el rol y si su acceso está activo',
+    () async {
+      // Arrange
+      final api = UsuariosApi(
+        ClienteHttpFalso({
+          '$_empresa/usuarios': [_usuario(activo: false)],
+        }),
+      );
+
+      // Act
+      final [usuario] = await api.listarUsuarios('emp-1');
+
+      // Assert
+      expect(
+        (usuario.id, usuario.email, usuario.rolId, usuario.rol, usuario.activo),
+        ('u-1', 'responsable@ejemplo.edu', 'r-2', 'Responsable', false),
+      );
+    },
+  );
+
+  for (final (caso, areas) in [
+    ('con áreas las trae', ['a-1', 'a-2']),
+    ('sin áreas las deja en null: ve todas', null),
+  ]) {
+    test('listarUsuarios $caso', () async {
+      // Arrange
+      final api = UsuariosApi(
+        ClienteHttpFalso({
+          '$_empresa/usuarios': [_usuario(areas: areas)],
+        }),
+      );
+
+      // Act
+      final [usuario] = await api.listarUsuarios('emp-1');
+
+      // Assert
+      expect(usuario.areas, areas);
+    });
+  }
+
+  test(
+    'listarRoles lee si es del sistema, si es por áreas y sus permisos',
+    () async {
+      // Arrange
+      final api = UsuariosApi(
+        ClienteHttpFalso({
+          '$_empresa/roles': [
+            {
+              'id': 'r-2',
+              'codigo': 'responsable',
+              'nombre': 'Responsable de área',
+              'es_sistema': true,
+              'por_areas': true,
+              'permisos': ['presupuesto.ver', 'tablero.ver'],
+            },
+          ],
+        }),
+      );
+
+      // Act
+      final [rol] = await api.listarRoles('emp-1');
+
+      // Assert
+      expect(
+        (rol.id, rol.codigo, rol.nombre, rol.esSistema, rol.porAreas),
+        ('r-2', 'responsable', 'Responsable de área', true, true),
+      );
+      expect(rol.permisos, {'presupuesto.ver', 'tablero.ver'});
+    },
+  );
+
+  test('listarAreas lee el id, el código y el nombre de cada área', () async {
+    // Arrange
+    final api = UsuariosApi(
+      ClienteHttpFalso({
+        '$_empresa/areas': [
+          {
+            'id': 'a-1',
+            'codigo': 'TI',
+            'nombre': 'Tecnología',
+            'area_superior_id': null,
+            'activa': true,
+          },
+        ],
+      }),
+    );
+
+    // Act
+    final [area] = await api.listarAreas('emp-1');
+
+    // Assert
+    expect((area.id, area.codigo, area.nombre), ('a-1', 'TI', 'Tecnología'));
+  });
+
+  test('cambiarRolYAreas manda el rol y las áreas por PATCH', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_empresa/usuarios/u-1': null});
+    final api = UsuariosApi(cliente);
+
+    // Act
+    await api.cambiarRolYAreas('emp-1', 'u-1', rolId: 'r-2', areas: ['a-1']);
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect((enviado.metodo, enviado.ruta), ('PATCH', '$_empresa/usuarios/u-1'));
+    expect(enviado.cuerpo, {
+      'rol_id': 'r-2',
+      'areas': ['a-1'],
+    });
+  });
+
+  test('listarPermisos lee el código y el nombre de cada permiso', () async {
+    // Arrange
+    final api = UsuariosApi(
+      ClienteHttpFalso({
+        '$_empresa/permisos': [
+          {
+            'codigo': 'usuarios.editar',
+            'nombre': 'Administrar los usuarios y sus roles',
+          },
+        ],
+      }),
+    );
+
+    // Act
+    final [permiso] = await api.listarPermisos('emp-1');
+
+    // Assert
+    expect(
+      (permiso.codigo, permiso.nombre),
+      ('usuarios.editar', 'Administrar los usuarios y sus roles'),
+    );
+  });
+
+  test(
+    'darDeAlta manda por POST el correo, la contraseña, el rol y las áreas',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '$_empresa/usuarios': {'ya_tenia_cuenta': false},
+      });
+      final api = UsuariosApi(cliente);
+
+      // Act
+      await api.darDeAlta('emp-1', _nuevo);
+
+      // Assert
+      final enviado = cliente.enviados.single;
+      expect((enviado.metodo, enviado.ruta), ('POST', '$_empresa/usuarios'));
+      expect(enviado.cuerpo, {
+        'email': 'nueva@ejemplo.edu',
+        'password': 'dieciseis-letras',
+        'rol_id': 'r-2',
+        'areas': ['a-1'],
+      });
+    },
+  );
+
+  for (final yaTeniaCuenta in [true, false]) {
+    test(
+      'darDeAlta dice si el correo ya tenía cuenta: $yaTeniaCuenta',
+      () async {
+        // Arrange
+        final api = UsuariosApi(
+          ClienteHttpFalso({
+            '$_empresa/usuarios': {
+              ..._usuario(),
+              'ya_tenia_cuenta': yaTeniaCuenta,
+            },
+          }),
+        );
+
+        // Act
+        final alta = await api.darDeAlta('emp-1', _nuevo);
+
+        // Assert
+        expect(alta.yaTeniaCuenta, yaTeniaCuenta);
+      },
+    );
+  }
+
+  test('inactivar manda un POST a la ruta de inactivar del usuario', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({
+      '$_empresa/usuarios/u-1/inactivar': null,
+    });
+    final api = UsuariosApi(cliente);
+
+    // Act
+    await api.inactivar('emp-1', 'u-1');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(
+      (enviado.metodo, enviado.ruta, enviado.cuerpo),
+      ('POST', '$_empresa/usuarios/u-1/inactivar', null),
+    );
+  });
+
+  test('cambiarRolYAreas con un 422 sube el mensaje de la API', () async {
+    // Arrange
+    const mensaje = 'El rol Responsable es por áreas: elige al menos un área';
+    final api = UsuariosApi(
+      ClienteHttpFalso({
+        '$_empresa/usuarios/u-1': const ErrorDeApi(422, mensaje),
+      }),
+    );
+
+    // Act y Assert
+    await expectLater(
+      api.cambiarRolYAreas('emp-1', 'u-1', rolId: 'r-2', areas: []),
+      throwsA(isA<ErrorDeApi>().having((e) => e.mensaje, 'mensaje', mensaje)),
+    );
+  });
+}

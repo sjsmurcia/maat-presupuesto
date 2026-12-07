@@ -9,7 +9,7 @@ import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 
-/// Los nueve permisos del analista de presupuesto (D52).
+/// Los diez permisos del analista de presupuesto (D52 y D131).
 const permisosDelAnalista = {
   'catalogo.editar',
   'reglas.editar',
@@ -20,6 +20,7 @@ const permisosDelAnalista = {
   'real.cargar',
   'cierre.ejecutar',
   'tablero.ver',
+  'usuarios.editar',
 };
 
 /// La empresa demo con todas las áreas y todos los permisos. Un test que
@@ -27,6 +28,7 @@ const permisosDelAnalista = {
 const empresaDePrueba = EmpresaElegida(
   id: idEmpresaDemo,
   nombre: 'Empresa Demo',
+  rol: 'Analista de presupuesto',
   permisos: permisosDelAnalista,
   areas: null,
   ejercicioActual: anioDemo,
@@ -42,6 +44,7 @@ EmpresaElegida empresaCon({
 }) => EmpresaElegida(
   id: idEmpresaDemo,
   nombre: 'Empresa Demo',
+  rol: 'Analista de presupuesto',
   permisos: permisos,
   areas: null,
   ejercicioActual: anioDemo,

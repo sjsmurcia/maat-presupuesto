@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
+import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Los grupos de la barra lateral, en el orden en que aparecen.
 enum GrupoDeMenu {
   control('Control'),
   cierre('Cierre'),
-  catalogos('Catálogos');
+  catalogos('Catálogos'),
+  administracion('Administración');
 
   const GrupoDeMenu(this.titulo);
 
@@ -43,14 +45,37 @@ enum Destino {
     Symbols.call_split,
     '/reglas',
     GrupoDeMenu.catalogos,
+  ),
+  usuarios(
+    'Usuarios',
+    Symbols.manage_accounts,
+    '/usuarios',
+    GrupoDeMenu.administracion,
+    'usuarios.editar',
   );
 
-  const Destino(this.titulo, this.icono, this.ruta, this.grupo);
+  const Destino(this.titulo, this.icono, this.ruta, this.grupo, [this.permiso]);
 
   final String titulo;
   final IconData icono;
   final String ruta;
   final GrupoDeMenu grupo;
+
+  /// El permiso que pide para verse en la barra; sin permiso, lo ve
+  /// cualquiera y la pantalla dice qué le falta (D30).
+  final String? permiso;
+
+  /// Sin empresa elegida no hay permisos, así que solo se ve lo que no pide.
+  bool esVisiblePara(EmpresaElegida? empresa) => switch (permiso) {
+    null => true,
+    final permiso => empresa?.tienePermiso(permiso) ?? false,
+  };
+
+  /// Los destinos del [grupo] que ve quien trabaja en [empresa], en orden.
+  static List<Destino> visibles(GrupoDeMenu grupo, EmpresaElegida? empresa) => [
+    for (final destino in values)
+      if (destino.grupo == grupo && destino.esVisiblePara(empresa)) destino,
+  ];
 
   /// El destino que corresponde a una ruta, o null si la ruta no es de la
   /// barra lateral (el login, por ejemplo).

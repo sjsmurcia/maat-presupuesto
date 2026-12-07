@@ -47,8 +47,13 @@ void main() {
     testWidgets('la ruta ${destino.ruta} abre su pantalla con la barra', (
       tester,
     ) async {
-      // Arrange y Act
-      await tester.pumpWidget(_app(destino.ruta));
+      // Arrange y Act: con la empresa del analista, que ve todos, y en el
+      // tamaño del lienzo, porque con empresa las pantallas ya tienen datos.
+      tester.view
+        ..physicalSize = const Size(1440, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_appConEmpresa(destino.ruta));
       await tester.pumpAndSettle();
 
       // Assert: el título está en la barra y en la pantalla.
@@ -77,6 +82,28 @@ void main() {
       find.descendant(
         of: find.byType(BarraLateral),
         matching: find.text('Empresa Demo'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('la barra del cascarón muestra quién tiene la sesión y su rol', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await tester.pumpWidget(_appConEmpresa(Destino.tablero.ruta));
+    await tester.pumpAndSettle();
+
+    // Assert
+    final barra = find.byType(BarraLateral);
+    expect(
+      find.descendant(of: barra, matching: find.text('analista@ejemplo.edu')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: barra,
+        matching: find.text('Analista de presupuesto'),
       ),
       findsOneWidget,
     );

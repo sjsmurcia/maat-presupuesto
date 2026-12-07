@@ -3,10 +3,12 @@ import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 
 /// Las respuestas de ejemplo del acceso para `MP_CLIENTE=falso`, con un
 /// token ficticio. El login entra con cualquier correo y contraseña salvo
-/// `incorrecta`, y entra a la empresa demo como analista (D52).
+/// `incorrecta`, y entra a la empresa demo como analista (D52). Cambiar la
+/// contraseña siempre funciona.
 const ejemplosAcceso = <String, Object?>{
   '/auth/login': _responderLogin,
   '/auth/logout': null,
+  '/auth/password': null,
   '/empresas': [
     {
       'id': idEmpresaDemo,
@@ -22,6 +24,7 @@ const ejemplosAcceso = <String, Object?>{
         'real.cargar',
         'reglas.editar',
         'tablero.ver',
+        'usuarios.editar',
       ],
       'areas': null,
       'ejercicio_actual': anioDemo,

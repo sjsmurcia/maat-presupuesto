@@ -4,6 +4,7 @@ import 'package:maat_presupuesto/core/sesion/sesion.dart';
 const _universidad = EmpresaElegida(
   id: 'e1',
   nombre: 'Universidad Ejemplo',
+  rol: 'Analista de presupuesto',
   permisos: {'catalogo.editar', 'tablero.ver'},
   areas: null,
   ejercicioActual: 2026,

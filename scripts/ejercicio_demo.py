@@ -20,8 +20,8 @@ from backend.db.sesion import sesion_de_la_api
 from presupuesto.meses import MESES
 
 ANIO = 2026
-MESES_CERRADOS = (1, 2)
-MES_ABIERTO = 3
+MESES_CERRADOS = tuple(range(1, 10))
+MES_ABIERTO = 10  # octubre, como el lienzo y las pantallas (decisión 130)
 MESES_CON_DECIMOS = (6, 12)  # el décimo cuarto mes en junio y el aguinaldo en diciembre
 CABECERA_DEL_REAL = "comprobante,fecha,descripcion,cuenta,centro_costo,debe,haber"
 
@@ -58,22 +58,43 @@ REGLAS = (
     ("CC-1920", "5204", {}, (("100", "Usuarios de sistemas"),)),
 )
 BANCOS, PROVEEDORES = ("1101", ""), ("2101", "")
-# (descripción, (cuenta, centro) del debe, la del haber, enero a marzo): las contrapartidas son
-# de balance y la carga las ignora (decisión 62).
+# (descripción, (cuenta, centro) del debe, la del haber, enero a octubre): las contrapartidas son
+# de balance y la carga las ignora (decisión 62). La nube sube mes a mes: es el gasto compartido
+# que se dispara y que su dueño tiene que explicar.
 REAL = (
-    ("Ventas del mes", BANCOS, ("4101", "CB-0100"), ("331245.60", "344870.15", "470315.80")),
-    ("Compras de mercadería", ("6101", "CB-0100"), PROVEEDORES,
-     ("198747.36", "206922.09", "266480.50")),
-    ("Planilla de administración", ("5101", "CC-1000"), BANCOS,
-     ("184250.00", "185900.00", "183600.00")),
-    ("Planilla de contabilidad", ("5101", "CC-1100"), BANCOS, ("96000.00", "96000.00", "95400.00")),
-    ("Planilla de tecnología", ("5101", "CC-1600"), BANCOS, ("98500.00", "98500.00", "98500.00")),
-    ("Factura de energía", ("5201", "CC-1910"), PROVEEDORES, ("36418.35", "34902.10", "41679.55")),
-    ("Servicio de vigilancia", ("5202", "CC-1910"), PROVEEDORES,
-     ("28000.00", "28000.00", "28000.00")),
-    ("Alarmas del centro de datos", ("5202", "CC-1600"), PROVEEDORES, (None, None, "4600.00")),
-    ("Alquiler de las oficinas", ("5203", "CC-1910"), BANCOS, ("85000.00", "85000.00", "85000.00")),
-    ("Nube y correo", ("5204", "CC-1920"), PROVEEDORES, ("44236.80", "46118.45", "58912.30")),
+    ("Ventas del mes", BANCOS, ("4101", "CB-0100"), (
+        "331245.60", "344870.15", "470315.80", "452130.40", "468905.25",
+        "441276.90", "489310.65", "503842.10", "476519.35", "512688.70",
+    )),
+    ("Compras de mercadería", ("6101", "CB-0100"), PROVEEDORES, (
+        "198747.36", "206922.09", "266480.50", "271278.24", "281343.15",
+        "264766.14", "293586.39", "302305.26", "285911.61", "307613.22",
+    )),
+    ("Planilla de administración", ("5101", "CC-1000"), BANCOS, (
+        "184250.00", "185900.00", "183600.00", "185000.00", "186300.00",
+        "370000.00", "185000.00", "187450.00", "185000.00", "185000.00",
+    )),
+    ("Planilla de contabilidad", ("5101", "CC-1100"), BANCOS, (
+        "96000.00", "96000.00", "95400.00", "96000.00", "96000.00",
+        "192000.00", "96000.00", "96000.00", "97200.00", "96000.00",
+    )),
+    ("Planilla de tecnología", ("5101", "CC-1600"), BANCOS, (
+        "98500.00", "98500.00", "98500.00", "98500.00", "104000.00",
+        "208000.00", "110000.00", "110000.00", "110000.00", "110000.00",
+    )),
+    ("Factura de energía", ("5201", "CC-1910"), PROVEEDORES, (
+        "36418.35", "34902.10", "41679.55", "39210.45", "43875.20",
+        "47302.65", "49118.90", "46540.30", "42987.15", "40116.85",
+    )),
+    ("Servicio de vigilancia", ("5202", "CC-1910"), PROVEEDORES, ("28000.00",) * 10),
+    ("Alarmas del centro de datos", ("5202", "CC-1600"), PROVEEDORES, (
+        None, None, "4600.00", None, None, "4600.00", None, None, "4600.00", None,
+    )),
+    ("Alquiler de las oficinas", ("5203", "CC-1910"), BANCOS, ("85000.00",) * 10),
+    ("Nube y correo", ("5204", "CC-1920"), PROVEEDORES, (
+        "44236.80", "46118.45", "58912.30", "61340.75", "63925.40",
+        "66218.15", "68904.60", "70133.85", "72480.20", "74215.95",
+    )),
 )
 
 
