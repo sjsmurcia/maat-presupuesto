@@ -38,8 +38,14 @@ Future<List<LineaYMes>> _montarLado(WidgetTester tester) async {
   return avisos;
 }
 
+/// Abre la lista que muestra [lista] y elige [opcion]. Toca la lista y no
+/// su texto, porque una pista no recibe el toque.
 Future<void> _elegir(WidgetTester tester, String lista, String opcion) async {
-  await tester.tap(find.text(lista));
+  final desplegable = find.ancestor(
+    of: find.text(lista),
+    matching: find.byWidgetPredicate((widget) => widget is DropdownButton),
+  );
+  await tester.tap(desplegable);
   await tester.pumpAndSettle();
   await tester.tap(find.text(opcion).last);
   await tester.pumpAndSettle();
