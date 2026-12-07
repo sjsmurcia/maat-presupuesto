@@ -27,6 +27,9 @@ from tests.api.datos_de_prueba import (
 
 RUTA_C = f"/api/empresas/{EMPRESA_C}/usuarios"
 INICIAL = "dieciseis-letras"  # noqa: S105  el largo mínimo justo
+ULTIMO_QUE_ADMINISTRA = (
+    "Es el último que administra los usuarios de esta empresa: dale el permiso a otro antes"
+)
 
 
 def _roles(motor: Engine) -> dict[str, dict[str, str]]:
@@ -132,6 +135,49 @@ def test_cambiar_areas_quita_las_que_salen_y_agrega_las_que_entran(
     _cambiar(cliente, motor, RESPONSABLE, "responsable", [NOMINA])
     # Assert
     assert _usuario(cliente, RESPONSABLE)["areas"] == [str(NOMINA)]
+
+
+def _dejar_al_analista_como_el_ultimo_que_administra(motor: Engine) -> None:
+    ejecutar_sql(
+        motor, "UPDATE accesos SET activo = false WHERE usuario_id = :s", s=SEGUNDO_ANALISTA
+    )
+
+
+def test_cambiar_el_rol_del_ultimo_que_administra_devuelve_409_y_no_cambia_nada(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    sembrar_un_responsable_en_c(motor)
+    _dejar_al_analista_como_el_ultimo_que_administra(motor)
+    antes = _listar(cliente)
+    # Act: se pasa a sí mismo a responsable
+    respuesta = _cambiar(cliente, motor, ANALISTA, "responsable", [NOMINA])
+    # Assert: complemento de la decisión 131
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": ULTIMO_QUE_ADMINISTRA}
+    assert _listar(cliente) == antes
+
+
+def test_cambiar_al_ultimo_que_administra_a_un_rol_que_administra_lo_deja(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _dejar_al_analista_como_el_ultimo_que_administra(motor)
+    # Act
+    respuesta = _cambiar(cliente, motor, ANALISTA, "analista", [])
+    # Assert
+    assert respuesta.status_code == 200
+
+
+def test_cambiar_el_rol_propio_con_otro_que_administra_lo_cambia(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el segundo analista también administra C
+    sembrar_un_responsable_en_c(motor)
+    # Act
+    respuesta = _cambiar(cliente, motor, ANALISTA, "responsable", [NOMINA])
+    # Assert
+    assert (respuesta.status_code, respuesta.json()["rol"]["codigo"]) == (200, "responsable")
 
 
 def test_cambiar_rol_de_responsable_a_analista_le_quita_las_areas(
