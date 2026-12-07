@@ -78,6 +78,22 @@ void main() {
     expect(find.text('Elige un mes'), findsOneWidget);
   });
 
+  testWidgets('ListaDelDialogo con un valor que no está entre las opciones '
+      'lo muestra igual', (tester) async {
+    // Arrange y Act: un centro copiado que ya no recibe, por ejemplo.
+    await _montar(
+      tester,
+      ListaDelDialogo<String>(
+        valor: 'CC-1100',
+        opciones: const {'CC-1000': 'CC-1000 · Administración'},
+        alElegir: (_) {},
+      ),
+    );
+
+    // Assert
+    expect(find.text('CC-1100'), findsOneWidget);
+  });
+
   testWidgets('ListaDelDialogo al elegir una opción avisa su valor', (
     tester,
   ) async {

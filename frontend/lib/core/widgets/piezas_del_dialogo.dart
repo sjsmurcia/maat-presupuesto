@@ -84,7 +84,8 @@ InputDecoration decoracionDelDialogo(BuildContext context) {
 }
 
 /// Una lista de un diálogo, de la que se elige una opción. Mientras no hay
-/// nada elegido, muestra la [pista].
+/// nada elegido, muestra la [pista]. Un [valor] que no está entre las
+/// opciones (uno copiado que ya no se ofrece) se muestra igual.
 class ListaDelDialogo<T extends Object> extends StatelessWidget {
   const ListaDelDialogo({
     required this.valor,
@@ -105,6 +106,11 @@ class ListaDelDialogo<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final pista = this.pista;
+    final valor = this.valor;
+    final opciones = {
+      if (valor != null && !this.opciones.containsKey(valor)) valor: '$valor',
+      ...this.opciones,
+    };
     return Container(
       height: MedidasMaat.campoDialogo,
       padding: _relleno,
