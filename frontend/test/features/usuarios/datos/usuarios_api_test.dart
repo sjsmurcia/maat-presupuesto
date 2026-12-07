@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/usuario_nuevo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuarios_api.dart';
 
 const _empresa = '/empresas/emp-1';
@@ -13,6 +14,13 @@ Map<String, Object?> _usuario({List<String>? areas, bool activo = true}) => {
   'areas': areas,
   'activo': activo,
 };
+
+const _nuevo = UsuarioNuevo(
+  email: 'nueva@ejemplo.edu',
+  password: 'dieciseis-letras',
+  rolId: 'r-2',
+  areas: ['a-1'],
+);
 
 void main() {
   test(
@@ -126,6 +134,53 @@ void main() {
       'areas': ['a-1'],
     });
   });
+
+  test(
+    'darDeAlta manda por POST el correo, la contraseña, el rol y las áreas',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '$_empresa/usuarios': {'ya_tenia_cuenta': false},
+      });
+      final api = UsuariosApi(cliente);
+
+      // Act
+      await api.darDeAlta('emp-1', _nuevo);
+
+      // Assert
+      final enviado = cliente.enviados.single;
+      expect((enviado.metodo, enviado.ruta), ('POST', '$_empresa/usuarios'));
+      expect(enviado.cuerpo, {
+        'email': 'nueva@ejemplo.edu',
+        'password': 'dieciseis-letras',
+        'rol_id': 'r-2',
+        'areas': ['a-1'],
+      });
+    },
+  );
+
+  for (final yaTeniaCuenta in [true, false]) {
+    test(
+      'darDeAlta dice si el correo ya tenía cuenta: $yaTeniaCuenta',
+      () async {
+        // Arrange
+        final api = UsuariosApi(
+          ClienteHttpFalso({
+            '$_empresa/usuarios': {
+              ..._usuario(),
+              'ya_tenia_cuenta': yaTeniaCuenta,
+            },
+          }),
+        );
+
+        // Act
+        final alta = await api.darDeAlta('emp-1', _nuevo);
+
+        // Assert
+        expect(alta.yaTeniaCuenta, yaTeniaCuenta);
+      },
+    );
+  }
 
   test('cambiarRolYAreas con un 422 sube el mensaje de la API', () async {
     // Arrange
