@@ -12,8 +12,6 @@ import 'package:maat_presupuesto/features/usuarios/datos/permiso.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
-const _separacion = 12.0;
-const _anchoDelCodigo = 160.0;
 const _notaDelCodigo = 'El código no cambia después de crear el rol.';
 
 /// El mismo texto que la fila de la pantalla Roles: no es un permiso, pero
@@ -96,7 +94,14 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   Widget build(BuildContext context) => MarcoDelDialogo(
     children: [
       Text(_esNuevo ? 'Nuevo rol' : 'Editar rol', style: _estiloTitulo),
-      _nombres(),
+      // El código ya no cambia después de crear el rol (MP-1, comentario
+      // 10381).
+      CodigoYNombreDelDialogo(
+        codigo: _codigo,
+        nombre: _nombre,
+        esEditableElCodigo: _esNuevo,
+        alCambiar: () => setState(() {}),
+      ),
       if (_esNuevo)
         Text(
           _notaDelCodigo,
@@ -109,20 +114,6 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
         verbo: _esNuevo ? 'Crear el rol' : 'Guardar el rol',
         alConfirmar: _guardar(),
       ),
-    ],
-  );
-
-  /// El código se escribe en uno nuevo; después se ve, pero ya no cambia
-  /// (MP-1, comentario 10381).
-  Widget _nombres() => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: _separacion,
-    children: [
-      SizedBox(
-        width: _anchoDelCodigo,
-        child: _texto('Código', _codigo, esEditable: _esNuevo),
-      ),
-      Expanded(child: _texto('Nombre', _nombre)),
     ],
   );
 
@@ -144,21 +135,6 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
       alMarcar: (marcada) => setState(() => _esPorAreas = marcada),
     ),
   ];
-
-  CampoDelDialogo _texto(
-    String rotulo,
-    TextEditingController controlador, {
-    bool esEditable = true,
-  }) => CampoDelDialogo(
-    rotulo: rotulo,
-    child: TextField(
-      controller: controlador,
-      enabled: esEditable,
-      style: TipografiaMaat.celda,
-      decoration: decoracionDelDialogo(context),
-      onChanged: (_) => setState(() {}),
-    ),
-  );
 
   VoidCallback? _guardar() {
     final codigo = _codigo.text.trim();

@@ -12,8 +12,6 @@ import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/datos_del_centro.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
-const _separacion = 12.0;
-const _anchoDelCodigo = 160.0;
 const _notaDelTipo =
     'El tipo decide qué pasa con el real que cae aquí: se queda, se reparte '
     'con una regla o se queda centralizado por política.';
@@ -113,7 +111,13 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
     children: [
       Text(_esNuevo ? 'Nuevo centro' : 'Editar centro', style: _estiloTitulo),
       _nota(_notaDelTipo),
-      _nombres(),
+      // El código ya no cambia después de crear el centro (D125).
+      CodigoYNombreDelDialogo(
+        codigo: _codigo,
+        nombre: _nombre,
+        esEditableElCodigo: _esNuevo,
+        alCambiar: () => setState(() {}),
+      ),
       CampoDelDialogo(
         rotulo: 'Centro superior',
         child: ListaDelDialogo(
@@ -129,20 +133,6 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
         verbo: _esNuevo ? 'Agregar el centro' : 'Guardar centro',
         alConfirmar: _guardar(),
       ),
-    ],
-  );
-
-  /// El código se escribe en uno nuevo; después se ve, pero ya no cambia
-  /// (D125).
-  Widget _nombres() => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: _separacion,
-    children: [
-      SizedBox(
-        width: _anchoDelCodigo,
-        child: _texto('Código', _codigo, esEditable: _esNuevo),
-      ),
-      Expanded(child: _texto('Nombre', _nombre)),
     ],
   );
 
@@ -170,21 +160,6 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   Text _nota(String texto) => Text(
     texto,
     style: TipografiaMaat.nota.copyWith(color: context.tokens.tenue),
-  );
-
-  CampoDelDialogo _texto(
-    String rotulo,
-    TextEditingController controlador, {
-    bool esEditable = true,
-  }) => CampoDelDialogo(
-    rotulo: rotulo,
-    child: TextField(
-      controller: controlador,
-      enabled: esEditable,
-      style: TipografiaMaat.celda,
-      decoration: decoracionDelDialogo(context),
-      onChanged: (_) => setState(() {}),
-    ),
   );
 
   /// Todos los del catálogo, en el orden del árbol: si uno no puede ser su

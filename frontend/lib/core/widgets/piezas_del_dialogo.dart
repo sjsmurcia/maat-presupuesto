@@ -5,6 +5,7 @@ import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
 
 const _separacion = 12.0;
+const _anchoDelCodigo = 160.0;
 const _separacionRotulo = 4.0;
 const _relleno = EdgeInsets.symmetric(horizontal: 10);
 const _esquinas = BorderRadius.all(Radius.circular(MedidasMaat.radio));
@@ -89,6 +90,68 @@ InputDecoration decoracionDelDialogo(BuildContext context) {
     focusedBorder: OutlineInputBorder(
       borderRadius: _esquinas,
       borderSide: BorderSide(color: tokens.accion, width: MedidasMaat.marca),
+    ),
+  );
+}
+
+/// El código y el nombre de un elemento nuevo o que se edita, uno al lado
+/// del otro. El código se escribe solo si [esEditableElCodigo]: después de
+/// crearlo, se ve, pero ya no cambia.
+class CodigoYNombreDelDialogo extends StatelessWidget {
+  const CodigoYNombreDelDialogo({
+    required this.codigo,
+    required this.nombre,
+    required this.esEditableElCodigo,
+    required this.alCambiar,
+    super.key,
+  });
+
+  final TextEditingController codigo;
+  final TextEditingController nombre;
+  final bool esEditableElCodigo;
+  final VoidCallback alCambiar;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: _separacion,
+    children: [
+      SizedBox(
+        width: _anchoDelCodigo,
+        child: _Texto(
+          'Código',
+          codigo,
+          esEditable: esEditableElCodigo,
+          alCambiar: alCambiar,
+        ),
+      ),
+      Expanded(child: _Texto('Nombre', nombre, alCambiar: alCambiar)),
+    ],
+  );
+}
+
+class _Texto extends StatelessWidget {
+  const _Texto(
+    this.rotulo,
+    this.controlador, {
+    required this.alCambiar,
+    this.esEditable = true,
+  });
+
+  final String rotulo;
+  final TextEditingController controlador;
+  final VoidCallback alCambiar;
+  final bool esEditable;
+
+  @override
+  Widget build(BuildContext context) => CampoDelDialogo(
+    rotulo: rotulo,
+    child: TextField(
+      controller: controlador,
+      enabled: esEditable,
+      style: TipografiaMaat.celda,
+      decoration: decoracionDelDialogo(context),
+      onChanged: (_) => alCambiar(),
     ),
   );
 }
