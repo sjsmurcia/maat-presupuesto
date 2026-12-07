@@ -24,7 +24,7 @@ const _inicioDelArbol = 32.0;
 const _altoDePestana = 38.0;
 const _rellenoDePestana = EdgeInsets.symmetric(horizontal: 14);
 // En el orden de `Arbol`: la cabecera sabe por el índice de la pestaña qué
-// plantilla baja.
+// plantilla baja y qué archivo importa.
 const _pestanas = [
   Tab(height: _altoDePestana, text: 'Centros'),
   Tab(height: _altoDePestana, text: 'Áreas'),
@@ -66,8 +66,8 @@ typedef _Columna<T> = (
   Widget Function(EnArbol<T> fila) celda,
 );
 
-/// Los centros y las áreas, en dos pestañas. Cada árbol baja su plantilla
-/// (D121).
+/// Los centros y las áreas, en dos pestañas. Cada árbol entra por archivo,
+/// con su plantilla (D39 y D121).
 class PantallaCentros extends StatelessWidget {
   const PantallaCentros({super.key});
 
@@ -152,6 +152,7 @@ class _Cabecera extends StatelessWidget {
               arbol: arbol,
               alTerminar: alTerminarLaPlantilla,
             ),
+            BotonDeImportarElArbol(empresa: empresa, arbol: arbol),
           ],
         );
       },
