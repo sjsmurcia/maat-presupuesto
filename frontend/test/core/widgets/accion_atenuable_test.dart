@@ -68,4 +68,29 @@ void main() {
     expect(find.text('Ajuste presupuestario'), findsOneWidget);
     expect(_estiloDe(tester).minimumSize!.resolve({}), const Size(0, 40));
   });
+
+  testWidgets('con borde, sin alTocar se ve a 0.45 con sus colores, su '
+      'borde y el cursor bloqueado', (tester) async {
+    // Act
+    await montar(
+      tester,
+      const AccionAtenuable(
+        texto: 'Descargar la plantilla',
+        esSecundaria: true,
+      ),
+    );
+
+    // Assert
+    const apagado = {WidgetState.disabled};
+    final estilo = _estiloDe(tester);
+    expect(find.byType(OutlinedButton), findsOneWidget);
+    expect(_opacidadDe(tester, 'Descargar la plantilla'), 0.45);
+    expect(estilo.backgroundColor!.resolve(apagado), TokensMaat.claro.surface);
+    expect(estilo.foregroundColor!.resolve(apagado), TokensMaat.claro.texto);
+    expect(estilo.side!.resolve(apagado)!.color, TokensMaat.claro.borde);
+    expect(
+      estilo.mouseCursor!.resolve(apagado),
+      SystemMouseCursors.forbidden,
+    );
+  });
 }
