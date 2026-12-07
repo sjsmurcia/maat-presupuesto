@@ -4,6 +4,7 @@ import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/acciones_de_fila.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/encabezado_de_tabla.dart';
 import 'package:maat_presupuesto/core/widgets/estado_de_la_tabla.dart';
@@ -12,12 +13,14 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/usuarios/aplicacion/usuarios_de_la_empresa.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/acciones_del_usuario.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _permiso = 'usuarios.editar';
 const _titulo = 'Usuarios';
 const _separacion = 14.0;
 const _estiloResumen = TextStyle(fontSize: 12);
+const _rellenoDeLasAcciones = EdgeInsets.only(right: 8);
 
 typedef _Columna = (
   String titulo,
@@ -59,7 +62,7 @@ class _Usuarios extends ConsumerWidget {
         MaatCabecera(titulo: _titulo, estado: _Resumen(datos.value)),
         Expanded(
           child: switch (datos) {
-            AsyncData(:final value) => _Tabla(value),
+            AsyncData(:final value) => _Tabla(value, empresaId: empresa.id),
             AsyncError(:final error) => FalloDeCarga(
               titulo: 'No se pudieron cargar los usuarios',
               error: error,
@@ -102,9 +105,10 @@ String _contar(int cuantos, String singular) =>
     cuantos == 1 ? '1 $singular' : '$cuantos ${singular}s';
 
 class _Tabla extends StatelessWidget {
-  const _Tabla(this.datos);
+  const _Tabla(this.datos, {required this.empresaId});
 
   final UsuariosDeLaEmpresa datos;
+  final String empresaId;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -117,7 +121,8 @@ class _Tabla extends StatelessWidget {
             horizontal: MedidasMaat.margenLateral,
           ),
           itemCount: datos.usuarios.length,
-          itemBuilder: (_, indice) => _Fila(datos, datos.usuarios[indice]),
+          itemBuilder: (_, indice) =>
+              _Fila(datos, datos.usuarios[indice], empresaId: empresaId),
         ),
       ),
     ],
@@ -132,27 +137,43 @@ class _Encabezado extends StatelessWidget {
     children: [
       for (final (titulo, ancho, _) in _columnas)
         _Celda(ancho: ancho, child: Text(titulo.toUpperCase())),
+      const SizedBox(width: MedidasMaat.accionesDeFila),
     ],
   );
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila(this.datos, this.usuario);
+  const _Fila(this.datos, this.usuario, {required this.empresaId});
 
   final UsuariosDeLaEmpresa datos;
   final Usuario usuario;
+  final String empresaId;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: MedidasMaat.filaLectura,
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: context.tokens.bordeVar)),
-    ),
-    child: Row(
-      children: [
-        for (final (_, ancho, celda) in _columnas)
-          _Celda(ancho: ancho, child: celda(datos, usuario)),
-      ],
+  Widget build(BuildContext context) => FilaConAcciones(
+    constructor: (opacidad) => Container(
+      height: MedidasMaat.filaLectura,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.tokens.bordeVar)),
+      ),
+      child: Row(
+        children: [
+          for (final (_, ancho, celda) in _columnas)
+            _Celda(ancho: ancho, child: celda(datos, usuario)),
+          Container(
+            width: MedidasMaat.accionesDeFila,
+            padding: _rellenoDeLasAcciones,
+            child: Opacity(
+              opacity: opacidad,
+              child: AccionesDelUsuario(
+                usuario,
+                empresaId: empresaId,
+                datos: datos,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
