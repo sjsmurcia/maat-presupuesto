@@ -65,6 +65,11 @@ class TokenResponse(BaseModel):
     expires_in: int  # segundos de vida del access token
 
 
+class RefrescoResponse(TokenResponse):
+    # Al recargar, la app no sabe quién entró: el correo rehace la sesión (decisión 129).
+    correo: str
+
+
 def usuario_actual(config: Config, credenciales: Credenciales) -> uuid.UUID:
     """Quién hace la petición, según su JWT de acceso: firma, vencimiento y tipo."""
     if credenciales is None:
@@ -104,7 +109,7 @@ def iniciar_sesion(
 @rutas_de_auth.post("/refresh", dependencies=[DelSitio])
 def refrescar(
     respuesta: Response, sesion: SesionApi, config: Config, refresh: CookieDelRefresh = None
-) -> TokenResponse:
+) -> RefrescoResponse:
     """Rota el refresh: el viejo deja de valer, y si alguien lo vuelve a usar se presume
     robado y se cierran todas las sesiones de ese usuario."""
     fila = _sesion_del_refresh(sesion, refresh, bloquear=True)
@@ -114,13 +119,13 @@ def refrescar(
         _revocar_todas(sesion, fila.usuario_id)
         sesion.commit()
         raise _sesion_vencida()
-    activo = sesion.scalar(select(Usuario.activo).where(Usuario.id == fila.usuario_id))
-    if fila.expira_en <= datetime.now(UTC) or not activo:
+    usuario = sesion.get_one(Usuario, fila.usuario_id)
+    if fila.expira_en <= datetime.now(UTC) or not usuario.activo:
         raise _sesion_vencida()
     fila.revocado_en = datetime.now(UTC)
     tokens = _emitir_tokens(sesion, config, fila.usuario_id, respuesta)
     sesion.commit()
-    return tokens
+    return RefrescoResponse(**tokens.model_dump(), correo=usuario.email)
 
 
 @rutas_de_auth.post("/logout", status_code=204, dependencies=[DelSitio])
