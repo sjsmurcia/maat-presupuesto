@@ -26,6 +26,14 @@ Finder _item(String titulo) => find.ancestor(
 bool _estaSeleccionado(WidgetTester tester, Destino destino) =>
     tester.widget<Semantics>(_item(destino.titulo)).properties.selected!;
 
+double _ancho(WidgetTester tester) =>
+    tester.getSize(find.byType(BarraLateral)).width;
+
+Future<void> _colapsar(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Colapsar menú'));
+  await tester.pump();
+}
+
 /// La marca de 2px del ítem activo es el único `Container` con el color de
 /// acción.
 final Finder _marcaActiva = find.byWidgetPredicate(
@@ -189,5 +197,91 @@ void main() {
       tester.element(find.byType(BarraLateral)),
     );
     expect(contenedor.read(sesionProvider), isNull);
+  });
+
+  testWidgets('la barra al montarse está expandida, de 236 px', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await montar(tester, const BarraLateral(activo: null));
+
+    // Assert
+    expect(_ancho(tester), 236);
+    expect(find.byTooltip('Colapsar menú'), findsOneWidget);
+  });
+
+  testWidgets('tocar «Colapsar menú» deja la barra de 60 px con solo los '
+      'íconos y el título de cada destino en su tooltip', (tester) async {
+    // Arrange
+    await montar(
+      tester,
+      const BarraLateral(activo: null, empresa: empresaDePrueba),
+    );
+
+    // Act
+    await _colapsar(tester);
+
+    // Assert
+    expect(_ancho(tester), 60);
+    for (final destino in Destino.values) {
+      expect(find.text(destino.titulo), findsNothing);
+      expect(find.byTooltip(destino.titulo), findsOneWidget);
+    }
+    expect(find.text('Maat'), findsNothing);
+    expect(find.text('CONTROL'), findsNothing);
+    expect(find.text('Empresa Demo'), findsNothing);
+  });
+
+  testWidgets('la barra colapsada sigue marcando solo el destino activo', (
+    tester,
+  ) async {
+    // Arrange
+    await montar(tester, const BarraLateral(activo: Destino.presupuesto));
+
+    // Act
+    await _colapsar(tester);
+
+    // Assert: colapsado, el `Semantics` del ítem envuelve su tooltip.
+    for (final destino in Destino.values) {
+      final item = find.ancestor(
+        of: find.byTooltip(destino.titulo),
+        matching: find.byType(Semantics),
+      );
+      final semantica = tester.widget<Semantics>(item.first);
+      expect(semantica.properties.selected, destino == Destino.presupuesto);
+    }
+    expect(_marcaActiva, findsOneWidget);
+  });
+
+  testWidgets('la barra colapsada deja al usuario solo con el ícono y con '
+      'su menú', (tester) async {
+    // Arrange
+    await montarPantalla(tester, _barraConSesion);
+
+    // Act
+    await _colapsar(tester);
+    await tester.tap(find.byIcon(Symbols.person));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(_correo), findsNothing);
+    expect(find.text('Analista de presupuesto'), findsNothing);
+    expect(find.text('Cerrar sesión'), findsOneWidget);
+  });
+
+  testWidgets('tocar «Expandir menú» devuelve la barra de 236 px con los '
+      'títulos', (tester) async {
+    // Arrange
+    await montar(tester, const BarraLateral(activo: null));
+    await _colapsar(tester);
+
+    // Act
+    await tester.tap(find.byTooltip('Expandir menú'));
+    await tester.pump();
+
+    // Assert
+    expect(_ancho(tester), 236);
+    expect(find.text(Destino.tablero.titulo), findsOneWidget);
+    expect(find.byTooltip('Colapsar menú'), findsOneWidget);
   });
 }
