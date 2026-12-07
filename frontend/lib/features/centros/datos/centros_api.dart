@@ -5,6 +5,7 @@ import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
+import 'package:maat_presupuesto/features/centros/datos/area_nueva.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/datos_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
@@ -67,6 +68,17 @@ class CentrosApi {
     bytes: archivo.bytes,
   );
 
+  /// Agrega un centro a mano (D39), con las reglas de una fila de la
+  /// plantilla: si no las cumple, la API responde un 422 que dice por qué.
+  Future<void> agregarCentro(
+    String empresaId,
+    String codigo,
+    DatosDelCentro datos,
+  ) => _cliente.enviar(
+    _ruta(empresaId, Arbol.centros),
+    cuerpo: {'codigo': codigo, ...datos.aJson()},
+  );
+
   /// Cambia el nombre, el superior, el tipo o el área de un centro, nunca su
   /// código (D125). Si el cambio no cabe, la API responde un 422 que dice
   /// por qué.
@@ -81,6 +93,11 @@ class CentrosApi {
   /// nombra (D123 y D124).
   Future<void> inactivarCentro(String empresaId, String codigo) =>
       _cliente.enviar('${_centro(empresaId, codigo)}/inactivar');
+
+  /// Agrega un área a mano (D39), con las reglas de una fila de la
+  /// plantilla: si no las cumple, la API responde un 422 que dice por qué.
+  Future<void> agregarArea(String empresaId, AreaNueva area) =>
+      _cliente.enviar(_ruta(empresaId, Arbol.areas), cuerpo: area.aJson());
 
   /// El área cambia de nombre; su código no (D49).
   Future<void> renombrarArea(
