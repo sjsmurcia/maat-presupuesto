@@ -105,11 +105,6 @@ class ListaDelDialogo<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final pista = this.pista;
-    final valor = this.valor;
-    final opciones = {
-      if (valor != null && !this.opciones.containsKey(valor)) valor: '$valor',
-      ...this.opciones,
-    };
     return Container(
       height: MedidasMaat.campoDialogo,
       padding: _relleno,
@@ -124,7 +119,7 @@ class ListaDelDialogo<T extends Object> extends StatelessWidget {
         hint: pista == null ? null : Text(pista),
         style: TipografiaMaat.celda.copyWith(color: tokens.texto),
         items: [
-          for (final MapEntry(:key, :value) in opciones.entries)
+          for (final MapEntry(:key, :value) in _conElValor().entries)
             DropdownMenuItem(
               value: key,
               child: Text(value, overflow: TextOverflow.ellipsis),
@@ -134,6 +129,14 @@ class ListaDelDialogo<T extends Object> extends StatelessWidget {
       ),
     );
   }
+
+  Map<T, String> _conElValor() => switch (valor) {
+    final T valor when !opciones.containsKey(valor) => {
+      valor: '$valor',
+      ...opciones,
+    },
+    _ => opciones,
+  };
 }
 
 /// «Cancelar», que cierra el diálogo sin respuesta, y el [verbo]. Sin
