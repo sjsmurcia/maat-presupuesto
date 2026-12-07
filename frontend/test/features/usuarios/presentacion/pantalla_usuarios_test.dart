@@ -4,6 +4,8 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/ejemplos_usuarios.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_usuarios.dart';
 
@@ -30,6 +32,22 @@ Future<void> _tocar(WidgetTester tester, Finder boton) async {
 
 int _lecturasDeLaLista(ClienteHttpFalso cliente) =>
     cliente.leidas.where((ruta) => ruta == '$_empresa/usuarios').length;
+
+Finder _campo(String rotulo) => find.descendant(
+  of: find.widgetWithText(CampoDelDialogo, rotulo.toUpperCase()),
+  matching: find.byType(TextField),
+);
+
+/// Da de alta a [email] como analista desde «Nuevo usuario».
+Future<void> _darDeAlta(WidgetTester tester, String email) async {
+  await _tocar(tester, find.text('Nuevo usuario'));
+  await tester.enterText(_campo('Correo'), email);
+  await tester.enterText(_campo('Contraseña inicial'), 'dieciseis-letras');
+  await tester.pump();
+  await _tocar(tester, find.byType(DropdownButton<String>));
+  await _tocar(tester, find.text('Analista de presupuesto').last);
+  await _tocar(tester, find.text('Dar de alta'));
+}
 
 Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
@@ -149,6 +167,73 @@ void main() {
     // Assert
     expect(cliente.enviados, isEmpty);
     expect(_lecturasDeLaLista(cliente), 1);
+  });
+
+  testWidgets('dar de alta un correo nuevo lo manda por POST, vuelve a pedir '
+      'la lista y no avisa nada', (tester) async {
+    // Arrange
+    final cliente = await _montar(tester);
+
+    // Act
+    await _darDeAlta(tester, 'nueva@ejemplo.edu');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect((enviado.metodo, enviado.ruta), ('POST', '$_empresa/usuarios'));
+    expect(enviado.cuerpo, {
+      'email': 'nueva@ejemplo.edu',
+      'password': 'dieciseis-letras',
+      'rol_id': 'rol-analista',
+      'areas': <String>[],
+    });
+    expect(_lecturasDeLaLista(cliente), 2);
+    expect(find.byType(MaatBanner), findsNothing);
+  });
+
+  testWidgets('dar de alta un correo que ya tenía cuenta avisa que sigue con '
+      'su contraseña', (tester) async {
+    // Arrange
+    await _montar(tester);
+
+    // Act
+    await _darDeAlta(tester, 'otra.empresa@ejemplo.edu');
+
+    // Assert
+    expect(
+      find.text(
+        'otra.empresa@ejemplo.edu ya tenía cuenta: recibió el acceso a esta '
+        'empresa y sigue entrando con su contraseña. La contraseña inicial no '
+        'se usó.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('con «Cancelar» en el alta, la lista no se vuelve a pedir', (
+    tester,
+  ) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.text('Nuevo usuario'));
+
+    // Act
+    await _tocar(tester, find.text('Cancelar'));
+
+    // Assert
+    expect(cliente.enviados, isEmpty);
+    expect(_lecturasDeLaLista(cliente), 1);
+  });
+
+  testWidgets('un alta nueva después de un aviso lo quita', (tester) async {
+    // Arrange
+    await _montar(tester);
+    await _darDeAlta(tester, 'otra.empresa@ejemplo.edu');
+
+    // Act
+    await _darDeAlta(tester, 'nueva@ejemplo.edu');
+
+    // Assert
+    expect(find.byType(MaatBanner), findsNothing);
   });
 
   testWidgets('sin usuarios.editar, muestra el candado y no llama a la API', (
