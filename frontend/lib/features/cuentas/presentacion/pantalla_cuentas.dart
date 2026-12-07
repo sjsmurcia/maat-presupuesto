@@ -6,6 +6,7 @@ import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/acciones_de_fila.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
@@ -13,6 +14,7 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/cuentas/aplicacion/catalogo_de_cuentas.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
+import 'package:maat_presupuesto/features/cuentas/presentacion/acciones_de_la_cuenta.dart';
 import 'package:maat_presupuesto/features/cuentas/presentacion/importar_cuentas.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -23,6 +25,7 @@ const _inicioDelCodigo = 32.0;
 const _rellenoDelChip = EdgeInsets.symmetric(horizontal: 6, vertical: 1);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
 const _rellenoDelEstado = EdgeInsets.only(top: 28);
+const _rellenoDeLasAcciones = EdgeInsets.only(right: 8);
 const _rellenoDelBanner = EdgeInsets.fromLTRB(
   MedidasMaat.margenLateral,
   0,
@@ -65,7 +68,7 @@ Color _tintaDe(Cuenta cuenta, TokensMaat tokens) =>
     cuenta.activa ? tokens.texto : tokens.inmutable;
 
 /// El catálogo de cuentas en árbol, que entra por archivo con su plantilla
-/// (D39).
+/// y después se mantiene a mano, sin borrar (D39).
 class PantallaCuentas extends StatelessWidget {
   const PantallaCuentas({super.key});
 
@@ -107,7 +110,7 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
   Widget _cuerpo(AsyncValue<List<EnArbol<Cuenta>>> catalogo) =>
       switch (catalogo) {
         AsyncData(value: []) => _SinCuentas(widget.empresa.nombre),
-        AsyncData(:final value) => _Tabla(value),
+        AsyncData(:final value) => _Tabla(value, empresa: widget.empresa),
         AsyncError(:final error) => _FalloDeCarga(
           error,
           alReintentar: () =>
@@ -155,9 +158,10 @@ class _Resumen extends StatelessWidget {
 }
 
 class _Tabla extends StatelessWidget {
-  const _Tabla(this.cuentas);
+  const _Tabla(this.cuentas, {required this.empresa});
 
   final List<EnArbol<Cuenta>> cuentas;
+  final EmpresaElegida empresa;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +175,8 @@ class _Tabla extends StatelessWidget {
               horizontal: MedidasMaat.margenLateral,
             ),
             itemCount: cuentas.length,
-            itemBuilder: (_, indice) => _Fila(cuentas[indice]),
+            itemBuilder: (_, indice) =>
+                _Fila(cuentas[indice], empresa: empresa),
           ),
         ),
         Padding(
@@ -208,6 +213,7 @@ class _Encabezado extends StatelessWidget {
               inicio: inicio,
               child: Text(titulo.toUpperCase(), style: estilo),
             ),
+          const SizedBox(width: MedidasMaat.accionesDeFila),
         ],
       ),
     );
@@ -215,24 +221,35 @@ class _Encabezado extends StatelessWidget {
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila(this.fila);
+  const _Fila(this.fila, {required this.empresa});
 
   final EnArbol<Cuenta> fila;
+  final EmpresaElegida empresa;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    return Container(
-      height: MedidasMaat.filaLectura,
-      decoration: BoxDecoration(
-        color: fila.elemento.esDetalle ? null : tokens.chrome,
-        border: Border(bottom: BorderSide(color: tokens.bordeVar)),
-      ),
-      child: Row(
-        children: [
-          for (final (_, ancho, inicio, celda) in _columnas)
-            _Celda(ancho: ancho, inicio: inicio, child: celda(fila)),
-        ],
+    return FilaConAcciones(
+      constructor: (opacidad) => Container(
+        height: MedidasMaat.filaLectura,
+        decoration: BoxDecoration(
+          color: fila.elemento.esDetalle ? null : tokens.chrome,
+          border: Border(bottom: BorderSide(color: tokens.bordeVar)),
+        ),
+        child: Row(
+          children: [
+            for (final (_, ancho, inicio, celda) in _columnas)
+              _Celda(ancho: ancho, inicio: inicio, child: celda(fila)),
+            Container(
+              width: MedidasMaat.accionesDeFila,
+              padding: _rellenoDeLasAcciones,
+              child: Opacity(
+                opacity: opacidad,
+                child: AccionesDeLaCuenta(fila.elemento, empresa: empresa),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
