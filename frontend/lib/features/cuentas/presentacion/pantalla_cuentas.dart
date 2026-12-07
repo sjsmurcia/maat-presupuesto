@@ -7,11 +7,13 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/cuentas/aplicacion/catalogo_de_cuentas.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
+import 'package:maat_presupuesto/features/cuentas/presentacion/importar_cuentas.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _sangriaPorNivel = 16.0;
@@ -21,6 +23,12 @@ const _inicioDelCodigo = 32.0;
 const _rellenoDelChip = EdgeInsets.symmetric(horizontal: 6, vertical: 1);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
 const _rellenoDelEstado = EdgeInsets.only(top: 28);
+const _rellenoDelBanner = EdgeInsets.fromLTRB(
+  MedidasMaat.margenLateral,
+  0,
+  MedidasMaat.margenLateral,
+  12,
+);
 const _estiloResumen = TextStyle(fontSize: 12);
 const _sinRespuesta =
     'El servidor no respondió. Vuelve a intentarlo en un momento.';
@@ -56,8 +64,8 @@ const List<_Columna> _columnas = [
 Color _tintaDe(Cuenta cuenta, TokensMaat tokens) =>
     cuenta.activa ? tokens.texto : tokens.inmutable;
 
-/// El catálogo de cuentas en árbol, de solo lectura: importarlo, renombrar
-/// una cuenta e inactivarla todavía no están en la API.
+/// El catálogo de cuentas en árbol, que entra por archivo con su plantilla
+/// (D39).
 class PantallaCuentas extends StatelessWidget {
   const PantallaCuentas({super.key});
 
@@ -66,39 +74,63 @@ class PantallaCuentas extends StatelessWidget {
       const ConEmpresa(pantalla: _Catalogo.new);
 }
 
-class _Catalogo extends ConsumerWidget {
+class _Catalogo extends ConsumerStatefulWidget {
   const _Catalogo(this.empresa);
 
   final EmpresaElegida empresa;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final proveedor = catalogoDeCuentasProvider(empresa.id);
-    final catalogo = ref.watch(proveedor);
+  ConsumerState<_Catalogo> createState() => _EstadoDelCatalogo();
+}
+
+class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
+  String? _rechazoDeLaPlantilla;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogo = ref.watch(catalogoDeCuentasProvider(widget.empresa.id));
+    final rechazo = _rechazoDeLaPlantilla;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MaatCabecera(
-          titulo: 'Catálogo de cuentas',
-          estado: _Resumen(catalogo.value),
-        ),
-        Expanded(
-          child: switch (catalogo) {
-            AsyncData(value: []) => _SinCuentas(empresa.nombre),
-            AsyncData(:final value) => _Tabla(value),
-            AsyncError(:final error) => _FalloDeCarga(
-              error,
-              alReintentar: () => ref.invalidate(proveedor),
-            ),
-            _ => const Align(
-              alignment: Alignment.topCenter,
-              child: LinearProgressIndicator(),
-            ),
-          },
-        ),
+        _cabecera(catalogo.value),
+        if (rechazo != null)
+          Padding(
+            padding: _rellenoDelBanner,
+            child: MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
+          ),
+        Expanded(child: _cuerpo(catalogo)),
       ],
     );
   }
+
+  Widget _cuerpo(AsyncValue<List<EnArbol<Cuenta>>> catalogo) =>
+      switch (catalogo) {
+        AsyncData(value: []) => _SinCuentas(widget.empresa.nombre),
+        AsyncData(:final value) => _Tabla(value),
+        AsyncError(:final error) => _FalloDeCarga(
+          error,
+          alReintentar: () =>
+              ref.invalidate(catalogoDeCuentasProvider(widget.empresa.id)),
+        ),
+        _ => const Align(
+          alignment: Alignment.topCenter,
+          child: LinearProgressIndicator(),
+        ),
+      };
+
+  MaatCabecera _cabecera(List<EnArbol<Cuenta>>? cuentas) => MaatCabecera(
+    titulo: 'Catálogo de cuentas',
+    estado: _Resumen(cuentas),
+    acciones: [
+      BotonDeLaPlantillaDeCuentas(
+        empresa: widget.empresa,
+        alTerminar: (rechazo) {
+          if (mounted) setState(() => _rechazoDeLaPlantilla = rechazo);
+        },
+      ),
+    ],
+  );
 }
 
 class _Resumen extends StatelessWidget {
