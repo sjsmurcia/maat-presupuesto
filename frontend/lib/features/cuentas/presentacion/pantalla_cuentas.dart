@@ -129,6 +129,7 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
           if (mounted) setState(() => _rechazoDeLaPlantilla = rechazo);
         },
       ),
+      BotonDeImportarCuentas(empresa: widget.empresa),
     ],
   );
 }
@@ -384,7 +385,9 @@ class _SinCuentas extends StatelessWidget {
     MaatEstado(
       icono: Symbols.account_tree,
       titulo: '$empresa todavía no tiene catálogo de cuentas',
-      cuerpo: 'Sin catálogo no se puede presupuestar ni cargar el real.',
+      cuerpo:
+          'Descarga la plantilla, llénala y súbela con «Importar catálogo». '
+          'Sin catálogo no se puede presupuestar ni cargar el real.',
     ),
   );
 }
