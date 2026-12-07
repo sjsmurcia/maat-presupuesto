@@ -5,6 +5,7 @@ import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/acciones_de_fila.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
@@ -14,6 +15,7 @@ import 'package:maat_presupuesto/features/centros/aplicacion/catalogo_de_centros
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
+import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/importar_del_arbol.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -38,6 +40,7 @@ const _rellenoDelBanner = EdgeInsets.fromLTRB(
 );
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
 const _margenDeLaTabla = EdgeInsets.fromLTRB(24, 12, 24, 0);
+const _rellenoDeLasAcciones = EdgeInsets.only(right: 8);
 const _notaDeCentros =
     'Todos los centros reciben movimiento; el primer nivel es la unidad de '
     'negocio y los totales suben por el árbol. Un específico guarda su gasto, '
@@ -116,7 +119,7 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
   Widget _cuerpo() {
     final empresaId = widget.empresa.id;
     return switch (ref.watch(catalogoDeCentrosProvider(empresaId))) {
-      AsyncData(:final value) => _Pestanas(value),
+      AsyncData(:final value) => _Pestanas(value, empresa: widget.empresa),
       AsyncError(:final error) => _FalloDeCarga(
         mensajeDelFallo(error),
         alReintentar: () =>
@@ -184,9 +187,10 @@ class _FalloDeCarga extends StatelessWidget {
 }
 
 class _Pestanas extends StatelessWidget {
-  const _Pestanas(this.catalogo);
+  const _Pestanas(this.catalogo, {required this.empresa});
 
   final CatalogoDeCentros catalogo;
+  final EmpresaElegida empresa;
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +201,7 @@ class _Pestanas extends StatelessWidget {
         Expanded(
           child: TabBarView(
             children: [
-              _Centros(catalogo),
+              _Centros(catalogo, empresa: empresa),
               _Areas(catalogo.areas),
             ],
           ),
@@ -242,15 +246,17 @@ class _BarraDePestanas extends StatelessWidget {
 }
 
 class _Centros extends StatelessWidget {
-  const _Centros(this.catalogo);
+  const _Centros(this.catalogo, {required this.empresa});
 
   final CatalogoDeCentros catalogo;
+  final EmpresaElegida empresa;
 
   @override
   Widget build(BuildContext context) {
     return _Tabla<Centro>(
       filas: catalogo.centros,
       nota: _notaDeCentros,
+      acciones: (fila) => AccionesDelCentro(fila.elemento, empresa: empresa),
       columnas: [
         ('Código', 150, _inicioDelArbol, _Codigo.new),
         ('Nombre del centro', null, 0, _NombreDeCentro.new),
@@ -288,11 +294,15 @@ class _Tabla<T> extends StatelessWidget {
     required this.filas,
     required this.columnas,
     required this.nota,
+    this.acciones,
   });
 
   final List<EnArbol<T>> filas;
   final List<_Columna<T>> columnas;
   final String nota;
+
+  /// Las de cada fila, en la última columna; sin ellas, no hay columna.
+  final Widget Function(EnArbol<T> fila)? acciones;
 
   @override
   Widget build(BuildContext context) {
@@ -301,11 +311,12 @@ class _Tabla<T> extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Encabezado(columnas),
+          _Encabezado(columnas, conAcciones: acciones != null),
           Expanded(
             child: ListView.builder(
               itemCount: filas.length,
-              itemBuilder: (_, indice) => _Fila(filas[indice], columnas),
+              itemBuilder: (_, indice) =>
+                  _Fila(filas[indice], columnas, acciones: acciones),
             ),
           ),
           Padding(
@@ -322,9 +333,10 @@ class _Tabla<T> extends StatelessWidget {
 }
 
 class _Encabezado<T> extends StatelessWidget {
-  const _Encabezado(this.columnas);
+  const _Encabezado(this.columnas, {required this.conAcciones});
 
   final List<_Columna<T>> columnas;
+  final bool conAcciones;
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +356,7 @@ class _Encabezado<T> extends StatelessWidget {
               inicio: inicio,
               child: Text(titulo.toUpperCase(), style: estilo),
             ),
+          if (conAcciones) const SizedBox(width: MedidasMaat.accionesDeFila),
         ],
       ),
     );
@@ -353,25 +366,35 @@ class _Encabezado<T> extends StatelessWidget {
 /// El primer nivel del árbol, la unidad de negocio en los centros, va en
 /// chrome (decisión 8).
 class _Fila<T> extends StatelessWidget {
-  const _Fila(this.fila, this.columnas);
+  const _Fila(this.fila, this.columnas, {required this.acciones});
 
   final EnArbol<T> fila;
   final List<_Columna<T>> columnas;
+  final Widget Function(EnArbol<T> fila)? acciones;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    return Container(
-      height: MedidasMaat.filaLectura,
-      decoration: BoxDecoration(
-        color: fila.nivel == 0 ? tokens.chrome : null,
-        border: Border(bottom: BorderSide(color: tokens.bordeVar)),
-      ),
-      child: Row(
-        children: [
-          for (final (_, ancho, inicio, celda) in columnas)
-            _Celda(ancho: ancho, inicio: inicio, child: celda(fila)),
-        ],
+    final acciones = this.acciones;
+    return FilaConAcciones(
+      constructor: (opacidad) => Container(
+        height: MedidasMaat.filaLectura,
+        decoration: BoxDecoration(
+          color: fila.nivel == 0 ? tokens.chrome : null,
+          border: Border(bottom: BorderSide(color: tokens.bordeVar)),
+        ),
+        child: Row(
+          children: [
+            for (final (_, ancho, inicio, celda) in columnas)
+              _Celda(ancho: ancho, inicio: inicio, child: celda(fila)),
+            if (acciones != null)
+              Container(
+                width: MedidasMaat.accionesDeFila,
+                padding: _rellenoDeLasAcciones,
+                child: Opacity(opacity: opacidad, child: acciones(fila)),
+              ),
+          ],
+        ),
       ),
     );
   }
