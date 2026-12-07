@@ -10,6 +10,8 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/features/acceso/aplicacion/cerrar_sesion.dart';
+import 'package:maat_presupuesto/features/acceso/datos/acceso_api.dart';
+import 'package:maat_presupuesto/features/acceso/presentacion/dialogo_de_cambiar_contrasena.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _paddingEmpresa = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
@@ -47,8 +49,25 @@ typedef _AccionDelUsuario = ({
 /// Las acciones del menú del usuario, en el orden en que aparecen: agregar
 /// una es agregar una fila.
 const _accionesDelUsuario = <_AccionDelUsuario>[
+  (
+    titulo: 'Cambiar contraseña',
+    icono: Symbols.password,
+    alElegir: _cambiarContrasena,
+  ),
   (titulo: 'Cerrar sesión', icono: Symbols.logout, alElegir: _cerrarSesion),
 ];
+
+/// Cambiar la contraseña no se ve en ninguna pantalla: por eso se confirma.
+Future<void> _cambiarContrasena(BuildContext context, WidgetRef ref) async {
+  final esCambiada = await cambiarContrasenaConDialogo(
+    context,
+    cambiar: ref.read(accesoApiProvider).cambiarContrasena,
+  );
+  if (!esCambiada || !context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Listo: cambiaste tu contraseña.')),
+  );
+}
 
 /// No hace falta ir al login: el router sigue a la sesión y lleva solo.
 Future<void> _cerrarSesion(BuildContext _, WidgetRef ref) =>
@@ -541,7 +560,14 @@ class _Accion extends StatelessWidget {
       spacing: _separacionUsuario,
       children: [
         Icon(accion.icono, size: _iconoMenu, color: context.tokens.tenue),
-        Text(accion.titulo, style: _estiloAccion),
+        // El menú no pasa de 280px: un título largo se corta, no se desborda.
+        Flexible(
+          child: Text(
+            accion.titulo,
+            style: _estiloAccion,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }
