@@ -12,14 +12,18 @@ from sqlalchemy.orm import Session
 
 from backend.catalogos_por_archivo import areas_de
 from backend.configuracion import hasher_de_la_api
-from backend.db.modelos import Acceso, AccesoArea, Rol, Usuario
+from backend.db.modelos import Acceso, AccesoArea, Permiso, Rol, RolPermiso, Usuario
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
 from backend.seguridad import LARGO_MINIMO_DE_LA_PASSWORD, hashear_password
 
-UsuariosEditar = Annotated[Session, Depends(requiere_permiso("usuarios.editar"))]
+ADMINISTRA = "usuarios.editar"
+UsuariosEditar = Annotated[Session, Depends(requiere_permiso(ADMINISTRA))]
 Hasher = Annotated[PasswordHash, Depends(hasher_de_la_api)]
 INICIAL_CORTA = f"La contraseña inicial necesita {LARGO_MINIMO_DE_LA_PASSWORD} caracteres o más."
+ULTIMO_QUE_ADMINISTRA = (
+    "Es el último que administra los usuarios de esta empresa: dale el permiso a otro antes"
+)
 # Si el rol es por áreas o no, lo que le falta o le sobra a la lista de áreas (decisión 131).
 AREAS_QUE_NO_VAN = {
     True: "El rol {} es por áreas: elige al menos un área",
@@ -137,11 +141,41 @@ def cambiar_rol_y_areas(
     if acceso is None:
         raise ErrorDeLaApi(404, f"No existe el usuario {usuario_id} en esta empresa")
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
+    if not _administra(sesion, rol.id) and not _otro_administra(sesion, acceso):
+        raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
     acceso.rol_id = rol.id
     _reemplazar_areas(sesion, acceso, set(datos.areas))
     sesion.flush()
     email = sesion.get_one(Usuario, usuario_id).email
     return usuario_a_json(acceso, email, rol, datos.areas)
+
+
+def _administra(sesion: Session, rol_id: uuid.UUID) -> bool:
+    """Si el rol lleva el permiso que administra los usuarios."""
+    consulta = (
+        select(RolPermiso.id)
+        .join(Permiso, Permiso.id == RolPermiso.permiso_id)
+        .where(RolPermiso.rol_id == rol_id, Permiso.codigo == ADMINISTRA)
+    )
+    return sesion.scalar(consulta) is not None
+
+
+def _otro_administra(sesion: Session, acceso: Acceso) -> bool:
+    """Si otro acceso activo de la empresa administra los usuarios: la empresa no se queda
+    sin nadie que los administre (complemento de la 131, Jira MP-1)."""
+    consulta = (
+        select(Acceso.id)
+        .join(RolPermiso, RolPermiso.rol_id == Acceso.rol_id)
+        .join(Permiso, Permiso.id == RolPermiso.permiso_id)
+        .where(
+            Acceso.empresa_id == acceso.empresa_id,
+            Acceso.activo,
+            Acceso.id != acceso.id,
+            Permiso.codigo == ADMINISTRA,
+        )
+        .limit(1)
+    )
+    return sesion.scalar(consulta) is not None
 
 
 def validar_rol_y_areas(sesion: Session, empresa_id: uuid.UUID, datos: RolYAreas) -> Rol:
