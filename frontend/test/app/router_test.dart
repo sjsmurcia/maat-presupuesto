@@ -47,8 +47,13 @@ void main() {
     testWidgets('la ruta ${destino.ruta} abre su pantalla con la barra', (
       tester,
     ) async {
-      // Arrange y Act
-      await tester.pumpWidget(_app(destino.ruta));
+      // Arrange y Act: con la empresa del analista, que ve todos, y en el
+      // tamaño del lienzo, porque con empresa las pantallas ya tienen datos.
+      tester.view
+        ..physicalSize = const Size(1440, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_appConEmpresa(destino.ruta));
       await tester.pumpAndSettle();
 
       // Assert: el título está en la barra y en la pantalla.

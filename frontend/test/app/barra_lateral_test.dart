@@ -77,11 +77,14 @@ void main() {
     expect(cierre, lessThan(catalogos));
   });
 
-  testWidgets('la barra al montarse muestra los siete destinos', (
+  testWidgets('la barra del analista muestra los ocho destinos', (
     tester,
   ) async {
     // Arrange y Act
-    await montar(tester, const BarraLateral(activo: null));
+    await montar(
+      tester,
+      const BarraLateral(activo: null, empresa: empresaDePrueba),
+    );
 
     // Assert: cada destino es un ítem de la barra.
     for (final destino in Destino.values) {
@@ -94,7 +97,10 @@ void main() {
       tester,
     ) async {
       // Arrange y Act
-      await montar(tester, BarraLateral(activo: activo));
+      await montar(
+        tester,
+        BarraLateral(activo: activo, empresa: empresaDePrueba),
+      );
 
       // Assert
       for (final destino in Destino.values) {
@@ -106,6 +112,42 @@ void main() {
       );
     });
   }
+
+  for (final (caso, empresa) in [
+    ('sin empresa elegida', null),
+    (
+      'sin usuarios.editar',
+      empresaCon(permisos: {...permisosDelAnalista}..remove('usuarios.editar')),
+    ),
+  ]) {
+    testWidgets('la barra $caso no muestra Usuarios ni su grupo', (
+      tester,
+    ) async {
+      // Arrange y Act
+      await montar(tester, BarraLateral(activo: null, empresa: empresa));
+
+      // Assert
+      expect(_item(Destino.usuarios.titulo), findsNothing);
+      expect(find.text('ADMINISTRACIÓN'), findsNothing);
+      expect(_item(Destino.cuentas.titulo), findsOneWidget);
+    });
+  }
+
+  testWidgets('la barra con usuarios.editar muestra Usuarios en '
+      'Administración, al final', (tester) async {
+    // Arrange y Act
+    await montar(
+      tester,
+      const BarraLateral(activo: null, empresa: empresaDePrueba),
+    );
+
+    // Assert
+    final grupo = tester.getTopLeft(find.text('ADMINISTRACIÓN')).dy;
+    final usuarios = tester.getTopLeft(_item(Destino.usuarios.titulo)).dy;
+    final catalogos = tester.getTopLeft(find.text('CATÁLOGOS')).dy;
+    expect(catalogos, lessThan(grupo));
+    expect(grupo, lessThan(usuarios));
+  });
 
   testWidgets('la barra con la empresa elegida muestra su nombre y su mes '
       'abierto', (tester) async {
@@ -147,7 +189,10 @@ void main() {
 
   testWidgets('la barra sin destino activo no marca ninguno', (tester) async {
     // Arrange y Act
-    await montar(tester, const BarraLateral(activo: null));
+    await montar(
+      tester,
+      const BarraLateral(activo: null, empresa: empresaDePrueba),
+    );
 
     // Assert
     for (final destino in Destino.values) {
@@ -237,7 +282,10 @@ void main() {
     tester,
   ) async {
     // Arrange
-    await montar(tester, const BarraLateral(activo: Destino.presupuesto));
+    await montar(
+      tester,
+      const BarraLateral(activo: Destino.presupuesto, empresa: empresaDePrueba),
+    );
 
     // Act
     await _colapsar(tester);
