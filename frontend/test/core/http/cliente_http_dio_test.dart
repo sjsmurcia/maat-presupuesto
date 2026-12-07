@@ -248,6 +248,37 @@ void main() {
     },
   );
 
+  test(
+    'subir un archivo con el token vencido renueva y reintenta con el mismo '
+    'archivo',
+    () async {
+      // Arrange
+      final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+        '/real/archivo': [
+          _vencido,
+          (200, {'carga_id': 'c1'}),
+        ],
+        '/auth/refresh': [_refrescoBueno],
+      });
+
+      // Act
+      final respuesta = await cliente.subirArchivo(
+        '/real/archivo',
+        nombre: 'real.xlsx',
+        bytes: utf8.encode('cuenta,monto'),
+      );
+
+      // Assert
+      final reintento = adaptador.pedidos.last;
+      expect(respuesta, {'carga_id': 'c1'});
+      expect(reintento.headers['Authorization'], 'Bearer tk-nuevo');
+      expect(
+        (reintento.data as FormData).files.single.value.filename,
+        'real.xlsx',
+      );
+    },
+  );
+
   test('enviar con un 200 devuelve el cuerpo de la respuesta', () async {
     // Arrange
     final cliente = _cliente(200, {'access_token': 'tk-1'});

@@ -166,6 +166,11 @@ class _ConRenovacion extends Interceptor {
     ));
     if (token == null) return handler.next(error);
     final pedido = error.requestOptions..extra[_yaReintentada] = true;
+    // Un formulario con archivo se envía una sola vez: el reintento va con una
+    // copia.
+    if (pedido.data case final FormData formulario) {
+      pedido.data = formulario.clone();
+    }
     try {
       handler.resolve(await _dio.fetch<Object?>(pedido));
     } on DioException catch (otroError) {
