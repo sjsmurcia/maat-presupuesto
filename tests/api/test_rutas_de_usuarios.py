@@ -19,7 +19,10 @@ from tests.api.datos_de_prueba import (
     NOMINA,
     PASSWORD,
     RESPONSABLE,
+    ROL_DE_C,
+    ROL_DE_D,
     SEGUNDO_ANALISTA,
+    crear_rol_propio,
     encabezado_de,
     ejecutar_sql,
     sembrar_un_responsable_en_c,
@@ -224,6 +227,39 @@ def test_cambiar_a_un_rol_que_no_existe_devuelve_422(cliente: TestClient) -> Non
     # Assert
     assert respuesta.status_code == 422
     assert respuesta.json() == {"mensaje": f"No existe el rol {EMPRESA_C}"}
+
+
+def _cambiar_al_segundo_analista_a(cliente: TestClient, rol_id: object) -> Response:
+    cuerpo = {"rol_id": str(rol_id), "areas": []}
+    return cliente.patch(
+        f"{RUTA_C}/{SEGUNDO_ANALISTA}", json=cuerpo, headers=encabezado_de(ANALISTA)
+    )
+
+
+def test_cambiar_a_un_rol_propio_de_la_empresa_lo_cambia(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: un rol que creó C (Jira MP-1, comentario 10379)
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    # Act
+    respuesta = _cambiar_al_segundo_analista_a(cliente, ROL_DE_C)
+    # Assert
+    assert respuesta.status_code == 200
+    assert _usuario(cliente, SEGUNDO_ANALISTA)["rol"] == {
+        "id": str(ROL_DE_C), "codigo": "auditor_de_c", "nombre": "Auditor de C"
+    }
+
+
+def test_cambiar_a_un_rol_propio_de_otra_empresa_devuelve_422(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: un rol que creó D, que desde C no se ve
+    crear_rol_propio(motor, ROL_DE_D, EMPRESA_D, "Auditor de D", "tablero.ver")
+    # Act
+    respuesta = _cambiar_al_segundo_analista_a(cliente, ROL_DE_D)
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": f"No existe el rol {ROL_DE_D}"}
 
 
 def test_cambiar_a_un_usuario_sin_acceso_a_la_empresa_devuelve_404(

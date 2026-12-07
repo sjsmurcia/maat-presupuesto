@@ -17,6 +17,9 @@ from tests.api.datos_de_prueba import (
     EMPRESA_C,
     EMPRESA_D,
     RESPONSABLE,
+    ROL_DE_C,
+    SEGUNDO_ANALISTA,
+    crear_rol_propio,
     encabezado_de,
     ejecutar_sql,
 )
@@ -65,6 +68,22 @@ def test_listar_empresas_del_responsable_trae_sus_areas_y_solo_ver(cliente: Test
     # Assert
     assert [(e["id"], e["permisos"], e["areas"]) for e in empresas] == [
         (str(EMPRESA_D), ["presupuesto.ver", "tablero.ver"], [str(AREA_D)])
+    ]
+
+
+def test_listar_empresas_con_un_rol_propio_trae_su_nombre_y_sus_permisos(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el segundo analista entra a C con un rol que creó C (Jira MP-1, comentario 10379)
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    ejecutar_sql(
+        motor, "UPDATE accesos SET rol_id = :r WHERE usuario_id = :s", r=ROL_DE_C, s=SEGUNDO_ANALISTA
+    )
+    # Act
+    empresas = cliente.get("/api/empresas", headers=encabezado_de(SEGUNDO_ANALISTA)).json()
+    # Assert
+    assert [(e["rol"], e["permisos"]) for e in empresas] == [
+        ({"codigo": "auditor_de_c", "nombre": "Auditor de C"}, ["tablero.ver"])
     ]
 
 

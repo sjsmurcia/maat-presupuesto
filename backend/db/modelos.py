@@ -142,6 +142,8 @@ class Rol(Base):
     activo: Mapped[bool] = mapped_column(server_default=text("true"))
     # Su acceso lleva al menos un área; uno que no es por áreas no lleva y ve todas (131).
     por_areas: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Sin empresa, es del sistema y lo ven todas; si no, es solo de su empresa (Jira MP-1).
+    empresa_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("empresas.id"), index=True)
 
 
 class Permiso(Base):

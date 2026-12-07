@@ -22,6 +22,9 @@ ADMINISTRACION = uuid.UUID("00000000-0000-0000-0000-0000000000c2")
 NOMINA = uuid.UUID("00000000-0000-0000-0000-0000000000c3")  # sub-área de Administración
 PASSWORD = "una-contraseña-de-prueba"  # noqa: S105
 CORREO_NUEVO = "nueva@ejemplo.edu"  # el que dan de alta los tests; la limpieza lo borra
+# Un rol propio de cada empresa (Jira MP-1, comentario 10379); la limpieza los borra.
+ROL_DE_C = uuid.UUID("00000000-0000-0000-0000-0000000000c9")
+ROL_DE_D = uuid.UUID("00000000-0000-0000-0000-0000000000d9")
 CONFIGURACION = Configuracion(jwt_secreto="secreto-de-los-tests-de-la-api-0123456789")
 # Argon2 barato: los parámetros de verdad pagan 64 MiB por hash.
 HASHER = crear_hasher(tiempo=1, memoria_kib=8, paralelismo=1)
@@ -39,6 +42,23 @@ def ejecutar_sql(motor: Engine, sql: str, **valores: object) -> None:
     """Cambia datos como dueño de la base, para armar un caso que la API no puede armar."""
     with motor.begin() as conexion:
         conexion.execute(text(sql), valores)
+
+
+def crear_rol_propio(
+    motor: Engine, rol_id: uuid.UUID, empresa_id: uuid.UUID, nombre: str, *permisos: str
+) -> None:
+    """Un rol de la empresa con esos permisos, como si la empresa lo hubiera creado."""
+    ejecutar_sql(
+        motor,
+        "INSERT INTO roles (id, codigo, nombre, empresa_id) VALUES (:r, :c, :n, :e)",
+        r=rol_id, c=nombre.lower().replace(" ", "_"), n=nombre, e=empresa_id,
+    )
+    ejecutar_sql(
+        motor,
+        "INSERT INTO roles_permisos (rol_id, permiso_id)"
+        " SELECT :r, id FROM permisos WHERE codigo = ANY(:p)",
+        r=rol_id, p=list(permisos),
+    )
 
 
 def cerrar_hasta(motor: Engine, mes: int) -> None:

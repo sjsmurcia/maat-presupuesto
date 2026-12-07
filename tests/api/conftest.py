@@ -137,6 +137,9 @@ def _limpiar(conexion: Connection) -> None:
     conexion.execute(
         text(f"DELETE FROM usuarios WHERE id {DE_LOS_USUARIOS} OR email = :nuevo"), IDS
     )
+    propios = "(SELECT id FROM roles WHERE empresa_id IN (:c, :d))"
+    conexion.execute(text(f"DELETE FROM roles_permisos WHERE rol_id IN {propios}"), IDS)
+    conexion.execute(text("DELETE FROM roles WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM areas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM cuentas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM empresas WHERE id IN (:c, :d)"), IDS)
