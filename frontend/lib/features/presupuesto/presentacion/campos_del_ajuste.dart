@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
-import 'package:maat_presupuesto/features/presupuesto/presentacion/piezas_del_dialogo.dart';
 
 const _separacion = 12.0;
 const _separacionCorta = 4.0;

@@ -6,10 +6,10 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/registrar_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ajustes_api.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/campos_del_ajuste.dart';
-import 'package:maat_presupuesto/features/presupuesto/presentacion/piezas_del_dialogo.dart';
 
 const _separacion = 12.0;
 const _separacionCorta = 4.0;
