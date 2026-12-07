@@ -6,12 +6,15 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/centros/aplicacion/catalogo_de_centros.dart';
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
+import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
+import 'package:maat_presupuesto/features/centros/presentacion/importar_del_arbol.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _sangriaPorNivel = 16.0;
@@ -20,11 +23,19 @@ const _separacion = 12.0;
 const _inicioDelArbol = 32.0;
 const _altoDePestana = 38.0;
 const _rellenoDePestana = EdgeInsets.symmetric(horizontal: 14);
+// En el orden de `Arbol`: la cabecera sabe por el índice de la pestaña qué
+// plantilla baja.
 const _pestanas = [
   Tab(height: _altoDePestana, text: 'Centros'),
   Tab(height: _altoDePestana, text: 'Áreas'),
 ];
 const _rellenoDelFallo = EdgeInsets.all(MedidasMaat.margenLateral);
+const _rellenoDelBanner = EdgeInsets.fromLTRB(
+  MedidasMaat.margenLateral,
+  0,
+  MedidasMaat.margenLateral,
+  12,
+);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
 const _margenDeLaTabla = EdgeInsets.fromLTRB(24, 12, 24, 0);
 const _notaDeCentros =
@@ -55,8 +66,8 @@ typedef _Columna<T> = (
   Widget Function(EnArbol<T> fila) celda,
 );
 
-/// Los centros y las áreas, en dos pestañas y de solo lectura: importar,
-/// crear y editar todavía no están en la API.
+/// Los centros y las áreas, en dos pestañas. Cada árbol baja su plantilla
+/// (D121).
 class PantallaCentros extends StatelessWidget {
   const PantallaCentros({super.key});
 
@@ -65,36 +76,85 @@ class PantallaCentros extends StatelessWidget {
       const ConEmpresa(pantalla: _Catalogo.new);
 }
 
-class _Catalogo extends ConsumerWidget {
+class _Catalogo extends ConsumerStatefulWidget {
   const _Catalogo(this.empresa);
 
   final EmpresaElegida empresa;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final catalogo = ref.watch(catalogoDeCentrosProvider(empresa.id));
+  ConsumerState<_Catalogo> createState() => _EstadoDelCatalogo();
+}
+
+class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
+  String? _rechazoDeLaPlantilla;
+
+  @override
+  Widget build(BuildContext context) {
+    final rechazo = _rechazoDeLaPlantilla;
     return DefaultTabController(
-      length: 2,
+      length: _pestanas.length,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const MaatCabecera(titulo: 'Centros y áreas'),
-          Expanded(
-            child: switch (catalogo) {
-              AsyncData(:final value) => _Pestanas(value),
-              AsyncError(:final error) => _FalloDeCarga(
-                mensajeDelFallo(error),
-                alReintentar: () =>
-                    ref.invalidate(catalogoDeCentrosProvider(empresa.id)),
-              ),
-              _ => const Align(
-                alignment: Alignment.topCenter,
-                child: LinearProgressIndicator(),
-              ),
+          _Cabecera(
+            widget.empresa,
+            alTerminarLaPlantilla: (rechazo) {
+              if (mounted) setState(() => _rechazoDeLaPlantilla = rechazo);
             },
           ),
+          if (rechazo != null)
+            Padding(
+              padding: _rellenoDelBanner,
+              child: MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
+            ),
+          Expanded(child: _cuerpo()),
         ],
       ),
+    );
+  }
+
+  Widget _cuerpo() {
+    final empresaId = widget.empresa.id;
+    return switch (ref.watch(catalogoDeCentrosProvider(empresaId))) {
+      AsyncData(:final value) => _Pestanas(value),
+      AsyncError(:final error) => _FalloDeCarga(
+        mensajeDelFallo(error),
+        alReintentar: () =>
+            ref.invalidate(catalogoDeCentrosProvider(empresaId)),
+      ),
+      _ => const Align(
+        alignment: Alignment.topCenter,
+        child: LinearProgressIndicator(),
+      ),
+    };
+  }
+}
+
+/// Las acciones de la cabecera son las del árbol de la pestaña abierta.
+class _Cabecera extends StatelessWidget {
+  const _Cabecera(this.empresa, {required this.alTerminarLaPlantilla});
+
+  final EmpresaElegida empresa;
+  final ValueChanged<String?> alTerminarLaPlantilla;
+
+  @override
+  Widget build(BuildContext context) {
+    final pestanas = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: pestanas,
+      builder: (_, _) {
+        final arbol = Arbol.values[pestanas.index];
+        return MaatCabecera(
+          titulo: 'Centros y áreas',
+          acciones: [
+            BotonDeLaPlantillaDelArbol(
+              empresa: empresa,
+              arbol: arbol,
+              alTerminar: alTerminarLaPlantilla,
+            ),
+          ],
+        );
+      },
     );
   }
 }
