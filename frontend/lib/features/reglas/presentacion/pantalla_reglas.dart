@@ -14,6 +14,7 @@ import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/detalle_de_regla.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/editor_de_version.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/lista_de_reglas.dart';
+import 'package:maat_presupuesto/features/reglas/presentacion/nueva_regla.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _anchoDeLaLista = 300.0;
@@ -42,7 +43,14 @@ class _Reglas extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MaatCabecera(titulo: 'Reglas de distribución'),
+        MaatCabecera(
+          titulo: 'Reglas de distribución',
+          acciones: [
+            // Quien no edita reglas solo las consulta (D83 y D87).
+            if (empresa.tienePermiso(_permisoEditar))
+              BotonDeNuevaRegla(empresa),
+          ],
+        ),
         Divider(height: 1, color: context.tokens.borde),
         Expanded(
           child: anio == null
