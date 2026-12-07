@@ -27,6 +27,7 @@ from backend.lineas_por_archivo import rutas_de_las_lineas_por_archivo
 from backend.periodos import rutas_de_periodos
 from backend.reglas import rutas_de_las_reglas
 from backend.tablero import rutas_del_tablero
+from backend.usuarios import rutas_de_usuarios
 from backend.vista_del_presupuesto import rutas_de_la_vista
 
 app = FastAPI(title="Maat Presupuesto")
@@ -65,4 +66,5 @@ api.include_router(rutas_de_las_bases_por_archivo)
 api.include_router(rutas_de_las_reglas)
 api.include_router(rutas_del_cierre)
 api.include_router(rutas_del_tablero)
+api.include_router(rutas_de_usuarios)
 app.include_router(api)
