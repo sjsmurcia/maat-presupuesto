@@ -9,9 +9,9 @@ import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/area_elegible.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/campos_de_rol_y_areas.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
-const _veTodas = 'Este rol ve todas las áreas.';
 
 /// Lo que manda el diálogo: el rol y las áreas, que van vacías si el rol
 /// no es por áreas.
@@ -51,66 +51,37 @@ class _Dialogo extends StatefulWidget {
   State<_Dialogo> createState() => _EstadoDelDialogo();
 }
 
-/// Las áreas solo se piden si el rol es por áreas. Que lleve al menos una
-/// lo valida la API, que dice por qué en el diálogo.
 class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   late String _rolId = widget.usuario.rolId;
   late final Set<String> _areas = {...?widget.usuario.areas};
 
-  bool get _esPorAreas =>
-      widget.roles.any((rol) => rol.id == _rolId && rol.porAreas);
-
   @override
-  Widget build(BuildContext context) {
-    final tenue = context.tokens.tenue;
-    return MarcoDelDialogo(
-      children: [
-        const Text('Cambiar el rol', style: _estiloTitulo),
-        Text(
-          widget.usuario.email,
-          style: TipografiaMaat.celda.copyWith(color: tenue),
-        ),
-        CampoDelDialogo(
-          rotulo: 'Rol',
-          child: ListaDelDialogo(
-            valor: _rolId,
-            opciones: {for (final rol in widget.roles) rol.id: rol.nombre},
-            alElegir: (id) => setState(() => _rolId = id),
-          ),
-        ),
-        if (_esPorAreas)
-          CampoDelDialogo(rotulo: 'Áreas que ve', child: _casillas())
-        else
-          Text(_veTodas, style: TipografiaMaat.nota.copyWith(color: tenue)),
-        if (rechazo case final rechazo?)
-          MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
-        BotonesDelDialogo(verbo: 'Guardar', alConfirmar: _guardar()),
-      ],
-    );
-  }
-
-  Widget _casillas() => Column(
+  Widget build(BuildContext context) => MarcoDelDialogo(
     children: [
-      for (final area in widget.areas)
-        CheckboxListTile(
-          value: _areas.contains(area.id),
-          title: Text(
-            '${area.codigo} · ${area.nombre}',
-            style: TipografiaMaat.celda,
-          ),
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          onChanged: (marcada) => setState(
-            () => marcada! ? _areas.add(area.id) : _areas.remove(area.id),
-          ),
+      const Text('Cambiar el rol', style: _estiloTitulo),
+      Text(
+        widget.usuario.email,
+        style: TipografiaMaat.celda.copyWith(color: context.tokens.tenue),
+      ),
+      CamposDeRolYAreas(
+        roles: widget.roles,
+        areas: widget.areas,
+        rolId: _rolId,
+        marcadas: _areas,
+        alElegirRol: (id) => setState(() => _rolId = id),
+        alMarcar: (area, {required marcada}) => setState(
+          () => marcada ? _areas.add(area) : _areas.remove(area),
         ),
+      ),
+      if (rechazo case final rechazo?)
+        MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
+      BotonesDelDialogo(verbo: 'Guardar', alConfirmar: _guardar()),
     ],
   );
 
   VoidCallback? _guardar() {
     if (estaEnviando) return null;
-    final areas = _esPorAreas ? [..._areas] : <String>[];
+    final areas = areasQueVan(widget.roles, _rolId, _areas);
     return () => unawaited(enviar(() => widget.guardar(_rolId, areas)));
   }
 }
