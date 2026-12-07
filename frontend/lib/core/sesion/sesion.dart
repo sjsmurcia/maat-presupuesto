@@ -4,6 +4,7 @@ class EmpresaElegida {
   const EmpresaElegida({
     required this.id,
     required this.nombre,
+    required this.rol,
     required this.permisos,
     required this.areas,
     required this.ejercicioActual,
@@ -13,6 +14,11 @@ class EmpresaElegida {
 
   final String id;
   final String nombre;
+
+  /// El nombre del rol del usuario en esta empresa, solo para mostrarlo: las
+  /// pantallas preguntan por el permiso (D30).
+  final String rol;
+
   final Set<String> permisos;
 
   /// Las áreas que el usuario ve; null quiere decir todas.

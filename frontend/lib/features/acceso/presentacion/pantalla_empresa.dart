@@ -244,7 +244,7 @@ class _NombreYRol extends StatelessWidget {
           style: _estiloNombre,
         ),
         Text(
-          '${fila.rol} · ${describirEjercicio(fila.empresa)}',
+          '${fila.empresa.rol} · ${describirEjercicio(fila.empresa)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: _estiloDetalle.copyWith(color: context.tokens.tenue),

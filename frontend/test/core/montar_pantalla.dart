@@ -27,6 +27,7 @@ const permisosDelAnalista = {
 const empresaDePrueba = EmpresaElegida(
   id: idEmpresaDemo,
   nombre: 'Empresa Demo',
+  rol: 'Analista de presupuesto',
   permisos: permisosDelAnalista,
   areas: null,
   ejercicioActual: anioDemo,
@@ -42,6 +43,7 @@ EmpresaElegida empresaCon({
 }) => EmpresaElegida(
   id: idEmpresaDemo,
   nombre: 'Empresa Demo',
+  rol: 'Analista de presupuesto',
   permisos: permisos,
   areas: null,
   ejercicioActual: anioDemo,

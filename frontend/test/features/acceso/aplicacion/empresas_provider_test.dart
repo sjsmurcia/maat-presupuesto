@@ -32,7 +32,7 @@ void main() {
 
       // Assert
       expect(empresas.single.empresa.id, idEmpresaDemo);
-      expect(empresas.single.rol, 'Analista de presupuesto');
+      expect(empresas.single.empresa.rol, 'Analista de presupuesto');
     },
   );
 
