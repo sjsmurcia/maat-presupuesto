@@ -137,7 +137,14 @@ class _MarcaEmpresaYDestinos extends StatelessWidget {
         _Marca(estaColapsada: estaColapsada, alAlternar: alAlternar),
         if (elegida != null && !estaColapsada) _Empresa(empresa: elegida),
         for (final grupo in GrupoDeMenu.values)
-          _Grupo(grupo: grupo, activo: activo, estaColapsada: estaColapsada),
+          if (Destino.visibles(grupo, elegida) case final destinos
+              when destinos.isNotEmpty)
+            _Grupo(
+              grupo: grupo,
+              destinos: destinos,
+              activo: activo,
+              estaColapsada: estaColapsada,
+            ),
       ],
     );
   }
@@ -316,17 +323,20 @@ class _MesAbierto extends StatelessWidget {
 class _Grupo extends StatelessWidget {
   const _Grupo({
     required this.grupo,
+    required this.destinos,
     required this.activo,
     required this.estaColapsada,
   });
 
   final GrupoDeMenu grupo;
+
+  /// Los que se ven; un grupo sin ninguno no se arma.
+  final List<Destino> destinos;
   final Destino? activo;
   final bool estaColapsada;
 
   @override
   Widget build(BuildContext context) {
-    final destinos = Destino.values.where((d) => d.grupo == grupo);
     return Padding(
       padding: const EdgeInsets.only(bottom: MedidasMaat.separacionGrupos),
       child: Column(
