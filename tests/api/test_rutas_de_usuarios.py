@@ -7,13 +7,17 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import Engine
 
+from backend.seguridad import verificar_password
 from tests.api.datos_de_prueba import (
     ADMINISTRACION,
     ANALISTA,
     AREA_D,
+    CORREO_NUEVO,
     EMPRESA_C,
     EMPRESA_D,
+    HASHER,
     NOMINA,
+    PASSWORD,
     RESPONSABLE,
     SEGUNDO_ANALISTA,
     encabezado_de,
@@ -22,6 +26,7 @@ from tests.api.datos_de_prueba import (
 )
 
 RUTA_C = f"/api/empresas/{EMPRESA_C}/usuarios"
+INICIAL = "dieciseis-letras"  # noqa: S105  el largo mínimo justo
 
 
 def _roles(motor: Engine) -> dict[str, dict[str, str]]:
@@ -194,3 +199,116 @@ def test_cambiar_sin_usuarios_editar_devuelve_403(cliente: TestClient, motor: En
     )
     # Assert
     assert respuesta.status_code == 403
+
+
+def _dar_de_alta(
+    cliente: TestClient, motor: Engine, email: str, rol: str = "analista",
+    areas: list[object] | None = None, password: str = INICIAL,
+) -> Response:
+    """El analista da de alta en C un correo con su contraseña inicial, su rol y sus áreas."""
+    cuerpo = {
+        "email": email, "password": password, "rol_id": _roles(motor)[rol]["id"],
+        "areas": [str(area) for area in areas or []],
+    }
+    return cliente.post(RUTA_C, json=cuerpo, headers=encabezado_de(ANALISTA))
+
+
+def _hash_de(motor: Engine, email: str) -> str | None:
+    with motor.connect() as conexion:
+        return conexion.exec_driver_sql(
+            "SELECT hash_password FROM usuarios WHERE email = %(m)s", {"m": email}
+        ).scalar()
+
+
+def test_dar_de_alta_un_correo_nuevo_crea_su_cuenta_con_la_contrasena_inicial(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    sembrar_un_responsable_en_c(motor)
+    # Act: el correo llega con mayúsculas y espacios
+    correo = f" {CORREO_NUEVO.upper()} "
+    respuesta = _dar_de_alta(cliente, motor, correo, "responsable", [NOMINA])
+    # Assert
+    assert respuesta.status_code == 201
+    nuevo = respuesta.json()
+    assert nuevo == {**_usuario(cliente, nuevo["id"]), "ya_tenia_cuenta": False}
+    assert (nuevo["email"], nuevo["rol"]["codigo"], nuevo["areas"]) == (
+        CORREO_NUEVO, "responsable", [str(NOMINA)]
+    )
+    hash_nuevo = _hash_de(motor, CORREO_NUEVO)
+    assert hash_nuevo is not None
+    assert verificar_password(HASHER, INICIAL, hash_nuevo)[0]
+
+
+def test_dar_de_alta_un_correo_de_otra_empresa_le_da_el_acceso_sin_tocar_su_contrasena(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el responsable entra solo a D
+    antes = _hash_de(motor, "responsable@ejemplo.edu")
+    # Act
+    respuesta = _dar_de_alta(cliente, motor, "responsable@ejemplo.edu")
+    # Assert: sigue entrando con la suya (decisión 131)
+    assert respuesta.status_code == 201
+    assert (respuesta.json()["id"], respuesta.json()["ya_tenia_cuenta"]) == (
+        str(RESPONSABLE), True
+    )
+    assert _usuario(cliente, RESPONSABLE)["rol"]["codigo"] == "analista"
+    assert _hash_de(motor, "responsable@ejemplo.edu") == antes
+    assert verificar_password(HASHER, PASSWORD, antes or "")[0]
+
+
+@pytest.mark.parametrize("activo", [True, False])
+def test_dar_de_alta_un_correo_que_ya_entra_a_la_empresa_devuelve_409(
+    cliente: TestClient, motor: Engine, activo: bool
+) -> None:
+    # Arrange
+    sembrar_un_responsable_en_c(motor)
+    ejecutar_sql(
+        motor, "UPDATE accesos SET activo = :a WHERE usuario_id = :s",
+        a=activo, s=SEGUNDO_ANALISTA,
+    )
+    antes = _listar(cliente)
+    # Act
+    respuesta = _dar_de_alta(cliente, motor, "segundo@ejemplo.edu", "responsable", [NOMINA])
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": "segundo@ejemplo.edu ya tiene acceso a esta empresa"}
+    assert _listar(cliente) == antes
+
+
+def test_dar_de_alta_con_una_contrasena_corta_devuelve_422_y_no_crea_nada(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Act: quince caracteres, uno menos que el mínimo
+    respuesta = _dar_de_alta(cliente, motor, CORREO_NUEVO, password=INICIAL[:-1])
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {
+        "mensaje": "La contraseña inicial necesita 16 caracteres o más."
+    }
+    assert _hash_de(motor, CORREO_NUEVO) is None
+
+
+def test_dar_de_alta_con_un_rol_por_areas_sin_areas_devuelve_422_y_no_crea_nada(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Act
+    respuesta = _dar_de_alta(cliente, motor, CORREO_NUEVO, "responsable", [])
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {
+        "mensaje": "El rol Responsable de área es por áreas: elige al menos un área"
+    }
+    assert _hash_de(motor, CORREO_NUEVO) is None
+
+
+def test_dar_de_alta_sin_usuarios_editar_devuelve_403(cliente: TestClient, motor: Engine) -> None:
+    # Act: el responsable entra a D, pero no administra sus usuarios
+    cuerpo = {"email": CORREO_NUEVO, "password": INICIAL,
+              "rol_id": _roles(motor)["analista"]["id"], "areas": []}
+    respuesta = cliente.post(
+        f"/api/empresas/{EMPRESA_D}/usuarios", json=cuerpo, headers=encabezado_de(RESPONSABLE)
+    )
+    # Assert
+    assert respuesta.status_code == 403
+    assert _hash_de(motor, CORREO_NUEVO) is None
