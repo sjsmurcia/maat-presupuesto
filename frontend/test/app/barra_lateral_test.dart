@@ -119,7 +119,7 @@ void main() {
       empresaCon(permisos: {...permisosDelAnalista}..remove('usuarios.editar')),
     ),
   ]) {
-    testWidgets('la barra $caso no muestra Usuarios ni su grupo', (
+    testWidgets('la barra $caso no muestra Usuarios, Roles ni su grupo', (
       tester,
     ) async {
       // Arrange y Act
@@ -127,6 +127,7 @@ void main() {
 
       // Assert
       expect(_item(Destino.usuarios.titulo), findsNothing);
+      expect(_item(Destino.roles.titulo), findsNothing);
       expect(find.text('ADMINISTRACIÓN'), findsNothing);
       expect(_item(Destino.cuentas.titulo), findsOneWidget);
     });

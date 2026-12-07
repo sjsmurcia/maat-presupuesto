@@ -52,6 +52,13 @@ enum Destino {
     '/usuarios',
     GrupoDeMenu.administracion,
     'usuarios.editar',
+  ),
+  roles(
+    'Roles',
+    Symbols.shield_person,
+    '/roles',
+    GrupoDeMenu.administracion,
+    'usuarios.editar',
   );
 
   const Destino(this.titulo, this.icono, this.ruta, this.grupo, [this.permiso]);

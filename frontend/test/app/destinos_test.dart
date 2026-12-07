@@ -13,6 +13,8 @@ void main() {
     ('Usuarios, sin empresa', Destino.usuarios, null, false),
     ('Usuarios, sin usuarios.editar', Destino.usuarios, sinUsuarios, false),
     ('Usuarios, con usuarios.editar', Destino.usuarios, empresaDePrueba, true),
+    ('Roles, sin usuarios.editar', Destino.roles, sinUsuarios, false),
+    ('Roles, con usuarios.editar', Destino.roles, empresaDePrueba, true),
   ]) {
     test('esVisiblePara con $caso da $esVisible', () {
       // Act y Assert
@@ -31,5 +33,16 @@ void main() {
     // Assert
     expect(catalogos, [Destino.cuentas, Destino.centros, Destino.reglas]);
     expect(administracion, isEmpty);
+  });
+
+  test('visibles con usuarios.editar da Usuarios y después Roles', () {
+    // Act
+    final administracion = Destino.visibles(
+      GrupoDeMenu.administracion,
+      empresaDePrueba,
+    );
+
+    // Assert
+    expect(administracion, [Destino.usuarios, Destino.roles]);
   });
 }
