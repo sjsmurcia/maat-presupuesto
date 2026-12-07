@@ -67,9 +67,14 @@ Future<void> _escribir(WidgetTester tester, String rotulo, String texto) async {
   await tester.pump();
 }
 
-/// Abre la lista que muestra [actual] y elige [opcion].
+/// Abre la lista que muestra [actual] y elige [opcion]. Toca la lista y no
+/// su texto, porque una pista no recibe el toque.
 Future<void> _elegir(WidgetTester tester, String actual, String opcion) async {
-  await _tocar(tester, find.text(actual));
+  final lista = find.ancestor(
+    of: find.text(actual),
+    matching: find.byType(DropdownButton<String>),
+  );
+  await _tocar(tester, lista);
   await _tocar(tester, find.text(opcion).last);
 }
 

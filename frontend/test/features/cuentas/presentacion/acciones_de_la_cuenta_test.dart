@@ -108,8 +108,8 @@ void main() {
     expect(cliente.leidas.where((ruta) => ruta == _ruta).length, 2);
   });
 
-  testWidgets('si la API la rechaza, su mensaje se lee en el diálogo, tal '
-      'cual', (tester) async {
+  testWidgets('si la API la rechaza, su mensaje se lee en el diálogo, y al '
+      'cerrarla no vuelve a pedir el catálogo', (tester) async {
     // Arrange
     const mensaje = 'La cuenta 1 tiene cuentas activas debajo: 1101';
     final cliente = await _montar(
@@ -117,12 +117,14 @@ void main() {
       respuestas: {'$_ruta/1/inactivar': const ErrorDeApi(409, mensaje)},
     );
     await _tocar(tester, find.byTooltip('Inactivar 1'));
+    await _tocar(tester, find.text('Inactivar'));
+    final conMensaje = find.text(mensaje).evaluate().length;
 
     // Act
-    await _tocar(tester, find.text('Inactivar'));
+    await _tocar(tester, find.text('Cancelar'));
 
     // Assert
-    expect(find.text(mensaje), findsOneWidget);
+    expect(conMensaje, 1);
     expect(cliente.leidas.where((ruta) => ruta == _ruta).length, 1);
   });
 
