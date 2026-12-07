@@ -5,16 +5,21 @@ from collections.abc import Sequence
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pwdlib import PasswordHash
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from backend.catalogos_por_archivo import areas_de
+from backend.configuracion import hasher_de_la_api
 from backend.db.modelos import Acceso, AccesoArea, Rol, Usuario
 from backend.errores import ErrorDeLaApi
 from backend.permisos import requiere_permiso
+from backend.seguridad import LARGO_MINIMO_DE_LA_PASSWORD, hashear_password
 
 UsuariosEditar = Annotated[Session, Depends(requiere_permiso("usuarios.editar"))]
+Hasher = Annotated[PasswordHash, Depends(hasher_de_la_api)]
+INICIAL_CORTA = f"La contraseña inicial necesita {LARGO_MINIMO_DE_LA_PASSWORD} caracteres o más."
 # Si el rol es por áreas o no, lo que le falta o le sobra a la lista de áreas (decisión 131).
 AREAS_QUE_NO_VAN = {
     True: "El rol {} es por áreas: elige al menos un área",
@@ -29,6 +34,13 @@ class RolYAreas(BaseModel):
 
     rol_id: uuid.UUID
     areas: list[uuid.UUID] = []
+
+
+class UsuarioNuevo(RolYAreas):
+    """El correo, la contraseña inicial y su acceso a la empresa."""
+
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(max_length=1024)
 
 
 def usuario_a_json(
@@ -71,6 +83,47 @@ def areas_por_acceso(
     for acceso, area in sesion.execute(consulta):
         areas.setdefault(acceso, []).append(area)
     return areas
+
+
+@rutas_de_usuarios.post("", status_code=201)
+def dar_de_alta(
+    empresa_id: uuid.UUID, datos: UsuarioNuevo, sesion: UsuariosEditar, hasher: Hasher
+) -> dict[str, Any]:
+    """Le da acceso a la empresa. Un correo que ya tiene cuenta sigue con su contraseña: la
+    inicial no se usa, y el administrador de una empresa no le cambia la cuenta (131)."""
+    if len(datos.password) < LARGO_MINIMO_DE_LA_PASSWORD:
+        raise ErrorDeLaApi(422, INICIAL_CORTA)
+    rol = validar_rol_y_areas(sesion, empresa_id, datos)
+    email = datos.email.strip().lower()
+    usuario = sesion.scalar(select(Usuario).where(Usuario.email == email))
+    if usuario is not None and _tiene_acceso(sesion, usuario.id, empresa_id):
+        raise ErrorDeLaApi(409, f"{email} ya tiene acceso a esta empresa")
+    ya_tenia_cuenta = usuario is not None
+    usuario = usuario or _crear_cuenta(sesion, hasher, email, datos.password)
+    acceso = Acceso(
+        id=uuid.uuid4(), usuario_id=usuario.id, empresa_id=empresa_id, rol_id=rol.id, activo=True
+    )
+    sesion.add(acceso)
+    sesion.flush()
+    _reemplazar_areas(sesion, acceso, set(datos.areas))
+    sesion.flush()
+    return {**usuario_a_json(acceso, email, rol, datos.areas), "ya_tenia_cuenta": ya_tenia_cuenta}
+
+
+def _tiene_acceso(sesion: Session, usuario_id: uuid.UUID, empresa_id: uuid.UUID) -> bool:
+    """Activo o no: un acceso inactivo no se vuelve a crear."""
+    consulta = select(Acceso.id).where(
+        Acceso.usuario_id == usuario_id, Acceso.empresa_id == empresa_id
+    )
+    return sesion.scalar(consulta) is not None
+
+
+def _crear_cuenta(sesion: Session, hasher: PasswordHash, email: str, password: str) -> Usuario:
+    usuario = Usuario(id=uuid.uuid4(), email=email, hash_password=hashear_password(hasher, password))
+    sesion.add(usuario)
+    # Sin relationship, el flush no sabe que la cuenta va antes que su acceso.
+    sesion.flush()
+    return usuario
 
 
 @rutas_de_usuarios.patch("/{usuario_id}")

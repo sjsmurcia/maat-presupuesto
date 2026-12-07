@@ -16,6 +16,7 @@ from tests.api.datos_de_prueba import (
     ANALISTA,
     AREA_D,
     CONFIGURACION,
+    CORREO_NUEVO,
     EMPRESA_C,
     EMPRESA_D,
     HASHER,
@@ -29,7 +30,7 @@ from tests.api.datos_de_prueba import (
 IDS = {
     "c": EMPRESA_C, "d": EMPRESA_D, "area_d": AREA_D,
     "analista": ANALISTA, "inactivo": INACTIVO, "responsable": RESPONSABLE,
-    "segundo": SEGUNDO_ANALISTA,
+    "segundo": SEGUNDO_ANALISTA, "nuevo": CORREO_NUEVO,
 }
 DE_LOS_USUARIOS = "IN (:analista, :inactivo, :responsable, :segundo)"
 # Lo que crean los tests del presupuesto, de la hoja a la raíz para respetar las llaves.
@@ -128,8 +129,14 @@ def _limpiar(conexion: Connection) -> None:
         conexion.execute(text(f"DELETE FROM {tabla} WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM accesos_areas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text(f"DELETE FROM sesiones WHERE usuario_id {DE_LOS_USUARIOS}"), IDS)
-    conexion.execute(text(f"DELETE FROM accesos WHERE usuario_id {DE_LOS_USUARIOS}"), IDS)
-    conexion.execute(text(f"DELETE FROM usuarios WHERE id {DE_LOS_USUARIOS}"), IDS)
+    # las de C y D también, porque el alta le da acceso a otro usuario
+    conexion.execute(
+        text(f"DELETE FROM accesos WHERE usuario_id {DE_LOS_USUARIOS} OR empresa_id IN (:c, :d)"),
+        IDS,
+    )
+    conexion.execute(
+        text(f"DELETE FROM usuarios WHERE id {DE_LOS_USUARIOS} OR email = :nuevo"), IDS
+    )
     conexion.execute(text("DELETE FROM areas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM cuentas WHERE empresa_id IN (:c, :d)"), IDS)
     conexion.execute(text("DELETE FROM empresas WHERE id IN (:c, :d)"), IDS)
