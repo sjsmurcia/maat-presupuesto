@@ -1,6 +1,6 @@
 # Frontend de Maat Presupuesto
 
-La app web (Flutter, PWA) de Maat Presupuesto: las 8 pantallas del lienzo de diseño. El enlace al lienzo está en Jira, en MP-5. Las reglas de negocio no se escriben aquí: las aplica la API, y la app muestra lo que la API responde.
+La app web (Flutter, PWA) de Maat Presupuesto: las pantallas del lienzo de diseño. El enlace al lienzo está en Jira, en MP-5. Las reglas de negocio no se escriben aquí: las aplica la API, y la app muestra lo que la API responde.
 
 ## Requisitos
 
