@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/ejemplos_usuarios.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_roles.dart';
 
@@ -18,6 +19,25 @@ final List<String> _permisos = [
       in ejemplosUsuarios['$_empresa/permisos']! as List<Object?>)
     (permiso! as Map<String, Object?>)['nombre']! as String,
 ];
+
+/// Un rol propio de la empresa, para ver su lápiz junto a los del sistema.
+const Map<String, Object?> _auditor = {
+  'id': 'rol-auditor',
+  'codigo': 'auditor',
+  'nombre': 'Auditor',
+  'es_sistema': false,
+  'por_areas': false,
+  'permisos': ['tablero.ver'],
+};
+
+/// Los roles de la demo y el [_auditor]; su PATCH responde vacío.
+final Map<String, Object?> _conElAuditor = {
+  '$_empresa/roles': [
+    ...ejemplosUsuarios['$_empresa/roles']! as List<Object?>,
+    _auditor,
+  ],
+  '$_empresa/roles/rol-auditor': null,
+};
 
 Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
@@ -50,6 +70,26 @@ List<String> _marcados(WidgetTester tester, String rol) => [
 
 int _lecturas(ClienteHttpFalso cliente, String ruta) =>
     cliente.leidas.where((leida) => leida == '$_empresa/$ruta').length;
+
+Future<void> _tocar(WidgetTester tester, Finder boton) async {
+  await tester.ensureVisible(boton);
+  await tester.tap(boton);
+  await tester.pumpAndSettle();
+}
+
+Finder _casillaDelDialogo(String texto) =>
+    find.widgetWithText(CheckboxListTile, texto);
+
+Future<void> _escribir(WidgetTester tester, String rotulo, String texto) async {
+  await tester.enterText(
+    find.descendant(
+      of: find.widgetWithText(CampoDelDialogo, rotulo.toUpperCase()),
+      matching: find.byType(TextField),
+    ),
+    texto,
+  );
+  await tester.pump();
+}
 
 void main() {
   testWidgets('con los ejemplos, el analista lleva los diez permisos', (
@@ -191,6 +231,116 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
+    expect(_lecturas(cliente, 'roles'), 2);
+  });
+
+  testWidgets('«Nuevo rol» lo manda por POST con lo elegido y vuelve a pedir '
+      'los roles', (tester) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.text('Nuevo rol'));
+    await _escribir(tester, 'Código', 'auditor');
+    await _escribir(tester, 'Nombre', 'Auditor');
+    await _tocar(tester, _casillaDelDialogo('Ver el tablero'));
+
+    // Act
+    await _tocar(tester, find.text('Crear el rol'));
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect((enviado.metodo, enviado.ruta), ('POST', '$_empresa/roles'));
+    expect(enviado.cuerpo, {
+      'codigo': 'auditor',
+      'nombre': 'Auditor',
+      'por_areas': false,
+      'permisos': ['tablero.ver'],
+    });
+    expect(_lecturas(cliente, 'roles'), 2);
+  });
+
+  for (final (dialogo, boton) in [
+    ('del rol nuevo', find.text('Nuevo rol')),
+    ('de editar', find.byTooltip('Editar el rol Auditor')),
+  ]) {
+    testWidgets('con «Cancelar» en el diálogo $dialogo, los roles no se '
+        'vuelven a pedir', (tester) async {
+      // Arrange
+      final cliente = await _montar(tester, otras: _conElAuditor);
+      await _tocar(tester, boton);
+
+      // Act
+      await _tocar(tester, find.text('Cancelar'));
+
+      // Assert
+      expect(cliente.enviados, isEmpty);
+      expect(_lecturas(cliente, 'roles'), 1);
+    });
+  }
+
+  testWidgets('si los roles no cargan, «Nuevo rol» se ve atenuado', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      otras: {'$_empresa/roles': const ErrorDeApi(500, 'Falló la base')},
+    );
+
+    // Assert
+    final boton = find.ancestor(
+      of: find.text('Nuevo rol'),
+      matching: find.byType(Opacity),
+    );
+    expect(tester.widget<Opacity>(boton).opacity, 0.45);
+  });
+
+  testWidgets('sin usuarios.editar, no ofrece crear un rol', (tester) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      permisos: {...permisosDelAnalista}..remove('usuarios.editar'),
+    );
+
+    // Assert
+    expect(find.text('Nuevo rol'), findsNothing);
+  });
+
+  testWidgets('un rol propio lleva el lápiz y los del sistema no', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, otras: _conElAuditor);
+
+    // Assert
+    expect(find.byTooltip('Editar el rol Auditor'), findsOneWidget);
+    expect(find.byTooltip('Editar el rol $_analista'), findsNothing);
+    expect(find.byTooltip('Editar el rol $_responsable'), findsNothing);
+  });
+
+  testWidgets('editar un rol propio lo manda por PATCH y vuelve a pedir los '
+      'roles', (tester) async {
+    // Arrange
+    final cliente = await _montar(tester, otras: _conElAuditor);
+    await _tocar(tester, find.byTooltip('Editar el rol Auditor'));
+    await _tocar(tester, _casillaDelDialogo('Ver el presupuesto'));
+
+    // Act
+    await _tocar(tester, find.text('Guardar el rol'));
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(
+      (enviado.metodo, enviado.ruta),
+      (
+        'PATCH',
+        '$_empresa/roles/rol-auditor',
+      ),
+    );
+    expect(enviado.cuerpo, {
+      'nombre': 'Auditor',
+      'por_areas': false,
+      'permisos': ['presupuesto.ver', 'tablero.ver'],
+    });
     expect(_lecturas(cliente, 'roles'), 2);
   });
 }
