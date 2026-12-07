@@ -11,6 +11,7 @@ import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto
 import 'package:maat_presupuesto/features/real/datos/ejemplos_real.dart';
 import 'package:maat_presupuesto/features/reglas/datos/ejemplos_reglas.dart';
 import 'package:maat_presupuesto/features/tablero/datos/ejemplos_tablero.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/ejemplos_usuarios.dart';
 
 /// El modo del cliente, que se pasa con `--dart-define=MP_CLIENTE=falso`.
 /// El build de Vercel nunca lo pasa, así que el sitio siempre usa la API.
@@ -45,6 +46,7 @@ final List<Map<String, Object?>> _ejemplos = [
   ejemplosReal,
   ejemplosCierre,
   ejemplosTablero,
+  ejemplosUsuarios,
 ];
 
 /// Con `falso`, el adaptador falso con los ejemplos de cada funcionalidad,
