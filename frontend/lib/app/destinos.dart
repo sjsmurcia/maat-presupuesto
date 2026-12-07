@@ -5,7 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 enum GrupoDeMenu {
   control('Control'),
   cierre('Cierre'),
-  catalogos('Catálogos');
+  catalogos('Catálogos'),
+  administracion('Administración');
 
   const GrupoDeMenu(this.titulo);
 
@@ -43,6 +44,12 @@ enum Destino {
     Symbols.call_split,
     '/reglas',
     GrupoDeMenu.catalogos,
+  ),
+  usuarios(
+    'Usuarios',
+    Symbols.manage_accounts,
+    '/usuarios',
+    GrupoDeMenu.administracion,
   );
 
   const Destino(this.titulo, this.icono, this.ruta, this.grupo);
