@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/reglas/datos/leer_lista.dart';
+import 'package:maat_presupuesto/features/reglas/datos/receptor.dart';
 import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
 import 'package:maat_presupuesto/features/reglas/datos/version_nueva.dart';
 
@@ -40,5 +41,15 @@ class ReglasApi {
       rutaDeLasReglas(empresaId, anio),
       cuerpo: version.aJson(),
     );
+  }
+
+  /// Los centros de la empresa que pueden recibir de una regla, en el orden
+  /// de la API; los demás no se ofrecen en el editor.
+  Future<List<Receptor>> listarReceptores(String empresaId) async {
+    final json = await _cliente.obtener('/empresas/$empresaId/centros');
+    return [
+      for (final centro in leerLista(json, (centro) => centro))
+        if (centro['recibe_de_reglas']! as bool) Receptor.desdeJson(centro),
+    ];
   }
 }

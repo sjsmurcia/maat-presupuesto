@@ -20,6 +20,16 @@ class _ClienteQueAnotaParametros extends ClienteHttpFalso {
   }
 }
 
+Map<String, Object?> _centro(String codigo, {required bool recibe}) => {
+  'codigo': codigo,
+  'nombre': 'Centro $codigo',
+  'codigo_superior': null,
+  'tipo': recibe ? 'ESPECIFICO' : 'GENERICO',
+  'area_id': 'a-1',
+  'activo': true,
+  'recibe_de_reglas': recibe,
+};
+
 void main() {
   test('listarVersiones pide las reglas del ejercicio en su ruta', () async {
     // Arrange: el falso responde solo en la ruta exacta.
@@ -66,6 +76,30 @@ void main() {
       expect(cliente.parametrosPedidos, [
         {'anio': '2026'},
       ]);
+    },
+  );
+
+  test(
+    'listarReceptores da los centros que la API marca que reciben de una '
+    'regla, en su orden',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '/empresas/emp-1/centros': [
+          _centro('CC-1000', recibe: true),
+          _centro('CC-1910', recibe: false),
+          _centro('CC-1990', recibe: true),
+        ],
+      });
+
+      // Act
+      final receptores = await ReglasApi(cliente).listarReceptores('emp-1');
+
+      // Assert
+      expect(
+        [for (final receptor in receptores) (receptor.codigo, receptor.nombre)],
+        [('CC-1000', 'Centro CC-1000'), ('CC-1990', 'Centro CC-1990')],
+      );
     },
   );
 }

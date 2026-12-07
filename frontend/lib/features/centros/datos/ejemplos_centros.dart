@@ -4,63 +4,6 @@ import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 /// con los centros y las áreas de la semilla de la demo
 /// (`scripts/semilla_demo.py`), con sus mismos ids.
 const ejemplosCentros = <String, Object?>{
-  '/empresas/$idEmpresaDemo/centros': [
-    {
-      'codigo': 'CB-0100',
-      'nombre': 'Ventas',
-      'codigo_superior': null,
-      'tipo': 'CEBE',
-      'area_id': 'a0000000-0000-0000-0000-000000000005',
-      'activo': true,
-    },
-    {
-      'codigo': 'CC-1000',
-      'nombre': 'Administración',
-      'codigo_superior': null,
-      'tipo': 'ESPECIFICO',
-      'area_id': 'a0000000-0000-0000-0000-000000000001',
-      'activo': true,
-    },
-    {
-      'codigo': 'CC-1100',
-      'nombre': 'Contabilidad',
-      'codigo_superior': 'CC-1000',
-      'tipo': 'ESPECIFICO',
-      'area_id': 'a0000000-0000-0000-0000-000000000004',
-      'activo': true,
-    },
-    {
-      'codigo': 'CC-1600',
-      'nombre': 'Tecnología',
-      'codigo_superior': null,
-      'tipo': 'ESPECIFICO',
-      'area_id': 'a0000000-0000-0000-0000-000000000003',
-      'activo': true,
-    },
-    {
-      'codigo': 'CC-1910',
-      'nombre': 'Servicios Generales',
-      'codigo_superior': null,
-      'tipo': 'GENERICO',
-      'area_id': 'a0000000-0000-0000-0000-000000000001',
-      'activo': true,
-    },
-    {
-      'codigo': 'CC-1920',
-      'nombre': 'Nube compartida',
-      'codigo_superior': null,
-      'tipo': 'GENERICO',
-      'area_id': 'a0000000-0000-0000-0000-000000000003',
-      'activo': true,
-    },
-    {
-      'codigo': 'CC-1990',
-      'nombre': 'Gerencia general',
-      'codigo_superior': null,
-      'tipo': 'INSTITUCIONAL',
-      'area_id': 'a0000000-0000-0000-0000-000000000001',
-      'activo': true,
-    },
-  ],
+  '/empresas/$idEmpresaDemo/centros': centrosDemo,
   '/empresas/$idEmpresaDemo/areas': areasDemo,
 };
