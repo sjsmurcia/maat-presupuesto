@@ -19,3 +19,10 @@ dependencies = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+# Desde la raíz, para que el informe diga presupuesto/__init__.py y no solo __init__.py:
+# con una fuente por carpeta, Sonar no sabe de cuál es cada __init__.py y descarta su cobertura.
+source = ["."]
+omit = ["tests/*", "alembic/*"]
+relative_files = true

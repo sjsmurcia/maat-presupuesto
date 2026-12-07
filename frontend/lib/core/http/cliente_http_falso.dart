@@ -59,6 +59,18 @@ class ClienteHttpFalso implements ClienteHttp {
     return Uint8List.fromList(_respuestaDe(ruta)! as List<int>);
   }
 
+  /// Con `/auth/refresh` entre los ejemplos, la sesión se renueva con su token
+  /// y su correo; sin él no hay sesión, como en un navegador sin la cookie.
+  @override
+  Future<SesionRenovada?> renovarSesion() async =>
+      switch (_respuestas['/auth/refresh']) {
+        {'access_token': final String token, 'correo': final String correo} => (
+          token: token,
+          correo: correo,
+        ),
+        _ => null,
+      };
+
   Object? _registrar(String metodo, String ruta, Object? cuerpo) {
     enviados.add((metodo: metodo, ruta: ruta, cuerpo: cuerpo));
     return _respuestaDe(ruta);

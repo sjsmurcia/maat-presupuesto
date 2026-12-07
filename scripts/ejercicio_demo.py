@@ -111,7 +111,7 @@ def _entrar_como_analista(
     app.dependency_overrides[usuario_actual] = lambda: analista_id
     try:
         # Con la empresa en la base de la URL, cada ruta se escribe desde la empresa.
-        with TestClient(app, base_url=f"http://testserver/api/empresas/{empresa_id}/") as cliente:
+        with TestClient(app, base_url=f"https://testserver/api/empresas/{empresa_id}/") as cliente:
             yield cliente
     finally:
         app.dependency_overrides.clear()

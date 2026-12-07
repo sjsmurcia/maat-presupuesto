@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/navegador/navegador.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
 import 'package:maat_presupuesto/features/centros/datos/ejemplos_centros.dart';
@@ -22,8 +23,15 @@ final clienteHttpProvider = Provider<ClienteHttp>(
     _modoCliente,
     '${Uri.base.origin}/api',
     token: () => ref.read(sesionProvider)?.token,
+    guardarToken: (nuevo) => _guardarToken(ref, nuevo),
   ),
 );
+
+/// El token del refresco sigue en la misma sesión; sin token, terminó.
+void _guardarToken(Ref ref, String? nuevo) {
+  final sesion = ref.read(sesionProvider.notifier);
+  nuevo == null ? sesion.cerrar() : sesion.renovarToken(nuevo);
+}
 
 /// Los ejemplos de todas las funcionalidades. Cada una llena el suyo, así
 /// que una pantalla nueva no toca esta lista. Es `final` porque los del
@@ -41,11 +49,18 @@ final List<Map<String, Object?>> _ejemplos = [
 
 /// Con `falso`, el adaptador falso con los ejemplos de cada funcionalidad,
 /// para correr la app sin la API; con cualquier otro modo, la API real
-/// (D48), que recibe el token de la sesión.
+/// (D48), que recibe el token de la sesión y renueva en turno con las otras
+/// pestañas (D129).
 ClienteHttp elegirClienteHttp(
   String modo,
   String urlBase, {
   LeerToken? token,
+  GuardarToken? guardarToken,
 }) => modo == 'falso'
     ? ClienteHttpFalso({for (final ejemplos in _ejemplos) ...ejemplos})
-    : ClienteHttpDio(urlBase, token: token);
+    : ClienteHttpDio(
+        urlBase,
+        token: token,
+        guardarToken: guardarToken,
+        enTurno: enTurnoEntrePestanas,
+      );

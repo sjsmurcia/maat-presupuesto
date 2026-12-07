@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -58,7 +59,360 @@ ClienteHttpDio _cliente(int codigo, Object cuerpo) {
   );
 }
 
+/// Responde por ruta, en el orden de la lista, y guarda cada petición. El
+/// refresco puede esperar, para que dos llamadas fallen antes de renovar.
+class _AdaptadorPorRuta implements HttpClientAdapter {
+  _AdaptadorPorRuta(this._respuestas);
+
+  final Map<String, List<(int, Object)>> _respuestas;
+  final List<RequestOptions> pedidos = [];
+  Completer<void>? esperaDelRefresco;
+
+  int vecesA(String ruta) => pedidos.where((p) => p.path == ruta).length;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    pedidos.add(options);
+    if (options.path == '/auth/refresh') await esperaDelRefresco?.future;
+    final (codigo, cuerpo) = _respuestas[options.path]!.removeAt(0);
+    return ResponseBody.fromString(
+      jsonEncode(cuerpo),
+      codigo,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// El token en memoria, como lo guarda la sesión.
+class _TokenEnMemoria {
+  String? valor = 'tk-viejo';
+}
+
+({ClienteHttpDio cliente, _AdaptadorPorRuta adaptador, _TokenEnMemoria token})
+_clienteQueRenueva(
+  Map<String, List<(int, Object)>> respuestas, {
+  _Turno? turno,
+}) {
+  final adaptador = _AdaptadorPorRuta(respuestas);
+  final token = _TokenEnMemoria();
+  final dio = Dio(BaseOptions(baseUrl: 'https://ejemplo.test/api'))
+    ..httpClientAdapter = adaptador;
+  final cliente = ClienteHttpDio.conDio(
+    dio,
+    token: () => token.valor,
+    guardarToken: (nuevo) => token.valor = nuevo,
+    enTurno: turno?.esperar ?? _sinEsperar,
+  );
+  return (cliente: cliente, adaptador: adaptador, token: token);
+}
+
+Future<T> _sinEsperar<T>(Future<T> Function() tarea) => tarea();
+
+/// El turno entre pestañas, que el test da cuando quiere: hasta entonces, la
+/// tarea espera.
+class _Turno {
+  final _pedido = Completer<void>();
+  final _llega = Completer<void>();
+
+  /// Se cumple cuando la renovación pide el turno.
+  Future<void> get pedido => _pedido.future;
+
+  void dar() => _llega.complete();
+
+  Future<T> esperar<T>(Future<T> Function() tarea) async {
+    _pedido.complete();
+    await _llega.future;
+    return tarea();
+  }
+}
+
+const (int, Object) _vencido = (401, {'mensaje': 'La sesión venció.'});
+const (int, Object) _refrescoBueno = (
+  200,
+  {
+    'access_token': 'tk-nuevo',
+    'token_type': 'bearer',
+    'expires_in': 900,
+    'correo': 'analista@ejemplo.test',
+  },
+);
+
+Matcher _errorDeApi(int codigo, String mensaje) => throwsA(
+  isA<ErrorDeApi>()
+      .having((e) => e.codigo, 'codigo', codigo)
+      .having((e) => e.mensaje, 'mensaje', mensaje),
+);
+
 void main() {
+  test(
+    'un 401 en una ruta de negocio renueva, guarda el token nuevo y reintenta '
+    'con él',
+    () async {
+      // Arrange
+      final (:cliente, :adaptador, :token) = _clienteQueRenueva({
+        '/empresas': [
+          _vencido,
+          (200, ['ok']),
+        ],
+        '/auth/refresh': [_refrescoBueno],
+      });
+
+      // Act
+      final respuesta = await cliente.obtener('/empresas');
+
+      // Assert
+      expect(respuesta, ['ok']);
+      expect(token.valor, 'tk-nuevo');
+      expect(adaptador.vecesA('/auth/refresh'), 1);
+      final reintento = adaptador.pedidos.last;
+      expect(reintento.headers['Authorization'], 'Bearer tk-nuevo');
+    },
+  );
+
+  test('dos llamadas que fallan a la vez comparten un solo refresco', () async {
+    // Arrange
+    final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+      '/a': [
+        _vencido,
+        (200, {'ruta': 'a'}),
+      ],
+      '/b': [
+        _vencido,
+        (200, {'ruta': 'b'}),
+      ],
+      '/auth/refresh': [_refrescoBueno],
+    });
+    adaptador.esperaDelRefresco = Completer<void>();
+
+    // Act: las dos reciben su 401 antes de que el refresco conteste.
+    final a = cliente.obtener('/a');
+    final b = cliente.obtener('/b');
+    await Future<void>.delayed(Duration.zero);
+    adaptador.esperaDelRefresco!.complete();
+
+    // Assert
+    expect(await a, {'ruta': 'a'});
+    expect(await b, {'ruta': 'b'});
+    expect(adaptador.vecesA('/auth/refresh'), 1);
+  });
+
+  test('un 401 en una ruta de /auth/ no renueva', () async {
+    // Arrange
+    final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+      '/auth/login': [
+        (401, {'mensaje': 'El correo o la contraseña no coinciden.'}),
+      ],
+    });
+
+    // Act y Assert
+    await expectLater(
+      cliente.enviar('/auth/login'),
+      _errorDeApi(401, 'El correo o la contraseña no coinciden.'),
+    );
+    expect(adaptador.vecesA('/auth/refresh'), 0);
+  });
+
+  test(
+    'si el refresco da 401, la sesión se limpia y sube el 401 original',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/empresas': [_vencido],
+        '/auth/refresh': [
+          (401, {'mensaje': 'La sesión terminó.'}),
+        ],
+      });
+
+      // Act y Assert
+      await expectLater(
+        cliente.obtener('/empresas'),
+        _errorDeApi(401, 'La sesión venció.'),
+      );
+      expect(token.valor, isNull);
+    },
+  );
+
+  test(
+    'si el refresco falla con un 500, la sesión no se toca y sube el 401 '
+    'original',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/empresas': [_vencido],
+        '/auth/refresh': [
+          (500, {'mensaje': 'Falló el servidor.'}),
+        ],
+      });
+
+      // Act y Assert
+      await expectLater(
+        cliente.obtener('/empresas'),
+        _errorDeApi(401, 'La sesión venció.'),
+      );
+      expect(token.valor, 'tk-viejo');
+    },
+  );
+
+  test(
+    'si el reintento vuelve a dar 401, no hay un segundo refresco',
+    () async {
+      // Arrange
+      final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+        '/empresas': [_vencido, _vencido],
+        '/auth/refresh': [_refrescoBueno, _refrescoBueno],
+      });
+
+      // Act y Assert
+      await expectLater(
+        cliente.obtener('/empresas'),
+        _errorDeApi(401, 'La sesión venció.'),
+      );
+      expect(adaptador.vecesA('/auth/refresh'), 1);
+    },
+  );
+
+  test(
+    'subir un archivo con el token vencido renueva y reintenta con el mismo '
+    'archivo',
+    () async {
+      // Arrange
+      final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+        '/real/archivo': [
+          _vencido,
+          (200, {'carga_id': 'c1'}),
+        ],
+        '/auth/refresh': [_refrescoBueno],
+      });
+
+      // Act
+      final respuesta = await cliente.subirArchivo(
+        '/real/archivo',
+        nombre: 'real.xlsx',
+        bytes: utf8.encode('cuenta,monto'),
+      );
+
+      // Assert
+      final reintento = adaptador.pedidos.last;
+      expect(respuesta, {'carga_id': 'c1'});
+      expect(reintento.headers['Authorization'], 'Bearer tk-nuevo');
+      expect(
+        (reintento.data as FormData).files.single.value.filename,
+        'real.xlsx',
+      );
+    },
+  );
+
+  test(
+    'renovarSesion devuelve el token nuevo y el correo, y guarda el token',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/auth/refresh': [_refrescoBueno],
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, (token: 'tk-nuevo', correo: 'analista@ejemplo.test'));
+      expect(token.valor, 'tk-nuevo');
+    },
+  );
+
+  test(
+    'renovarSesion con el refresco rechazado devuelve null y limpia la sesión',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/auth/refresh': [
+          (401, {'mensaje': 'La sesión venció. Vuelve a entrar.'}),
+        ],
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, isNull);
+      expect(token.valor, isNull);
+    },
+  );
+
+  test(
+    'renovarSesion con el servidor caído devuelve null y deja la sesión',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/auth/refresh': [
+          (500, {'mensaje': 'Falló el servidor.'}),
+        ],
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, isNull);
+      expect(token.valor, 'tk-viejo');
+    },
+  );
+
+  test(
+    'renovarSesion no manda el refresco hasta que le toca el turno',
+    () async {
+      // Arrange
+      final turno = _Turno();
+      final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+        '/auth/refresh': [_refrescoBueno],
+      }, turno: turno);
+
+      // Act
+      final renovada = cliente.renovarSesion();
+      await turno.pedido;
+      final antesDelTurno = adaptador.vecesA('/auth/refresh');
+      turno.dar();
+
+      // Assert
+      expect(antesDelTurno, 0);
+      expect(await renovada, (
+        token: 'tk-nuevo',
+        correo: 'analista@ejemplo.test',
+      ));
+      expect(adaptador.vecesA('/auth/refresh'), 1);
+    },
+  );
+
+  test('ante un 401, la renovación también espera su turno', () async {
+    // Arrange
+    final turno = _Turno();
+    final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+      '/empresas': [
+        _vencido,
+        (200, ['ok']),
+      ],
+      '/auth/refresh': [_refrescoBueno],
+    }, turno: turno);
+
+    // Act
+    final respuesta = cliente.obtener('/empresas');
+    await turno.pedido;
+    final antesDelTurno = adaptador.vecesA('/auth/refresh');
+    turno.dar();
+
+    // Assert
+    expect(antesDelTurno, 0);
+    expect(await respuesta, ['ok']);
+  });
+
   test('enviar con un 200 devuelve el cuerpo de la respuesta', () async {
     // Arrange
     final cliente = _cliente(200, {'access_token': 'tk-1'});

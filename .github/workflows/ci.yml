@@ -30,4 +30,54 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q --cov --cov-report=xml --cov-report=term:skip-covered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-python
+          path: coverage.xml
+
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar-flutter
+      - working-directory: frontend
+        run: dart format --output=none --set-exit-if-changed lib test
+      - working-directory: frontend
+        run: flutter analyze
+      - working-directory: frontend
+        run: flutter test --coverage
+      # Flutter escribe las rutas desde frontend/ y Sonar las busca desde la raíz del repo.
+      - working-directory: frontend
+        run: sed -i 's|^SF:lib/|SF:frontend/lib/|' coverage/lcov.info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-flutter
+          path: frontend/coverage/lcov.info
+
+  sonar:
+    needs: [pruebas, flutter]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Sin el secreto (un PR de Dependabot, o antes de crear el proyecto) el job pasa sin analizar.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - if: env.SONAR_TOKEN == ''
+        run: echo "::notice::Falta el secreto SONAR_TOKEN; no se analiza en SonarQube Cloud."
+      - if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          # Sonar usa la historia para saber qué código es nuevo.
+          fetch-depth: 0
+      - if: env.SONAR_TOKEN != ''
+        uses: ./.github/actions/preparar-flutter
+      - if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cobertura-*
+          merge-multiple: true
+          path: cobertura
+      - if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v8
