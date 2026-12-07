@@ -102,6 +102,7 @@ class _ReglasDelEjercicio extends ConsumerWidget {
       crearVersionConDialogo(context, (
         ejercicio: _ejercicio,
         mesAbierto: mesAbierto,
+        gasto: (generico: version.generico, cuenta: version.cuenta),
         desde: version,
         nombresDeBases: datos.nombresDeBases,
       )),
