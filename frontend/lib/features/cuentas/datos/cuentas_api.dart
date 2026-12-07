@@ -5,6 +5,7 @@ import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
+import 'package:maat_presupuesto/features/cuentas/datos/cuenta_nueva.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/vista_previa_de_cuentas.dart';
 
 final cuentasApiProvider = Provider<CuentasApi>(
@@ -56,6 +57,11 @@ class CuentasApi {
         nombre: archivo.nombre,
         bytes: archivo.bytes,
       );
+
+  /// Agrega una cuenta a mano, después del archivo (D39). Si no cumple las
+  /// reglas de la plantilla, la API la rechaza con un 422 que dice por qué.
+  Future<void> agregar(String empresaId, CuentaNueva cuenta) =>
+      _cliente.enviar(_cuentas(empresaId), cuerpo: cuenta.aJson());
 
   /// Cambia solo el nombre: con el código se amarran lo real y las líneas,
   /// así que no cambia (D70).
