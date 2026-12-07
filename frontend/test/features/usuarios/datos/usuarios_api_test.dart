@@ -87,6 +87,29 @@ void main() {
     },
   );
 
+  test('listarAreas lee el id, el código y el nombre de cada área', () async {
+    // Arrange
+    final api = UsuariosApi(
+      ClienteHttpFalso({
+        '$_empresa/areas': [
+          {
+            'id': 'a-1',
+            'codigo': 'TI',
+            'nombre': 'Tecnología',
+            'area_superior_id': null,
+            'activa': true,
+          },
+        ],
+      }),
+    );
+
+    // Act
+    final [area] = await api.listarAreas('emp-1');
+
+    // Assert
+    expect((area.id, area.codigo, area.nombre), ('a-1', 'TI', 'Tecnología'));
+  });
+
   test('cambiarRolYAreas manda el rol y las áreas por PATCH', () async {
     // Arrange
     final cliente = ClienteHttpFalso({'$_empresa/usuarios/u-1': null});

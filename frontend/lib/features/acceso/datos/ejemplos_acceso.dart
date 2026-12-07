@@ -24,6 +24,7 @@ const ejemplosAcceso = <String, Object?>{
         'real.cargar',
         'reglas.editar',
         'tablero.ver',
+        'usuarios.editar',
       ],
       'areas': null,
       'ejercicio_actual': anioDemo,

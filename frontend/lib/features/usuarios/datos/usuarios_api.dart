@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/area_elegible.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
 
@@ -27,6 +28,12 @@ class UsuariosApi {
   Future<List<Rol>> listarRoles(String empresaId) async => [
     for (final json in await _listar('/empresas/$empresaId/roles'))
       Rol.desdeJson(json),
+  ];
+
+  /// Las áreas de la empresa, por código, para nombrar las de cada usuario.
+  Future<List<AreaElegible>> listarAreas(String empresaId) async => [
+    for (final json in await _listar('/empresas/$empresaId/areas'))
+      AreaElegible.desdeJson(json),
   ];
 
   /// Cambia el rol del usuario en la empresa y sus áreas, que van solo si
