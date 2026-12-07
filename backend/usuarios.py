@@ -135,11 +135,7 @@ def cambiar_rol_y_areas(
     empresa_id: uuid.UUID, usuario_id: uuid.UUID, datos: RolYAreas, sesion: UsuariosEditar
 ) -> dict[str, Any]:
     """Cambia el acceso a la empresa; el usuario y su contraseña no se tocan."""
-    acceso = sesion.scalar(
-        select(Acceso).where(Acceso.empresa_id == empresa_id, Acceso.usuario_id == usuario_id)
-    )
-    if acceso is None:
-        raise ErrorDeLaApi(404, f"No existe el usuario {usuario_id} en esta empresa")
+    acceso = _acceso_de(sesion, empresa_id, usuario_id)
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
     if not _administra(sesion, rol.id) and not _otro_administra(sesion, acceso):
         raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
@@ -148,6 +144,31 @@ def cambiar_rol_y_areas(
     sesion.flush()
     email = sesion.get_one(Usuario, usuario_id).email
     return usuario_a_json(acceso, email, rol, datos.areas)
+
+
+@rutas_de_usuarios.post("/{usuario_id}/inactivar")
+def inactivar(
+    empresa_id: uuid.UUID, usuario_id: uuid.UUID, sesion: UsuariosEditar
+) -> dict[str, Any]:
+    """Ya no entra a esta empresa. Su rol y sus áreas se quedan en el acceso, y su cuenta
+    también, porque puede entrar a otras."""
+    acceso = _acceso_de(sesion, empresa_id, usuario_id)
+    if not _otro_administra(sesion, acceso):
+        raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
+    acceso.activo = False
+    sesion.flush()
+    email = sesion.get_one(Usuario, usuario_id).email
+    areas = areas_por_acceso(sesion, [acceso.id]).get(acceso.id, [])
+    return usuario_a_json(acceso, email, sesion.get_one(Rol, acceso.rol_id), areas)
+
+
+def _acceso_de(sesion: Session, empresa_id: uuid.UUID, usuario_id: uuid.UUID) -> Acceso:
+    acceso = sesion.scalar(
+        select(Acceso).where(Acceso.empresa_id == empresa_id, Acceso.usuario_id == usuario_id)
+    )
+    if acceso is None:
+        raise ErrorDeLaApi(404, f"No existe el usuario {usuario_id} en esta empresa")
+    return acceso
 
 
 def _administra(sesion: Session, rol_id: uuid.UUID) -> bool:

@@ -358,3 +358,66 @@ def test_dar_de_alta_sin_usuarios_editar_devuelve_403(cliente: TestClient, motor
     # Assert
     assert respuesta.status_code == 403
     assert _hash_de(motor, CORREO_NUEVO) is None
+
+
+def _inactivar(cliente: TestClient, usuario: object) -> Response:
+    """El analista inactiva el acceso a C de un usuario."""
+    return cliente.post(f"{RUTA_C}/{usuario}/inactivar", headers=encabezado_de(ANALISTA))
+
+
+def test_inactivar_deja_el_acceso_inactivo_con_su_rol_y_sus_areas(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el responsable entra a C con Administración
+    sembrar_un_responsable_en_c(motor)
+    # Act
+    respuesta = _inactivar(cliente, RESPONSABLE)
+    # Assert
+    assert respuesta.status_code == 200
+    assert respuesta.json() == _usuario(cliente, RESPONSABLE)
+    assert (respuesta.json()["activo"], respuesta.json()["areas"]) == (
+        False, [str(ADMINISTRACION)]
+    )
+
+
+def test_inactivar_el_acceso_propio_con_otro_que_administra_lo_inactiva(
+    cliente: TestClient,
+) -> None:
+    # Act: el segundo analista también administra C
+    respuesta = _inactivar(cliente, ANALISTA)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()["activo"]) == (200, False)
+
+
+def test_inactivar_al_ultimo_que_administra_devuelve_409_y_no_cambia_nada(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    _dejar_al_analista_como_el_ultimo_que_administra(motor)
+    antes = _listar(cliente)
+    # Act
+    respuesta = _inactivar(cliente, ANALISTA)
+    # Assert: complemento de la decisión 131
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": ULTIMO_QUE_ADMINISTRA}
+    assert _listar(cliente) == antes
+
+
+def test_inactivar_a_un_usuario_sin_acceso_a_la_empresa_devuelve_404(
+    cliente: TestClient,
+) -> None:
+    # Act: el responsable entra a D, no a C
+    respuesta = _inactivar(cliente, RESPONSABLE)
+    # Assert
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"mensaje": f"No existe el usuario {RESPONSABLE} en esta empresa"}
+
+
+def test_inactivar_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> None:
+    # Act: el responsable entra a D, pero no administra sus usuarios
+    respuesta = cliente.post(
+        f"/api/empresas/{EMPRESA_D}/usuarios/{RESPONSABLE}/inactivar",
+        headers=encabezado_de(RESPONSABLE),
+    )
+    # Assert
+    assert respuesta.status_code == 403
