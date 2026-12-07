@@ -9,6 +9,17 @@ const _separacionRotulo = 4.0;
 const _relleno = EdgeInsets.symmetric(horizontal: 10);
 const _esquinas = BorderRadius.all(Radius.circular(MedidasMaat.radio));
 
+/// Abre [dialogo] sobre el velo de Maat y da lo que devuelva al cerrarse;
+/// Esc y el velo lo cierran sin respuesta.
+Future<T?> abrirDialogo<T>(BuildContext context, Widget dialogo) {
+  final velo = context.tokens.velo;
+  return showDialog<T>(
+    context: context,
+    barrierColor: velo.withValues(alpha: MedidasMaat.opacidadVelo),
+    builder: (_) => dialogo,
+  );
+}
+
 /// Un diálogo con su ancho, su relleno y sus piezas una debajo de otra.
 class MarcoDelDialogo extends StatelessWidget {
   const MarcoDelDialogo({required this.children, super.key});

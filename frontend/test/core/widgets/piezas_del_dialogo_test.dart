@@ -192,4 +192,38 @@ void main() {
     expect(find.text('Guardar'), findsNothing);
     expect(await respuesta, isNull);
   });
+
+  testWidgets('abrirDialogo pone el velo de Maat y da lo que devuelve el '
+      'diálogo', (tester) async {
+    // Arrange
+    late Future<String?> respuesta;
+    await _montar(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => respuesta = abrirDialogo<String>(
+            context,
+            Builder(
+              builder: (dialogo) => TextButton(
+                onPressed: () => Navigator.of(dialogo).pop('listo'),
+                child: const Text('Cerrar'),
+              ),
+            ),
+          ),
+          child: const Text('Abrir'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    final velo = tester.widget<ModalBarrier>(find.byType(ModalBarrier).last);
+
+    // Act
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(velo.color, TokensMaat.claro.velo.withValues(alpha: 0.32));
+    expect(await respuesta, 'listo');
+  });
 }
