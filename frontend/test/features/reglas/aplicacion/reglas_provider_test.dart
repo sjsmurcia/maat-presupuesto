@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/http/empresa_demo.dart';
+import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
 import 'package:maat_presupuesto/features/reglas/datos/ejemplos_reglas.dart';
 
@@ -35,5 +36,35 @@ void main() {
       'base-metros': 'Metros cuadrados',
       'base-usuarios': 'Usuarios de sistemas',
     });
+  });
+  test('las opciones de la regla nueva traen los genéricos activos y las '
+      'cuentas que se reparten', () async {
+    // Arrange
+    final contenedor = ProviderContainer.test(
+      overrides: [
+        clienteHttpProvider.overrideWithValue(
+          ClienteHttpFalso({...ejemplosReglas, ...ejemplosCuentas}),
+        ),
+      ],
+    );
+
+    // Act
+    final opciones = await contenedor.read(
+      opcionesDeLaReglaNuevaProvider(idEmpresaDemo).future,
+    );
+
+    // Assert
+    expect(opciones.genericos, {
+      'CC-1910': 'Servicios Generales',
+      'CC-1920': 'Nube compartida',
+    });
+    expect(opciones.cuentas.keys, [
+      '5101',
+      '5201',
+      '5202',
+      '5203',
+      '5204',
+      '6101',
+    ]);
   });
 }

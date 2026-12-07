@@ -12,6 +12,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': false,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '1101',
@@ -21,6 +22,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '2',
@@ -30,6 +32,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': false,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '2101',
@@ -39,6 +42,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '4',
@@ -48,6 +52,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': false,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '4101',
@@ -57,6 +62,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': false,
     },
     {
       'codigo': '5',
@@ -66,6 +72,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': false,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '5101',
@@ -75,6 +82,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': true,
     },
     {
       'codigo': '5201',
@@ -84,6 +92,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': true,
     },
     {
       'codigo': '5202',
@@ -93,6 +102,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': true,
     },
     {
       'codigo': '5203',
@@ -102,6 +112,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': true,
     },
     {
       'codigo': '5204',
@@ -111,6 +122,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': true,
     },
     {
       'codigo': '5299',
@@ -120,6 +132,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': false,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '6',
@@ -129,6 +142,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': false,
       'activa': true,
       'recibe_presupuesto': false,
+      'se_reparte': false,
     },
     {
       'codigo': '6101',
@@ -138,6 +152,7 @@ const ejemplosCuentas = <String, Object?>{
       'es_detalle': true,
       'activa': true,
       'recibe_presupuesto': true,
+      'se_reparte': true,
     },
   ],
 };
