@@ -15,7 +15,6 @@ import '../cliente_que_rechaza.dart';
 const _rutaDeLasReglas = '/empresas/$idEmpresaDemo/ejercicios/$anioDemo/reglas';
 final Finder _nuevaVersion = find.text('Nueva versión');
 final Finder _guardar = find.text('Guardar la versión');
-final Finder _centroDelUltimoFijo = find.byType(DropdownButton<String>).last;
 
 /// Con [espera], el GET de las reglas responde recién cuando el test la
 /// completa: así se ve la pantalla mientras las vuelve a pedir.
@@ -34,8 +33,9 @@ class _ClienteQueDemoraLasReglas extends ClienteHttpFalso {
   }
 }
 
-Future<ClienteHttpFalso> _abrirEn5203(
+Future<ClienteHttpFalso> _abrirEnElGasto(
   WidgetTester tester, {
+  String gasto = '5203',
   EmpresaElegida empresa = empresaDePrueba,
   ClienteHttpFalso Function(Map<String, Object?>) crearCliente =
       ClienteHttpFalso.new,
@@ -48,7 +48,7 @@ Future<ClienteHttpFalso> _abrirEn5203(
     crearCliente: crearCliente,
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('5203'));
+  await tester.tap(find.text(gasto));
   await tester.pumpAndSettle();
   return cliente;
 }
@@ -79,7 +79,7 @@ void main() {
       tester,
     ) async {
       // Arrange
-      await _abrirEn5203(tester, empresa: empresa);
+      await _abrirEnElGasto(tester, empresa: empresa);
 
       // Act
       await _tocar(tester, _nuevaVersion);
@@ -93,7 +93,7 @@ void main() {
   testWidgets('guarda una copia de la versión que se mira desde el mes '
       'abierto', (tester) async {
     // Arrange
-    final cliente = await _abrirEn5203(tester);
+    final cliente = await _abrirEnElGasto(tester);
     await _tocar(tester, _nuevaVersion);
 
     // Act
@@ -124,7 +124,7 @@ void main() {
 
   testWidgets('guarda desde el mes que se elige', (tester) async {
     // Arrange
-    final cliente = await _abrirEn5203(tester);
+    final cliente = await _abrirEnElGasto(tester);
     await _tocar(tester, _nuevaVersion);
 
     // Act
@@ -141,7 +141,7 @@ void main() {
       'abierto', (tester) async {
     // Arrange
     const mensaje = 'Los porcentajes tienen que sumar 100 y suma 95';
-    await _abrirEn5203(
+    await _abrirEnElGasto(
       tester,
       crearCliente: (respuestas) =>
           ClienteQueRechaza(respuestas, const ErrorDeApi(422, mensaje)),
@@ -160,7 +160,10 @@ void main() {
       'editó', (tester) async {
     // Arrange
     final cliente =
-        await _abrirEn5203(tester, crearCliente: _ClienteQueDemoraLasReglas.new)
+        await _abrirEnElGasto(
+              tester,
+              crearCliente: _ClienteQueDemoraLasReglas.new,
+            )
             as _ClienteQueDemoraLasReglas;
     await _tocar(tester, _nuevaVersion);
     final espera = cliente.espera = Completer<void>();
@@ -186,14 +189,18 @@ void main() {
       tester,
     ) async {
       // Arrange
-      final cliente = await _abrirEn5203(tester);
+      final cliente = await _abrirEnElGasto(tester);
       await _tocar(tester, _nuevaVersion);
 
       // Act
       await _tocar(tester, find.text('Agregar un monto fijo'));
-      await _tocar(tester, _centroDelUltimoFijo);
+      await _tocar(tester, find.byKey(const ValueKey('fijo-2-centro')));
       await _tocar(tester, find.text('CC-1100 · Contabilidad').last);
-      await _escribir(tester, find.byType(TextField).last, '2500.50');
+      await _escribir(
+        tester,
+        find.byKey(const ValueKey('fijo-2-monto')),
+        '2500.50',
+      );
       await _tocar(tester, _guardar);
 
       // Assert
@@ -207,12 +214,12 @@ void main() {
       tester,
     ) async {
       // Arrange
-      await _abrirEn5203(tester);
+      await _abrirEnElGasto(tester);
       await _tocar(tester, _nuevaVersion);
       await _tocar(tester, find.text('Agregar un monto fijo'));
 
       // Act
-      await _tocar(tester, _centroDelUltimoFijo);
+      await _tocar(tester, find.byKey(const ValueKey('fijo-2-centro')));
 
       // Assert: un genérico no recibe (D81).
       expect(find.text('CC-1000 · Administración'), findsWidgets);
@@ -223,11 +230,15 @@ void main() {
       tester,
     ) async {
       // Arrange
-      final cliente = await _abrirEn5203(tester);
+      final cliente = await _abrirEnElGasto(tester);
       await _tocar(tester, _nuevaVersion);
 
       // Act
-      await _escribir(tester, find.byType(TextField), '16000');
+      await _escribir(
+        tester,
+        find.byKey(const ValueKey('fijo-1-monto')),
+        '16000',
+      );
       await _tocar(tester, _guardar);
 
       // Assert
@@ -238,7 +249,7 @@ void main() {
 
     testWidgets('uno que se quita no se guarda', (tester) async {
       // Arrange
-      final cliente = await _abrirEn5203(tester);
+      final cliente = await _abrirEnElGasto(tester);
       await _tocar(tester, _nuevaVersion);
 
       // Act
@@ -252,11 +263,84 @@ void main() {
     testWidgets('mientras uno no tiene centro, «Guardar» se ve a 0.45 y no '
         'manda nada', (tester) async {
       // Arrange
-      final cliente = await _abrirEn5203(tester);
+      final cliente = await _abrirEnElGasto(tester);
       await _tocar(tester, _nuevaVersion);
 
       // Act
       await _tocar(tester, find.text('Agregar un monto fijo'));
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(_opacidadDe(tester, _guardar), 0.45);
+      expect(cliente.enviados, isEmpty);
+    });
+  });
+
+  group('los pedazos', () {
+    Future<List<Object?>> pedazosGuardados(ClienteHttpFalso cliente) async {
+      final cuerpo = cliente.enviados.single.cuerpo! as Map<String, Object?>;
+      return cuerpo['pedazos']! as List<Object?>;
+    }
+
+    /// Cada lista de un pedazo lleva su letra: `C-centro`…
+    Future<void> elegir(
+      WidgetTester tester,
+      String lista,
+      String opcion,
+    ) async {
+      await _tocar(tester, find.byKey(ValueKey(lista)));
+      await _tocar(tester, find.text(opcion).last);
+    }
+
+    testWidgets('uno nuevo entero a un centro se guarda con su porcentaje', (
+      tester,
+    ) async {
+      // Arrange
+      final cliente = await _abrirEnElGasto(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.text('Agregar un pedazo'));
+      await _escribir(tester, find.byKey(const ValueKey('C-porcentaje')), '10');
+      await elegir(tester, 'C-centro', 'CC-1600 · Tecnología');
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect((await pedazosGuardados(cliente)).last, {
+        'porcentaje': '10',
+        'centro': 'CC-1600',
+      });
+    });
+
+    testWidgets('uno que se quita no se guarda', (tester) async {
+      // Arrange
+      final cliente = await _abrirEnElGasto(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.byTooltip('Quitar este pedazo').first);
+      await _tocar(tester, _guardar);
+
+      // Assert
+      expect(await pedazosGuardados(cliente), [
+        {
+          'porcentaje': '60',
+          'base_id': 'base-metros',
+          'toda_la_base': true,
+          'destinos': <String>[],
+        },
+      ]);
+    });
+
+    testWidgets('mientras uno no tiene porcentaje, «Guardar» se ve a 0.45 y '
+        'no manda nada', (tester) async {
+      // Arrange
+      final cliente = await _abrirEnElGasto(tester);
+      await _tocar(tester, _nuevaVersion);
+
+      // Act
+      await _tocar(tester, find.text('Agregar un pedazo'));
+      await elegir(tester, 'C-centro', 'CC-1600 · Tecnología');
       await _tocar(tester, _guardar);
 
       // Assert

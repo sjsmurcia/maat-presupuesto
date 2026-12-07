@@ -9,10 +9,11 @@ import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/guardar_version_provider.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
+import 'package:maat_presupuesto/features/reglas/datos/receptor.dart';
 import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
 import 'package:maat_presupuesto/features/reglas/datos/version_nueva.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/fijos_del_editor.dart';
-import 'package:maat_presupuesto/features/reglas/presentacion/tramos_de_la_version.dart';
+import 'package:maat_presupuesto/features/reglas/presentacion/pedazos_del_editor.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 const _separacionDelTitulo = 4.0;
@@ -55,12 +56,19 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
     for (final fijo in widget.datos.desde.fijos)
       FijoEnEdicion(centro: fijo.centro, monto: fijo.monto.toStringAsFixed(2)),
   ];
+  late final List<PedazoEnEdicion> _pedazos = [
+    for (final pedazo in widget.datos.desde.pedazos)
+      PedazoEnEdicion.copiaDe(pedazo),
+  ];
   var _estaGuardando = false;
 
   @override
   void dispose() {
     for (final fijo in _fijos) {
       fijo.dispose();
+    }
+    for (final pedazo in _pedazos) {
+      pedazo.dispose();
     }
     super.dispose();
   }
@@ -73,11 +81,7 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
       children: [
         _Titulo(datos.desde),
         _campoDelMes(),
-        _tramoDeLosFijos(),
-        MarcoDelTramo(
-          tituloDeLosPedazos,
-          filasDePedazos(datos.desde.pedazos, datos.nombresDeBases),
-        ),
+        ..._tramos(),
         if (rechazo != null)
           MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
         BotonesDelDialogo(
@@ -89,9 +93,11 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
   }
 
   /// Se atenúa mientras va en camino, para no mandarla dos veces, y
-  /// mientras a un monto fijo le falta su centro o su monto.
+  /// mientras a un monto fijo o a un pedazo le falta algo para mandarse.
   bool get _sePuedeGuardar =>
-      !_estaGuardando && _fijos.every((fijo) => fijo.estaCompleto);
+      !_estaGuardando &&
+      _fijos.every((fijo) => fijo.estaCompleto) &&
+      _pedazos.every((pedazo) => pedazo.estaCompleto);
 
   Widget _campoDelMes() {
     final datos = widget.datos;
@@ -106,31 +112,49 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
   }
 
   /// Los centros que reciben se piden al abrir; un error sale tal cual.
-  Widget _tramoDeLosFijos() {
+  List<Widget> _tramos() {
     final empresaId = widget.datos.ejercicio.empresaId;
     return switch (ref.watch(receptoresProvider(empresaId))) {
-      AsyncData(:final value) => FijosDelEditor(
-        fijos: _fijos,
-        receptores: {
-          for (final receptor in value)
-            receptor.codigo: '${receptor.codigo} · ${receptor.nombre}',
-        },
-        alAgregar: () => setState(() => _fijos.add(FijoEnEdicion())),
-        alQuitar: _quitarFijo,
-        alCambiar: () => setState(() {}),
-      ),
-      AsyncError(:final error) => MaatBanner(
-        tono: TonoDeBanner.bloqueo,
-        mensaje: error is ErrorDeApi ? error.mensaje : '$error',
-      ),
-      _ => const LinearProgressIndicator(),
+      AsyncData(:final value) => _tramosEditables(value),
+      AsyncError(:final error) => [
+        MaatBanner(
+          tono: TonoDeBanner.bloqueo,
+          mensaje: error is ErrorDeApi ? error.mensaje : '$error',
+        ),
+      ],
+      _ => const [LinearProgressIndicator()],
     };
   }
 
+  List<Widget> _tramosEditables(List<Receptor> receptores) {
+    final centros = {
+      for (final receptor in receptores)
+        receptor.codigo: '${receptor.codigo} · ${receptor.nombre}',
+    };
+    return [
+      FijosDelEditor(
+        fijos: _fijos,
+        receptores: centros,
+        alAgregar: () => setState(() => _fijos.add(FijoEnEdicion())),
+        alQuitar: (fijo) => _quitar(_fijos, fijo, fijo.dispose),
+        alCambiar: _alCambiar,
+      ),
+      PedazosDelEditor(
+        pedazos: _pedazos,
+        opciones: (centros: centros, bases: widget.datos.nombresDeBases),
+        alAgregar: () => setState(() => _pedazos.add(PedazoEnEdicion())),
+        alQuitar: (pedazo) => _quitar(_pedazos, pedazo, pedazo.dispose),
+        alCambiar: _alCambiar,
+      ),
+    ];
+  }
+
+  void _alCambiar() => setState(() {});
+
   /// Su campo se suelta después del cuadro en que deja de verse.
-  void _quitarFijo(FijoEnEdicion fijo) {
-    setState(() => _fijos.remove(fijo));
-    WidgetsBinding.instance.addPostFrameCallback((_) => fijo.dispose());
+  void _quitar<T>(List<T> filas, T fila, VoidCallback soltar) {
+    setState(() => filas.remove(fila));
+    WidgetsBinding.instance.addPostFrameCallback((_) => soltar());
   }
 
   /// Mientras va en camino, «Guardar» se atenúa para no mandarla dos veces.
@@ -154,7 +178,7 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
         for (final fijo in _fijos)
           (centro: fijo.centro!, monto: fijo.monto.text),
       ],
-      pedazos: desde.pedazos,
+      pedazos: [for (final pedazo in _pedazos) pedazo.aPedazo()],
     );
   }
 }
