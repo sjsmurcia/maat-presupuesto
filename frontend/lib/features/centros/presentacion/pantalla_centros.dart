@@ -18,6 +18,7 @@ import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.d
 import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_area.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/importar_del_arbol.dart';
+import 'package:maat_presupuesto/features/centros/presentacion/nueva_area.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/nuevo_centro.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -167,13 +168,18 @@ class _Cabecera extends StatelessWidget {
               alTerminar: alTerminarLaPlantilla,
             ),
             BotonDeImportarElArbol(empresa: empresa, arbol: arbol),
-            if (arbol == Arbol.centros)
-              BotonDeNuevoCentro(empresa: empresa, catalogo: catalogo),
+            _nuevo(arbol),
           ],
         );
       },
     );
   }
+
+  /// El botón principal: agrega uno a mano al árbol de la pestaña.
+  Widget _nuevo(Arbol arbol) => switch (arbol) {
+    Arbol.centros => BotonDeNuevoCentro(empresa: empresa, catalogo: catalogo),
+    Arbol.areas => BotonDeNuevaArea(empresa: empresa, catalogo: catalogo),
+  };
 }
 
 class _FalloDeCarga extends StatelessWidget {
