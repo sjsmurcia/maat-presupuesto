@@ -136,6 +136,42 @@ def test_roles_crear_uno_que_no_es_de_la_empresa_lanza_error(
     assert isinstance(error.value.orig, InsufficientPrivilege)
 
 
+def test_roles_el_mismo_codigo_dos_veces_en_una_empresa_lanza_error(conexion: Connection) -> None:
+    # Arrange: el código es único dentro de su empresa (Jira MP-1, comentario 10381)
+    _crear_rol(conexion, "auditor", EMPRESA_A)
+    # Act / Assert
+    with pytest.raises(IntegrityError, match="roles_empresa_id_codigo_key"):
+        _crear_rol(conexion, "auditor", EMPRESA_A)
+
+
+def test_roles_el_mismo_codigo_en_dos_empresas_queda_en_las_dos(conexion: Connection) -> None:
+    # Arrange
+    _crear_rol(conexion, "auditor", EMPRESA_A)
+    # Act
+    _crear_rol(conexion, "auditor", EMPRESA_B)
+    # Assert
+    assert _codigos_de_roles(conexion) == ["analista", "auditor", "auditor", "responsable"]
+
+
+@pytest.mark.parametrize("codigo", ["analista", "responsable"])
+def test_roles_uno_propio_con_el_codigo_de_uno_del_sistema_lanza_error(
+    conexion: Connection, codigo: str
+) -> None:
+    # Act / Assert
+    with pytest.raises(IntegrityError, match="ck_roles_codigo_propio"):
+        _crear_rol(conexion, codigo, EMPRESA_A)
+
+
+def test_roles_otro_del_sistema_con_un_codigo_que_ya_existe_lanza_error(
+    conexion: Connection,
+) -> None:
+    # Arrange: los del sistema van sin empresa, y entre ellos el código tampoco se repite
+    insertar = text("INSERT INTO roles (codigo, nombre) VALUES ('analista', 'Otro analista')")
+    # Act / Assert
+    with pytest.raises(IntegrityError, match="ux_roles_codigo_del_sistema"):
+        conexion.execute(insertar)
+
+
 def test_roles_con_el_usuario_en_la_sesion_ve_los_de_sus_accesos(conexion: Connection) -> None:
     # Arrange: su acceso a A lleva un rol propio de A, y todavía no eligió empresa
     rol = _crear_rol(conexion, "auditor_a", EMPRESA_A)
