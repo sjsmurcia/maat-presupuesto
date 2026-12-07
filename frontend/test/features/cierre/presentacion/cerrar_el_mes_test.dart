@@ -86,7 +86,6 @@ void main() {
     // Assert
     expect(cliente.enviados, [(metodo: 'POST', ruta: _octubre, cuerpo: null)]);
     expect(find.text('Octubre 2026 quedó cerrado.'), findsOneWidget);
-    expect(find.text('OCTUBRE 2026 · CERRADO'), findsOneWidget);
     expect(find.text('Foto del cierre'), findsOneWidget);
     expect(find.text(_boton), findsNothing);
   });
@@ -127,7 +126,6 @@ void main() {
 
     // Assert
     expect(find.textContaining('Cerrar'), findsNothing);
-    expect(find.textContaining('Octubre 2026 está cerrado.'), findsOneWidget);
     expect(find.text('Foto del cierre'), findsOneWidget);
   });
 

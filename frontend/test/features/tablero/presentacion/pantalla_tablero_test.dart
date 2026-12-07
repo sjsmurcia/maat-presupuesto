@@ -64,7 +64,7 @@ void main() {
     expect(find.text('OCTUBRE 2026 · ABIERTO'), findsOneWidget);
     expect(find.text('5204 Servicios en la nube'), findsOneWidget);
     expect(find.text('Total de gastos'), findsOneWidget);
-    expect(find.textContaining('Octubre está abierto'), findsOneWidget);
+    expect(find.textContaining('está abierto'), findsNothing);
   });
 
   testWidgets('sin tablero.ver muestra que no tiene acceso y no pide el '
