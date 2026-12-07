@@ -16,6 +16,7 @@ import 'package:maat_presupuesto/features/cuentas/aplicacion/catalogo_de_cuentas
 import 'package:maat_presupuesto/features/cuentas/datos/cuenta.dart';
 import 'package:maat_presupuesto/features/cuentas/presentacion/acciones_de_la_cuenta.dart';
 import 'package:maat_presupuesto/features/cuentas/presentacion/importar_cuentas.dart';
+import 'package:maat_presupuesto/features/cuentas/presentacion/nueva_cuenta.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _sangriaPorNivel = 16.0;
@@ -126,6 +127,7 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
     titulo: 'Catálogo de cuentas',
     estado: _Resumen(cuentas),
     acciones: [
+      BotonDeNuevaCuenta(empresa: widget.empresa, cuentas: cuentas ?? const []),
       BotonDeLaPlantillaDeCuentas(
         empresa: widget.empresa,
         alTerminar: (rechazo) {
