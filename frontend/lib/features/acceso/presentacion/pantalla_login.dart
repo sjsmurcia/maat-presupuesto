@@ -81,6 +81,8 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
   }
 }
 
+/// Sin `isDense`: con él, el recuadro del correo se ajusta al texto y no al
+/// alto, y solo el de la contraseña llega al alto por el ojo.
 InputDecoration _decoracion(
   BuildContext context, {
   bool tieneError = false,
@@ -90,7 +92,6 @@ InputDecoration _decoracion(
   final colorBorde = tieneError ? tokens.descuadre : tokens.borde;
   final colorFoco = tieneError ? tokens.descuadre : tokens.accion;
   return InputDecoration(
-    isDense: true,
     filled: true,
     fillColor: tokens.surface,
     constraints: const BoxConstraints.tightFor(height: MedidasMaat.campoAcceso),
