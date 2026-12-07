@@ -257,7 +257,11 @@ class _Centros extends StatelessWidget {
     return _Tabla<Centro>(
       filas: catalogo.centros,
       nota: _notaDeCentros,
-      acciones: (fila) => AccionesDelCentro(fila.elemento, empresa: empresa),
+      acciones: (fila) => AccionesDelCentro(
+        fila.elemento,
+        catalogo: catalogo,
+        empresa: empresa,
+      ),
       columnas: [
         ('Código', 150, _inicioDelArbol, _Codigo.new),
         ('Nombre del centro', null, 0, _NombreDeCentro.new),

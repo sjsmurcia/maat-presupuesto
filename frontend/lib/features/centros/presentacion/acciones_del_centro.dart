@@ -8,6 +8,7 @@ import 'package:maat_presupuesto/core/widgets/confirmar_y_enviar.dart';
 import 'package:maat_presupuesto/features/centros/aplicacion/catalogo_de_centros.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/centros_api.dart';
+import 'package:maat_presupuesto/features/centros/presentacion/dialogo_del_centro.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _permisoEditar = 'catalogo.editar';
@@ -15,9 +16,17 @@ const _permisoEditar = 'catalogo.editar';
 /// Lo que se hace a mano con un centro, sin borrarlo nunca (D39). Sin
 /// catalogo.editar se ve atenuado y no hace nada (D52).
 class AccionesDelCentro extends ConsumerWidget {
-  const AccionesDelCentro(this.centro, {required this.empresa, super.key});
+  const AccionesDelCentro(
+    this.centro, {
+    required this.catalogo,
+    required this.empresa,
+    super.key,
+  });
 
   final Centro centro;
+
+  /// De donde se eligen su superior y su área al editarlo.
+  final CatalogoDeCentros catalogo;
   final EmpresaElegida empresa;
 
   @override
@@ -26,6 +35,13 @@ class AccionesDelCentro extends ConsumerWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        BotonDeFila(
+          icono: Symbols.edit,
+          ayuda: 'Editar ${centro.codigo}',
+          alTocar: puedeEditar
+              ? () => unawaited(_hacer(context, ref, _editar))
+              : null,
+        ),
         BotonDeFila(
           icono: Symbols.block,
           ayuda: 'Inactivar ${centro.codigo}',
@@ -47,6 +63,15 @@ class AccionesDelCentro extends ConsumerWidget {
     final esHecha = await accion(context, ref.read(centrosApiProvider));
     if (esHecha && context.mounted) ref.invalidate(catalogo);
   }
+
+  /// Cambia lo que puede cambiar; el código no (D125).
+  Future<bool> _editar(BuildContext context, CentrosApi api) =>
+      editarCentroConDialogo(
+        context,
+        centro: centro,
+        catalogo: catalogo,
+        guardar: (datos) => api.cambiarCentro(empresa.id, centro.codigo, datos),
+      );
 
   /// Con una regla vigente o una línea que lo usa, o con centros activos
   /// debajo, el 409 de la API los nombra en el diálogo (D123 y D124).

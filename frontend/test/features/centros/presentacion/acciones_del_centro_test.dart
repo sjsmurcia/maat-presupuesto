@@ -11,6 +11,7 @@ import '../../../core/montar_pantalla.dart';
 
 const _centros = '/empresas/emp-demo/centros';
 const _nube = '$_centros/CC-1920';
+const _editar = 'Editar CC-1920';
 const _inactivar = 'Inactivar CC-1920';
 const _consecuencia =
     'Nube compartida conserva su historia, pero ya no recibe nada nuevo. No '
@@ -29,8 +30,8 @@ final List<Map<String, Object?>> _conUnInactivo = [
   },
 ];
 
-/// Monta los centros, con la API lista para inactivar el CC-1920, y con
-/// lo que traiga [respuestas].
+/// Monta los centros, con la API lista para editar y para inactivar el
+/// CC-1920, y con lo que traiga [respuestas].
 Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
   EmpresaElegida empresa = empresaDePrueba,
@@ -42,6 +43,7 @@ Future<ClienteHttpFalso> _montar(
     respuestas: {
       ...ejemplosCentros,
       _centros: _conUnInactivo,
+      _nube: null,
       '$_nube/inactivar': null,
       ...respuestas,
     },
@@ -68,15 +70,43 @@ int _vecesQueSeVolvioAPedir(ClienteHttpFalso cliente) =>
     cliente.leidas.where((ruta) => ruta == _centros).length - 1;
 
 void main() {
-  testWidgets('cada centro ofrece inactivarlo, tenue mientras su fila no '
-      'se usa', (tester) async {
+  testWidgets('cada centro ofrece editarlo e inactivarlo, tenues mientras '
+      'su fila no se usa', (tester) async {
     // Arrange y Act
     await _montar(tester);
 
     // Assert
-    final boton = find.byTooltip(_inactivar);
-    expect(boton, findsOneWidget);
-    expect(_opacidadesDe(tester, boton), contains(0.28));
+    for (final ayuda in [_editar, _inactivar]) {
+      final boton = find.byTooltip(ayuda);
+      expect(boton, findsOneWidget);
+      expect(_opacidadesDe(tester, boton), contains(0.28));
+    }
+  });
+
+  testWidgets('al editarlo, manda lo cambiado a la ruta de su código y '
+      'vuelve a pedir el catálogo', (tester) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.byTooltip(_editar));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nube compartida'),
+      'Nube y licencias',
+    );
+    await tester.pump();
+
+    // Act
+    await _tocar(tester, find.text('Guardar centro'));
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.ruta, _nube);
+    expect(enviado.cuerpo, {
+      'nombre': 'Nube y licencias',
+      'codigo_superior': null,
+      'tipo': 'GENERICO',
+      'area_id': 'a0000000-0000-0000-0000-000000000003',
+    });
+    expect(_vecesQueSeVolvioAPedir(cliente), 1);
   });
 
   testWidgets('al inactivarlo, pregunta, lo manda y vuelve a pedir el '
@@ -133,20 +163,25 @@ void main() {
     expect(find.text('¿Inactivar el centro CC-1999?'), findsNothing);
   });
 
-  testWidgets('sin catalogo.editar, «Inactivar» se ve a 0.45 y no abre el '
-      'diálogo', (tester) async {
-    // Arrange
-    final sinEditar = empresaCon(
-      permisos: permisosDelAnalista.difference({'catalogo.editar'}),
-    );
-    await _montar(tester, empresa: sinEditar);
-    final boton = find.byTooltip(_inactivar);
+  for (final (accion, delDialogo) in [
+    (_editar, 'Guardar centro'),
+    (_inactivar, '¿Inactivar el centro CC-1920?'),
+  ]) {
+    testWidgets('sin catalogo.editar, «$accion» se ve a 0.45 y no abre el '
+        'diálogo', (tester) async {
+      // Arrange
+      final sinEditar = empresaCon(
+        permisos: permisosDelAnalista.difference({'catalogo.editar'}),
+      );
+      await _montar(tester, empresa: sinEditar);
+      final boton = find.byTooltip(accion);
 
-    // Act
-    await _tocar(tester, boton);
+      // Act
+      await _tocar(tester, boton);
 
-    // Assert
-    expect(_opacidadesDe(tester, boton), contains(0.45));
-    expect(find.text('¿Inactivar el centro CC-1920?'), findsNothing);
-  });
+      // Assert
+      expect(_opacidadesDe(tester, boton), contains(0.45));
+      expect(find.text(delDialogo), findsNothing);
+    });
+  }
 }
