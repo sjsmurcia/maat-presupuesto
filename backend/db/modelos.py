@@ -33,6 +33,7 @@ DESTINOS = ("DIRECTO", "DISTRIBUIDO", "CENTRALIZADO")  # los de presupuesto.clas
 MOTIVOS = ("SIN_REGLA", "NO_ALCANZA_PARA_LOS_FIJOS", "BASE_SIN_VALORES")
 TIPOS_DE_AJUSTE = ("TRASLADO", "AUMENTO", "REBAJA")  # los de presupuesto.ajustes
 ESTADOS_DEL_AJUSTE = ("PENDIENTE", "APROBADO", "RECHAZADO")
+CODIGOS_DEL_SISTEMA = ("analista", "responsable")  # los roles que siembra la 0002
 UUID_NUEVO = text("gen_random_uuid()")
 
 
@@ -134,9 +135,21 @@ class Usuario(Base):
 
 class Rol(Base):
     __tablename__ = "roles"
+    # El código es único en su empresa y uno propio no repite uno del sistema (Jira MP-1).
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "codigo"),
+        Index(
+            "ux_roles_codigo_del_sistema", "codigo", unique=True,
+            postgresql_where=text("empresa_id IS NULL"),
+        ),
+        CheckConstraint(
+            f"empresa_id IS NULL OR codigo NOT IN ({_valores_sql(CODIGOS_DEL_SISTEMA)})",
+            name="ck_roles_codigo_propio",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
-    codigo: Mapped[str] = mapped_column(String(50), unique=True)
+    codigo: Mapped[str] = mapped_column(String(50))
     nombre: Mapped[str] = mapped_column(String(200))
     es_sistema: Mapped[bool] = mapped_column(server_default=text("false"))
     activo: Mapped[bool] = mapped_column(server_default=text("true"))
