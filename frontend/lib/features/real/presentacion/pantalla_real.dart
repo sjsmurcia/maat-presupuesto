@@ -14,7 +14,6 @@ import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/real/aplicacion/carga_del_real_provider.dart';
 import 'package:maat_presupuesto/features/real/presentacion/historial_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/inicio_del_real.dart';
-import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/vista_previa_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 

@@ -42,4 +42,12 @@ void main() {
       );
     });
   });
+
+  test('formatearCantidad pone la coma de miles', () {
+    // Arrange y Act
+    final texto = formatearCantidad(1312);
+
+    // Assert
+    expect(texto, '1,312');
+  });
 }

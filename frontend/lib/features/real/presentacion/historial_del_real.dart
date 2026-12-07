@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
@@ -11,7 +12,6 @@ import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/real/aplicacion/historial_del_real_provider.dart';
 import 'package:maat_presupuesto/features/real/datos/carga_del_real.dart';
 import 'package:maat_presupuesto/features/real/presentacion/medidas_del_real.dart';
-import 'package:maat_presupuesto/features/real/presentacion/textos_del_real.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _separacion = 10.0;

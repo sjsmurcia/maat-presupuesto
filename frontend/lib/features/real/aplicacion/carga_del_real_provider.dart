@@ -47,7 +47,7 @@ class CargaDelRealNotifier extends Notifier<PasoDeLaCarga> {
   /// Con el archivo que se elija, pide su vista previa; si se cierra el
   /// diálogo sin elegir, todo queda como estaba.
   Future<void> elegirArchivo(ElegirArchivo elegir) async {
-    final archivo = await elegir(extensionesDelReal);
+    final archivo = await elegir(extensionesDeLaApi);
     if (archivo != null) await _verVistaPrevia(archivo);
   }
 

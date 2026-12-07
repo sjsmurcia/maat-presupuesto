@@ -3,6 +3,11 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Los formatos que lee la API en todas sus importaciones: el real, el
+/// presupuesto y los catálogos (`leer_filas`, en
+/// `backend/archivo_del_real.py`).
+const extensionesDeLaApi = ['csv', 'xlsx'];
+
 /// Un archivo que eligió el usuario: su nombre y su contenido.
 typedef ArchivoElegido = ({String nombre, Uint8List bytes});
 
