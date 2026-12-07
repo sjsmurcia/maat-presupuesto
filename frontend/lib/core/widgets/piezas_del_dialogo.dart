@@ -61,11 +61,10 @@ class CampoDelDialogo extends StatelessWidget {
 }
 
 /// El borde de un texto que se escribe en un diálogo, con el alto de sus
-/// campos.
+/// campos. Sin `isDense`: con él, el recuadro se ajusta al texto y no al alto.
 InputDecoration decoracionDelDialogo(BuildContext context) {
   final tokens = context.tokens;
   return InputDecoration(
-    isDense: true,
     filled: true,
     fillColor: tokens.surface,
     constraints: const BoxConstraints.tightFor(
