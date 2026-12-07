@@ -41,19 +41,10 @@ class TiposDeAjuste extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: _separacionCorta,
       children: [
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          expandedInsets: EdgeInsets.zero,
-          segments: [
-            for (final MapEntry(:key, :value) in nombresDelTipo.entries)
-              ButtonSegment(value: key, label: Text(value)),
-          ],
-          selected: {tipo},
-          onSelectionChanged: (elegidos) => alElegir(elegidos.single),
-          style: SegmentedButton.styleFrom(
-            selectedBackgroundColor: tokens.accion,
-            selectedForegroundColor: tokens.onAccion,
-          ),
+        SegmentadoDelDialogo(
+          valor: tipo,
+          opciones: nombresDelTipo,
+          alElegir: alElegir,
         ),
         Text(
           _pistasDelTipo[tipo]!,

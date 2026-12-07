@@ -146,6 +146,33 @@ void main() {
     expect(elegido, 12);
   });
 
+  testWidgets('SegmentadoDelDialogo marca el elegido en el color de la '
+      'acción y avisa el que se toca', (tester) async {
+    // Arrange
+    final elegidos = <bool>[];
+    await _montar(
+      tester,
+      SegmentadoDelDialogo(
+        valor: true,
+        opciones: const {true: 'De detalle', false: 'De grupo'},
+        alElegir: elegidos.add,
+      ),
+    );
+    final segmentado = tester.widget<SegmentedButton<bool>>(
+      find.byType(SegmentedButton<bool>),
+    );
+
+    // Act
+    await tester.tap(find.text('De grupo'));
+    await tester.pump();
+
+    // Assert
+    expect(segmentado.selected, {true});
+    final fondo = segmentado.style!.backgroundColor!;
+    expect(fondo.resolve({WidgetState.selected}), TokensMaat.claro.accion);
+    expect(elegidos, [false]);
+  });
+
   testWidgets('BotonesDelDialogo sin alConfirmar deja el verbo a 0.45 y sin '
       'tocarse', (tester) async {
     // Arrange y Act
