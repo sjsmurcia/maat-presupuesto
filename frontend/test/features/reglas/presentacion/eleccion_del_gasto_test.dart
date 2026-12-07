@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
 import 'package:maat_presupuesto/features/reglas/datos/ejemplos_reglas.dart';
@@ -10,6 +11,8 @@ import 'package:maat_presupuesto/features/reglas/presentacion/eleccion_del_gasto
 
 import '../../../core/montar_pantalla.dart';
 
+const _rutaDeLosCentros = '/empresas/$idEmpresaDemo/centros';
+const _rutaDeLasCuentas = '/empresas/$idEmpresaDemo/cuentas';
 final Finder _seguir = find.text('Seguir');
 
 /// Los gastos de los ejemplos que ya tienen regla.
@@ -46,12 +49,15 @@ class _AbreLaEleccion extends StatelessWidget {
 
 /// Abre la elección y da la lista de lo que devolvió, vacía mientras sigue
 /// abierta.
-Future<List<GastoDeLaRegla?>> _abrir(WidgetTester tester) async {
+Future<List<GastoDeLaRegla?>> _abrir(
+  WidgetTester tester, {
+  Map<String, Object?> respuestas = const {},
+}) async {
   final respuestasDadas = <GastoDeLaRegla?>[];
   await montarPantalla(
     tester,
     _AbreLaEleccion(respuestasDadas.add),
-    respuestas: {...ejemplosReglas, ...ejemplosCuentas},
+    respuestas: {...ejemplosReglas, ...ejemplosCuentas, ...respuestas},
   );
   await _tocar(tester, find.text('Abrir'));
   return respuestasDadas;
@@ -144,6 +150,43 @@ void main() {
 
     // Assert
     expect(find.text('5203 · Alquiler'), findsNothing);
+    expect(_opacidadDe(tester, _seguir), 0.45);
+  });
+
+  testWidgets('sin genéricos activos lo dice y no deja seguir', (
+    tester,
+  ) async {
+    // Act
+    await _abrir(
+      tester,
+      respuestas: {_rutaDeLosCentros: <Object?>[]},
+    );
+
+    // Assert
+    expect(
+      find.text(
+        'La empresa no tiene genéricos activos: un gasto compartido se '
+        'reparte desde su genérico. Créalo primero en Centros.',
+      ),
+      findsOneWidget,
+    );
+    expect(_opacidadDe(tester, _seguir), 0.45);
+  });
+
+  testWidgets('un error de la API se muestra con su mensaje tal cual', (
+    tester,
+  ) async {
+    // Arrange
+    const mensaje = 'No existe la empresa $idEmpresaDemo';
+
+    // Act
+    await _abrir(
+      tester,
+      respuestas: {_rutaDeLasCuentas: const ErrorDeApi(404, mensaje)},
+    );
+
+    // Assert
+    expect(find.text(mensaje), findsOneWidget);
     expect(_opacidadDe(tester, _seguir), 0.45);
   });
 }
