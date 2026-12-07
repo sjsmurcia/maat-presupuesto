@@ -49,4 +49,18 @@ void main() {
       ],
     );
   });
+
+  test('cada usuario de la demo se puede inactivar sin la API', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso(ejemplosUsuarios);
+    final api = UsuariosApi(cliente);
+
+    // Act
+    for (final json in usuariosDeEjemplo) {
+      await api.inactivar(idEmpresaDemo, json['id']! as String);
+    }
+
+    // Assert
+    expect(cliente.enviados, hasLength(usuariosDeEjemplo.length));
+  });
 }

@@ -53,6 +53,7 @@ Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
   Object? usuarios,
   Set<String> permisos = permisosDelAnalista,
+  Map<String, Object?> otras = const {},
 }) async {
   final cliente = await montarPantalla(
     tester,
@@ -62,6 +63,7 @@ Future<ClienteHttpFalso> _montar(
       ...ejemplosUsuarios,
       '$_empresa/areas': areasDemo,
       '$_empresa/usuarios': ?usuarios,
+      ...otras,
     },
   );
   await tester.pumpAndSettle();
@@ -234,6 +236,73 @@ void main() {
 
     // Assert
     expect(find.byType(MaatBanner), findsNothing);
+  });
+
+  testWidgets('inactivar desde la fila pide confirmarlo, lo manda por POST y '
+      'vuelve a pedir la lista', (tester) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(
+      tester,
+      find.byTooltip('Inactivar el acceso de $_responsable'),
+    );
+
+    // Act
+    await _tocar(tester, find.text('Inactivar'));
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(
+      (enviado.metodo, enviado.ruta),
+      ('POST', '$_empresa/usuarios/usr-responsable/inactivar'),
+    );
+    expect(_lecturasDeLaLista(cliente), 2);
+  });
+
+  testWidgets('si la API no deja inactivar, su mensaje se lee en el diálogo '
+      'y la lista no se vuelve a pedir', (tester) async {
+    // Arrange
+    const mensaje =
+        'Es el último que administra los usuarios de esta empresa: dale el '
+        'permiso a otro antes';
+    final cliente = await _montar(
+      tester,
+      otras: {
+        '$_empresa/usuarios/usr-analista/inactivar': const ErrorDeApi(
+          409,
+          mensaje,
+        ),
+      },
+    );
+    await _tocar(
+      tester,
+      find.byTooltip('Inactivar el acceso de analista@ejemplo.edu'),
+    );
+
+    // Act
+    await _tocar(tester, find.text('Inactivar'));
+
+    // Assert
+    expect(find.text(mensaje), findsOneWidget);
+    expect(_lecturasDeLaLista(cliente), 1);
+  });
+
+  testWidgets('un acceso inactivo no se vuelve a inactivar', (tester) async {
+    // Arrange
+    final cliente = await _montar(
+      tester,
+      usuarios: [_usuario('b@ejemplo.edu', activo: false)],
+    );
+
+    // Act
+    await _tocar(
+      tester,
+      find.byTooltip('Inactivar el acceso de b@ejemplo.edu'),
+    );
+
+    // Assert
+    expect(find.text('Inactivar'), findsNothing);
+    expect(cliente.enviados, isEmpty);
   });
 
   testWidgets('sin usuarios.editar, muestra el candado y no llama a la API', (

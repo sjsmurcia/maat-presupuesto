@@ -182,6 +182,24 @@ void main() {
     );
   }
 
+  test('inactivar manda un POST a la ruta de inactivar del usuario', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({
+      '$_empresa/usuarios/u-1/inactivar': null,
+    });
+    final api = UsuariosApi(cliente);
+
+    // Act
+    await api.inactivar('emp-1', 'u-1');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(
+      (enviado.metodo, enviado.ruta, enviado.cuerpo),
+      ('POST', '$_empresa/usuarios/u-1/inactivar', null),
+    );
+  });
+
   test('cambiarRolYAreas con un 422 sube el mensaje de la API', () async {
     // Arrange
     const mensaje = 'El rol Responsable es por áreas: elige al menos un área';
