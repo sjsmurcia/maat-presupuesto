@@ -6,12 +6,12 @@ from httpx import Response
 from sqlalchemy import Engine
 
 from backend.auth import (
+    ACTUAL_INCORRECTA,
     COOKIE_REFRESH,
     CREDENCIALES_INVALIDAS,
+    NUEVA_CORTA,
+    NUEVA_IGUAL_A_LA_ACTUAL,
     ORIGEN_AJENO,
-    PASSWORD_ACTUAL_INCORRECTA,
-    PASSWORD_CORTA,
-    PASSWORD_IGUAL,
     SESION_VENCIDA,
 )
 from backend.errores import DATOS_INVALIDOS
@@ -306,14 +306,14 @@ def test_cambiar_password_con_la_actual_mala_devuelve_422_y_no_cambia_nada(
     respuesta = _cambiar(cliente, este, actual="no-es-la-actual-de-nadie")
     # Assert: la contraseña sigue siendo la misma y la otra sesión sigue abierta
     assert respuesta.status_code == 422
-    assert respuesta.json() == {"mensaje": PASSWORD_ACTUAL_INCORRECTA}
+    assert respuesta.json() == {"mensaje": ACTUAL_INCORRECTA}
     assert _entrar(cliente, password=PASSWORD).status_code == 200
     assert _refrescar(cliente, otro).status_code == 200
 
 
 @pytest.mark.parametrize(
     ("nueva", "mensaje"),
-    [("contraseña-de15", PASSWORD_CORTA), (PASSWORD, PASSWORD_IGUAL)],
+    [("contraseña-de15", NUEVA_CORTA), (PASSWORD, NUEVA_IGUAL_A_LA_ACTUAL)],
     ids=["corta", "igual-a-la-actual"],
 )
 def test_cambiar_password_con_una_nueva_corta_o_igual_devuelve_422(

@@ -38,11 +38,11 @@ CREDENCIALES_INVALIDAS = (
 )
 SESION_VENCIDA = "La sesión venció. Vuelve a entrar."
 ORIGEN_AJENO = "El pedido no viene del sitio de Maat Presupuesto."
-PASSWORD_ACTUAL_INCORRECTA = (
+ACTUAL_INCORRECTA = (
     "La contraseña actual no es la correcta. Revísala y vuelve a intentarlo."
 )
-PASSWORD_CORTA = f"La contraseña nueva necesita {LARGO_MINIMO_DE_LA_PASSWORD} caracteres o más."
-PASSWORD_IGUAL = "La contraseña nueva tiene que ser distinta de la actual."
+NUEVA_CORTA = f"La contraseña nueva necesita {LARGO_MINIMO_DE_LA_PASSWORD} caracteres o más."
+NUEVA_IGUAL_A_LA_ACTUAL = "La contraseña nueva tiene que ser distinta de la actual."
 BEARER = {"WWW-Authenticate": "Bearer"}
 COOKIE_REFRESH = "mp_refresh"
 # El JavaScript no la lee y otro sitio no la manda; la ruta es donde se monta rutas_de_auth.
@@ -162,7 +162,7 @@ def cambiar_password(
     fila, usuario = _sesion_abierta(sesion, refresh)
     _revisar_la_nueva(datos)  # antes que la actual: un pedido mal hecho no gasta un Argon2
     if not verificar_password(hasher, datos.actual, usuario.hash_password)[0]:
-        raise ErrorDeLaApi(422, PASSWORD_ACTUAL_INCORRECTA)
+        raise ErrorDeLaApi(422, ACTUAL_INCORRECTA)
     usuario.hash_password = hashear_password(hasher, datos.nueva)
     _revocar_todas(sesion, usuario.id, salvo=fila.id)
     sesion.commit()
@@ -181,9 +181,9 @@ def _sesion_abierta(sesion: Session, refresh: str | None) -> tuple[Sesion, Usuar
 
 def _revisar_la_nueva(datos: CambioDePassword) -> None:
     if len(datos.nueva) < LARGO_MINIMO_DE_LA_PASSWORD:
-        raise ErrorDeLaApi(422, PASSWORD_CORTA)
+        raise ErrorDeLaApi(422, NUEVA_CORTA)
     if datos.nueva == datos.actual:
-        raise ErrorDeLaApi(422, PASSWORD_IGUAL)
+        raise ErrorDeLaApi(422, NUEVA_IGUAL_A_LA_ACTUAL)
 
 
 @cache
