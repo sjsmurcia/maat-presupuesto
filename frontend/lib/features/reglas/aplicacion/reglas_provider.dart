@@ -57,6 +57,23 @@ final FutureProviderFamily<List<Receptor>, String> receptoresProvider =
       retry: (_, _) => null,
     );
 
+/// De dónde se elige el gasto de una regla nueva: cada código con su nombre.
+typedef OpcionesDeLaReglaNueva = ({
+  Map<String, String> genericos,
+  Map<String, String> cuentas,
+});
+
+/// Los genéricos activos y las cuentas que se reparten (D12, D85 y D86). Se
+/// piden uno tras otro: con `.wait`, un `ErrorDeApi` llegaría envuelto.
+final FutureProviderFamily<OpcionesDeLaReglaNueva, String>
+opcionesDeLaReglaNuevaProvider = FutureProvider.autoDispose
+    .family<OpcionesDeLaReglaNueva, String>((ref, empresaId) async {
+      final api = ref.watch(reglasApiProvider);
+      final genericos = await api.listarGenericos(empresaId);
+      final cuentas = await api.listarCuentasQueSeReparten(empresaId);
+      return (genericos: genericos, cuentas: cuentas);
+    }, retry: (_, _) => null);
+
 /// Junta las versiones de cada genérico y cuenta, en el orden en que llegan.
 List<ReglaDeUnGasto> agruparPorGasto(List<VersionDeRegla> versiones) {
   final porGasto = <String, List<VersionDeRegla>>{};

@@ -20,14 +20,30 @@ class _ClienteQueAnotaParametros extends ClienteHttpFalso {
   }
 }
 
-Map<String, Object?> _centro(String codigo, {required bool recibe}) => {
+Map<String, Object?> _centro(
+  String codigo, {
+  required bool recibe,
+  String? tipo,
+  bool activo = true,
+}) => {
   'codigo': codigo,
   'nombre': 'Centro $codigo',
   'codigo_superior': null,
-  'tipo': recibe ? 'ESPECIFICO' : 'GENERICO',
+  'tipo': tipo ?? (recibe ? 'ESPECIFICO' : 'GENERICO'),
   'area_id': 'a-1',
-  'activo': true,
+  'activo': activo,
   'recibe_de_reglas': recibe,
+};
+
+Map<String, Object?> _cuenta(String codigo, {required bool seReparte}) => {
+  'codigo': codigo,
+  'nombre': 'Cuenta $codigo',
+  'codigo_superior': '5',
+  'naturaleza': 'GASTO',
+  'es_detalle': true,
+  'activa': true,
+  'recibe_presupuesto': true,
+  'se_reparte': seReparte,
 };
 
 void main() {
@@ -100,6 +116,54 @@ void main() {
         [for (final receptor in receptores) (receptor.codigo, receptor.nombre)],
         [('CC-1000', 'Centro CC-1000'), ('CC-1990', 'Centro CC-1990')],
       );
+    },
+  );
+  test(
+    'listarGenericos da los genéricos activos con su nombre, en su orden',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '/empresas/emp-1/centros': [
+          _centro('CB-0100', recibe: false, tipo: 'CEBE'),
+          _centro('CC-1000', recibe: true),
+          _centro('CC-1910', recibe: false),
+          _centro('CC-1920', recibe: false),
+          _centro('CC-1930', recibe: false, activo: false),
+        ],
+      });
+
+      // Act
+      final genericos = await ReglasApi(cliente).listarGenericos('emp-1');
+
+      // Assert: un genérico inactivo ya no recibe una regla nueva (D86).
+      expect(genericos, {
+        'CC-1910': 'Centro CC-1910',
+        'CC-1920': 'Centro CC-1920',
+      });
+    },
+  );
+
+  test(
+    'listarCuentasQueSeReparten da las que la API marca con se_reparte, en '
+    'su orden',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '/empresas/emp-1/cuentas': [
+          _cuenta('4101', seReparte: false),
+          _cuenta('5201', seReparte: true),
+          _cuenta('5299', seReparte: false),
+          _cuenta('6101', seReparte: true),
+        ],
+      });
+
+      // Act
+      final cuentas = await ReglasApi(
+        cliente,
+      ).listarCuentasQueSeReparten('emp-1');
+
+      // Assert: la pantalla no decide qué cuentas se reparten (D85 y D91).
+      expect(cuentas, {'5201': 'Cuenta 5201', '6101': 'Cuenta 6101'});
     },
   );
 }

@@ -52,4 +52,28 @@ class ReglasApi {
         if (centro['recibe_de_reglas']! as bool) Receptor.desdeJson(centro),
     ];
   }
+
+  /// Los genéricos activos de la empresa, cada código con su nombre, en el
+  /// orden de la API: de ellos sale una regla nueva (D12 y D86).
+  Future<Map<String, String>> listarGenericos(String empresaId) async {
+    final json = await _cliente.obtener('/empresas/$empresaId/centros');
+    return {
+      for (final centro in leerLista(json, (centro) => centro))
+        if (centro['tipo'] == 'GENERICO' && centro['activo']! as bool)
+          centro['codigo']! as String: centro['nombre']! as String,
+    };
+  }
+
+  /// Las cuentas que la API marca con `se_reparte`, cada código con su
+  /// nombre, en su orden: la pantalla no decide qué se reparte (D85 y D91).
+  Future<Map<String, String>> listarCuentasQueSeReparten(
+    String empresaId,
+  ) async {
+    final json = await _cliente.obtener('/empresas/$empresaId/cuentas');
+    return {
+      for (final cuenta in leerLista(json, (cuenta) => cuenta))
+        if (cuenta['se_reparte']! as bool)
+          cuenta['codigo']! as String: cuenta['nombre']! as String,
+    };
+  }
 }
