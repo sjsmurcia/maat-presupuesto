@@ -61,3 +61,24 @@ def test_listar_roles_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> N
     # Assert
     assert respuesta.status_code == 403
     assert respuesta.json() == {"mensaje": "Te falta el permiso usuarios.editar en esta empresa"}
+
+
+def test_listar_permisos_trae_los_diez_por_codigo_con_su_nombre(cliente: TestClient) -> None:
+    # Act
+    permisos = cliente.get(
+        f"/api/empresas/{EMPRESA_C}/permisos", headers=encabezado_de(ANALISTA)
+    ).json()
+    # Assert: los mismos que lleva el analista (decisión 131)
+    assert [permiso["codigo"] for permiso in permisos] == DEL_ANALISTA
+    assert permisos[-1] == {
+        "codigo": "usuarios.editar", "nombre": "Administrar los usuarios y sus roles"
+    }
+
+
+def test_listar_permisos_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> None:
+    # Act
+    respuesta = cliente.get(
+        f"/api/empresas/{EMPRESA_D}/permisos", headers=encabezado_de(RESPONSABLE)
+    )
+    # Assert
+    assert respuesta.status_code == 403
