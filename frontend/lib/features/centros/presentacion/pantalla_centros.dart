@@ -18,6 +18,7 @@ import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.d
 import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_area.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/importar_del_arbol.dart';
+import 'package:maat_presupuesto/features/centros/presentacion/nuevo_centro.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _sangriaPorNivel = 16.0;
@@ -94,6 +95,7 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
 
   @override
   Widget build(BuildContext context) {
+    final catalogo = ref.watch(catalogoDeCentrosProvider(widget.empresa.id));
     final rechazo = _rechazoDeLaPlantilla;
     return DefaultTabController(
       length: _pestanas.length,
@@ -102,6 +104,7 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
         children: [
           _Cabecera(
             widget.empresa,
+            catalogo: catalogo.value,
             alTerminarLaPlantilla: (rechazo) {
               if (mounted) setState(() => _rechazoDeLaPlantilla = rechazo);
             },
@@ -111,15 +114,15 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
               padding: _rellenoDelBanner,
               child: MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
             ),
-          Expanded(child: _cuerpo()),
+          Expanded(child: _cuerpo(catalogo)),
         ],
       ),
     );
   }
 
-  Widget _cuerpo() {
+  Widget _cuerpo(AsyncValue<CatalogoDeCentros> catalogo) {
     final empresaId = widget.empresa.id;
-    return switch (ref.watch(catalogoDeCentrosProvider(empresaId))) {
+    return switch (catalogo) {
       AsyncData(:final value) => _Pestanas(value, empresa: widget.empresa),
       AsyncError(:final error) => _FalloDeCarga(
         mensajeDelFallo(error),
@@ -136,9 +139,16 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
 
 /// Las acciones de la cabecera son las del árbol de la pestaña abierta.
 class _Cabecera extends StatelessWidget {
-  const _Cabecera(this.empresa, {required this.alTerminarLaPlantilla});
+  const _Cabecera(
+    this.empresa, {
+    required this.catalogo,
+    required this.alTerminarLaPlantilla,
+  });
 
   final EmpresaElegida empresa;
+
+  /// Null mientras carga.
+  final CatalogoDeCentros? catalogo;
   final ValueChanged<String?> alTerminarLaPlantilla;
 
   @override
@@ -157,6 +167,8 @@ class _Cabecera extends StatelessWidget {
               alTerminar: alTerminarLaPlantilla,
             ),
             BotonDeImportarElArbol(empresa: empresa, arbol: arbol),
+            if (arbol == Arbol.centros)
+              BotonDeNuevoCentro(empresa: empresa, catalogo: catalogo),
           ],
         );
       },
