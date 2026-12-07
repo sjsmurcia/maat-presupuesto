@@ -1,0 +1,1609 @@
+{
+  "generado_at": "2026-12-06T22:46:07Z",
+  "motor": "postgres",
+  "tablas": [
+    {
+      "nombre": "accesos",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "usuario_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "rol_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "accesos_id_empresa_id_key",
+        "accesos_pkey",
+        "accesos_usuario_id_empresa_id_key",
+        "ix_accesos_empresa_id",
+        "ix_accesos_usuario_id"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id",
+          "referencia": "empresas.id"
+        },
+        {
+          "columna": "rol_id",
+          "referencia": "roles.id"
+        },
+        {
+          "columna": "usuario_id",
+          "referencia": "usuarios.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "accesos_areas",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "acceso_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "area_id",
+          "tipo": "uuid",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "accesos_areas_acceso_id_area_id_key",
+        "accesos_areas_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "acceso_id, empresa_id",
+          "referencia": "accesos.id, accesos.empresa_id"
+        },
+        {
+          "columna": "empresa_id, area_id",
+          "referencia": "areas.empresa_id, areas.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ajustes",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "tipo",
+          "tipo": "character varying(10)",
+          "nulo": false
+        },
+        {
+          "nombre": "estado",
+          "tipo": "character varying(10)",
+          "nulo": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "character varying(500)",
+          "nulo": false
+        },
+        {
+          "nombre": "registrado_por",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "registrado_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "aprobado_por",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "aprobado_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "rechazado_por",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "rechazado_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "motivo_del_rechazo",
+          "tipo": "character varying(500)",
+          "nulo": true
+        },
+        {
+          "nombre": "anula_id",
+          "tipo": "uuid",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "ajustes_empresa_id_id_key",
+        "ajustes_pkey",
+        "ux_ajustes_anulacion"
+      ],
+      "relaciones": [
+        {
+          "columna": "aprobado_por",
+          "referencia": "usuarios.id"
+        },
+        {
+          "columna": "empresa_id, anula_id",
+          "referencia": "ajustes.empresa_id, ajustes.id"
+        },
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        },
+        {
+          "columna": "rechazado_por",
+          "referencia": "usuarios.id"
+        },
+        {
+          "columna": "registrado_por",
+          "referencia": "usuarios.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "ajustes_movimientos",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "ajuste_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "orden",
+          "tipo": "smallint",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "linea_id",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "mes",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "monto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "cuenta",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(200)",
+          "nulo": true
+        },
+        {
+          "nombre": "area_id",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "generico",
+          "tipo": "character varying(30)",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "ajustes_movimientos_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, ajuste_id",
+          "referencia": "ajustes.empresa_id, ajustes.id"
+        },
+        {
+          "columna": "empresa_id, area_id",
+          "referencia": "areas.empresa_id, areas.id"
+        },
+        {
+          "columna": "empresa_id, cuenta",
+          "referencia": "cuentas.empresa_id, cuentas.codigo"
+        },
+        {
+          "columna": "empresa_id, generico",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, linea_id",
+          "referencia": "lineas.empresa_id, lineas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "areas",
+      "filas": 5,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "codigo",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "area_superior_id",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "activa",
+          "tipo": "boolean",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "areas_empresa_id_codigo_key",
+        "areas_empresa_id_id_key",
+        "areas_empresa_id_nombre_key",
+        "areas_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, area_superior_id",
+          "referencia": "areas.empresa_id, areas.id"
+        },
+        {
+          "columna": "empresa_id",
+          "referencia": "empresas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "bases",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(100)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "bases_empresa_id_id_key",
+        "bases_empresa_id_nombre_key",
+        "bases_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id",
+          "referencia": "empresas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "bases_valores",
+      "filas": 8,
+      "columnas": [
+        {
+          "nombre": "vigencia_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "centro",
+          "tipo": "character varying(30)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "valor",
+          "tipo": "numeric",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "bases_valores_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, centro",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, vigencia_id",
+          "referencia": "bases_vigencias.empresa_id, bases_vigencias.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "bases_vigencias",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "base_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "mes_desde",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "creada_por",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "creada_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "reemplazada_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "bases_vigencias_empresa_id_id_key",
+        "bases_vigencias_pkey",
+        "ux_bases_vigencias_vigente"
+      ],
+      "relaciones": [
+        {
+          "columna": "creada_por",
+          "referencia": "usuarios.id"
+        },
+        {
+          "columna": "empresa_id, base_id",
+          "referencia": "bases.empresa_id, bases.id"
+        },
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "cargas",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "mes",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "archivo",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "subido_por",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "subido_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "ignoradas",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "reemplazada_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "cargas_empresa_id_id_key",
+        "cargas_pkey",
+        "ux_cargas_vigente"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        },
+        {
+          "columna": "subido_por",
+          "referencia": "usuarios.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "centros",
+      "filas": 7,
+      "columnas": [
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "codigo",
+          "tipo": "character varying(30)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "codigo_superior",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "tipo",
+          "tipo": "character varying(15)",
+          "nulo": false
+        },
+        {
+          "nombre": "area_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "centros_pkey",
+        "ix_centros_empresa_id_area_id"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, area_id",
+          "referencia": "areas.empresa_id, areas.id"
+        },
+        {
+          "columna": "empresa_id, codigo_superior",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id",
+          "referencia": "empresas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "cierres",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "mes",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "cerrado_por",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "cerrado_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "cierres_ejercicio_id_mes_key",
+        "cierres_empresa_id_id_key",
+        "cierres_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "cerrado_por",
+          "referencia": "usuarios.id"
+        },
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "cierres_foto",
+      "filas": 46,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "cierre_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "cuenta",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "area_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "centro",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "origen",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "destino",
+          "tipo": "character varying(12)",
+          "nulo": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "presupuesto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "real",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "cierres_foto_pkey",
+        "ux_cierres_foto_fila"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, area_id",
+          "referencia": "areas.empresa_id, areas.id"
+        },
+        {
+          "columna": "empresa_id, centro",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, cierre_id",
+          "referencia": "cierres.empresa_id, cierres.id"
+        },
+        {
+          "columna": "empresa_id, cuenta",
+          "referencia": "cuentas.empresa_id, cuentas.codigo"
+        },
+        {
+          "columna": "empresa_id, origen",
+          "referencia": "centros.empresa_id, centros.codigo"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "cuentas",
+      "filas": 15,
+      "columnas": [
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "codigo",
+          "tipo": "character varying(30)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "codigo_superior",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "naturaleza",
+          "tipo": "character varying(12)",
+          "nulo": false
+        },
+        {
+          "nombre": "es_detalle",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "activa",
+          "tipo": "boolean",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "cuentas_pkey",
+        "ix_cuentas_empresa_id_codigo_superior"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, codigo_superior",
+          "referencia": "cuentas.empresa_id, cuentas.codigo"
+        },
+        {
+          "columna": "empresa_id",
+          "referencia": "empresas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "ejercicios",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "anio",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "estado",
+          "tipo": "character varying(10)",
+          "nulo": false
+        },
+        {
+          "nombre": "aprobado_por",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "aprobado_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "ultimo_mes_cerrado",
+          "tipo": "smallint",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ejercicios_empresa_id_anio_key",
+        "ejercicios_empresa_id_id_key",
+        "ejercicios_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "aprobado_por",
+          "referencia": "usuarios.id"
+        },
+        {
+          "columna": "empresa_id",
+          "referencia": "empresas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "empresas",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "umbral_superior",
+          "tipo": "numeric",
+          "nulo": false
+        },
+        {
+          "nombre": "umbral_inferior",
+          "tipo": "numeric",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "empresas_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": [
+        "por_empresa",
+        "por_usuario"
+      ]
+    },
+    {
+      "nombre": "lineas",
+      "filas": 9,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "cuenta",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "area_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "generico",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "creada_por_ajuste_id",
+          "tipo": "uuid",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "lineas_ejercicio_id_cuenta_descripcion_area_id_key",
+        "lineas_empresa_id_id_key",
+        "lineas_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, area_id",
+          "referencia": "areas.empresa_id, areas.id"
+        },
+        {
+          "columna": "empresa_id, creada_por_ajuste_id",
+          "referencia": "ajustes.empresa_id, ajustes.id"
+        },
+        {
+          "columna": "empresa_id, cuenta",
+          "referencia": "cuentas.empresa_id, cuentas.codigo"
+        },
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        },
+        {
+          "columna": "empresa_id, generico",
+          "referencia": "centros.empresa_id, centros.codigo"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "montos",
+      "filas": 108,
+      "columnas": [
+        {
+          "nombre": "linea_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "mes",
+          "tipo": "smallint",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "monto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "montos_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, linea_id",
+          "referencia": "lineas.empresa_id, lineas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "movimientos_reales",
+      "filas": 28,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "carga_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fila",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "comprobante",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "fecha",
+          "tipo": "date",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion_linea",
+          "tipo": "character varying(200)",
+          "nulo": true
+        },
+        {
+          "nombre": "cuenta",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "centro",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "debe",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "haber",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "monto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "movimientos_reales_carga_id_fila_key",
+        "movimientos_reales_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, carga_id",
+          "referencia": "cargas.empresa_id, cargas.id"
+        },
+        {
+          "columna": "empresa_id, centro",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, cuenta",
+          "referencia": "cuentas.empresa_id, cuentas.codigo"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "periodos",
+      "filas": 4,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "mes_desde",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "mes_hasta",
+          "tipo": "smallint",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "periodos_ejercicio_id_mes_desde_key",
+        "periodos_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "permisos",
+      "filas": 9,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "codigo",
+          "tipo": "character varying(50)",
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "text",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "permisos_codigo_key",
+        "permisos_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "reglas",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "generico",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "cuenta",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "ejercicio_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "mes_desde",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "creada_por",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "creada_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "reemplazada_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "reglas_empresa_id_id_key",
+        "reglas_pkey",
+        "ux_reglas_vigente"
+      ],
+      "relaciones": [
+        {
+          "columna": "creada_por",
+          "referencia": "usuarios.id"
+        },
+        {
+          "columna": "empresa_id, cuenta",
+          "referencia": "cuentas.empresa_id, cuentas.codigo"
+        },
+        {
+          "columna": "empresa_id, ejercicio_id",
+          "referencia": "ejercicios.empresa_id, ejercicios.id"
+        },
+        {
+          "columna": "empresa_id, generico",
+          "referencia": "centros.empresa_id, centros.codigo"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "reglas_destinos",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "pedazo_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "centro",
+          "tipo": "character varying(30)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "reglas_destinos_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, centro",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, pedazo_id",
+          "referencia": "reglas_pedazos.empresa_id, reglas_pedazos.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "reglas_fijos",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "regla_id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "centro",
+          "tipo": "character varying(30)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "monto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "reglas_fijos_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, centro",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, regla_id",
+          "referencia": "reglas.empresa_id, reglas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "reglas_pedazos",
+      "filas": 4,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "empresa_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "regla_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "orden",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "porcentaje",
+          "tipo": "numeric",
+          "nulo": false
+        },
+        {
+          "nombre": "centro",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "base_id",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "toda_la_base",
+          "tipo": "boolean",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "reglas_pedazos_empresa_id_id_key",
+        "reglas_pedazos_pkey",
+        "reglas_pedazos_regla_id_orden_key"
+      ],
+      "relaciones": [
+        {
+          "columna": "empresa_id, base_id",
+          "referencia": "bases.empresa_id, bases.id"
+        },
+        {
+          "columna": "empresa_id, centro",
+          "referencia": "centros.empresa_id, centros.codigo"
+        },
+        {
+          "columna": "empresa_id, regla_id",
+          "referencia": "reglas.empresa_id, reglas.id"
+        }
+      ],
+      "politicas_rls": [
+        "por_empresa"
+      ]
+    },
+    {
+      "nombre": "roles",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "codigo",
+          "tipo": "character varying(50)",
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(200)",
+          "nulo": false
+        },
+        {
+          "nombre": "es_sistema",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "roles_codigo_key",
+        "roles_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "roles_permisos",
+      "filas": 11,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "rol_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "permiso_id",
+          "tipo": "uuid",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "roles_permisos_pkey",
+        "roles_permisos_rol_id_permiso_id_key"
+      ],
+      "relaciones": [
+        {
+          "columna": "permiso_id",
+          "referencia": "permisos.id"
+        },
+        {
+          "columna": "rol_id",
+          "referencia": "roles.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "sesiones",
+      "filas": 20,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "usuario_id",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "refresh_token_hash",
+          "tipo": "text",
+          "nulo": false
+        },
+        {
+          "nombre": "emitido_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "expira_en",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "revocado_en",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "ix_sesiones_usuario_id",
+        "sesiones_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "usuario_id",
+          "referencia": "usuarios.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "usuarios",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "email",
+          "tipo": "character varying(320)",
+          "nulo": false
+        },
+        {
+          "nombre": "hash_password",
+          "tipo": "text",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "usuarios_email_key",
+        "usuarios_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    }
+  ]
+}
