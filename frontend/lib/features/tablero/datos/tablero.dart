@@ -61,13 +61,45 @@ class FilaDelTablero {
   final Map<Rango, Celda> celdas;
 }
 
-/// Un área con lo propio: sus cuentas y un total por naturaleza.
+/// Lo presupuestado y lo real que se quedó en un genérico, en un rango.
+typedef MontosDelAviso = ({Decimal presupuesto, Decimal real});
+
+/// Lo que se quedó en un genérico del área, con su motivo. Trae su mes, su
+/// período y su acumulado aunque ese mes no haya pasado nada (D110).
+class AvisoDelTablero {
+  const AvisoDelTablero({
+    required this.generico,
+    required this.cuenta,
+    required this.motivo,
+    required this.montos,
+  });
+
+  factory AvisoDelTablero.desdeJson(Map<String, Object?> json) =>
+      AvisoDelTablero(
+        generico: json['generico']! as String,
+        cuenta: json['cuenta']! as String,
+        motivo: json['motivo']! as String,
+        montos: {
+          for (final rango in Rango.values)
+            rango: _montosDesdeJson(json[rango.name]),
+        },
+      );
+
+  final String generico;
+  final String cuenta;
+  final String motivo;
+  final Map<Rango, MontosDelAviso> montos;
+}
+
+/// Un área con lo propio: sus cuentas, un total por naturaleza y los avisos
+/// de sus genéricos.
 class AreaDelTablero {
   const AreaDelTablero({
     required this.id,
     required this.nombre,
     required this.cuentas,
     required this.totales,
+    required this.avisos,
   });
 
   factory AreaDelTablero.desdeJson(Map<String, Object?> json) => AreaDelTablero(
@@ -75,12 +107,17 @@ class AreaDelTablero {
     nombre: json['nombre']! as String,
     cuentas: _filasDesdeJson(json['cuentas']),
     totales: _filasDesdeJson(json['totales']),
+    avisos: [
+      for (final aviso in json['avisos']! as List<Object?>)
+        AvisoDelTablero.desdeJson(aviso! as Map<String, Object?>),
+    ],
   );
 
   final String id;
   final String nombre;
   final List<FilaDelTablero> cuentas;
   final List<FilaDelTablero> totales;
+  final List<AvisoDelTablero> avisos;
 }
 
 /// El tablero de un mes, con las áreas que el usuario ve (D52).
@@ -120,4 +157,12 @@ List<FilaDelTablero> _filasDesdeJson(Object? json) => [
 MesesDelRango _mesesDesdeJson(Object? json) {
   final meses = json! as Map<String, Object?>;
   return (desde: meses['mes_desde']! as int, hasta: meses['mes_hasta']! as int);
+}
+
+MontosDelAviso _montosDesdeJson(Object? json) {
+  final montos = json! as Map<String, Object?>;
+  return (
+    presupuesto: montoDesdeJson(montos['presupuesto']),
+    real: montoDesdeJson(montos['real']),
+  );
 }

@@ -179,25 +179,18 @@ class _ConDatos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mes = nombreConMayuscula(tablero.meses[Rango.mes]!.hasta);
     return SingleChildScrollView(
       padding: _rellenoDelContenido,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: _separacion,
         children: [
-          if (!tablero.estaCerrado)
-            MaatBanner(
-              tono: TonoDeBanner.contexto,
-              mensaje:
-                  '$mes está abierto: sus cifras se recalculan con cada '
-                  'carga del real y con cada cambio de regla, y se fijan al '
-                  'cerrar. Los meses cerrados salen de su foto del cierre.',
-            ),
+          if (!tablero.estaCerrado) _mesAbierto(),
           TablaDelTablero(
             meses: tablero.meses,
             cuentas: area.cuentas,
             totales: area.totales,
+            avisos: area.avisos,
           ),
           Text(
             _nota,
@@ -205,6 +198,18 @@ class _ConDatos extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// Mientras el mes está abierto, nada de lo que se ve está guardado.
+  MaatBanner _mesAbierto() {
+    final mes = nombreConMayuscula(tablero.meses[Rango.mes]!.hasta);
+    return MaatBanner(
+      tono: TonoDeBanner.contexto,
+      mensaje:
+          '$mes está abierto: sus cifras se recalculan con cada carga del '
+          'real y con cada cambio de regla, y se fijan al cerrar. Los meses '
+          'cerrados salen de su foto del cierre.',
     );
   }
 }

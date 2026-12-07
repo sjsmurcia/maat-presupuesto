@@ -165,4 +165,29 @@ void main() {
     expect(find.text('5204 Servicios en la nube'), findsNothing);
     expect(cliente.leidas, [rutaDelMes(10), rutaDelMes(9)]);
   });
+
+  testWidgets('un área con avisos los muestra al pie de su tabla (D110)', (
+    tester,
+  ) async {
+    // Arrange
+    final conAviso = {
+      ..._tecnologia,
+      'avisos': [aviso('CC-1920', '5204', 'BASE_SIN_VALORES')],
+    };
+
+    // Act
+    await _abrir(tester, {
+      rutaDelMes(10): tablero(10, [conAviso]),
+    });
+
+    // Assert
+    expect(
+      find.text(
+        'CC-1920 · cuenta 5204 · La base de su regla no tiene valores este '
+        'mes.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+  });
 }

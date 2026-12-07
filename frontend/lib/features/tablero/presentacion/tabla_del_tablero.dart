@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/avisos/motivos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
@@ -43,19 +44,22 @@ final double _anchoMinimo = Rango.values.fold(
   (suma, rango) => suma + _anchoDelGrupo(rango),
 );
 
-/// Las cuentas de un área con su mes, su período y su acumulado, y al pie
-/// un total por naturaleza (D107). Si no cabe, se desplaza a lo ancho.
+/// Las cuentas de un área con su mes, su período y su acumulado; al pie, un
+/// total por naturaleza (D107) y lo que se quedó en sus genéricos (D110).
+/// Si no cabe, se desplaza a lo ancho.
 class TablaDelTablero extends StatelessWidget {
   const TablaDelTablero({
     required this.meses,
     required this.cuentas,
     required this.totales,
+    required this.avisos,
     super.key,
   });
 
   final Map<Rango, MesesDelRango> meses;
   final List<FilaDelTablero> cuentas;
   final List<FilaDelTablero> totales;
+  final List<AvisoDelTablero> avisos;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +73,8 @@ class TablaDelTablero extends StatelessWidget {
               _Encabezado(meses),
               for (final cuenta in cuentas) _FilaDeCuenta(cuenta),
               for (final total in totales) _FilaDeTotal(total),
+              if (avisos.isNotEmpty) const _BandaDeAvisos(),
+              for (final aviso in avisos) _FilaDeAviso(aviso),
             ],
           ),
         ),
@@ -172,6 +178,69 @@ class _FilaDeTotal extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BandaDeAvisos extends StatelessWidget {
+  const _BandaDeAvisos();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return _Renglon(
+      alto: MedidasMaat.encabezadoBanda,
+      borde: BorderSide(color: tokens.borde),
+      enLaCuenta: Text(
+        'LO QUE QUEDÓ EN SUS GENÉRICOS',
+        style: TipografiaMaat.encabezado.copyWith(color: tokens.tenue),
+      ),
+      porRango: (rango) => [
+        _Celda(ancho: _anchoDelGrupo(rango), child: const SizedBox.shrink()),
+      ],
+    );
+  }
+}
+
+class _FilaDeAviso extends StatelessWidget {
+  const _FilaDeAviso(this.aviso);
+
+  final AvisoDelTablero aviso;
+
+  @override
+  Widget build(BuildContext context) {
+    final motivo = motivoEnPalabras(aviso.motivo);
+    return _Renglon(
+      alto: MedidasMaat.filaLectura,
+      // El motivo puede no caber: entero, al pasar el puntero.
+      enLaCuenta: Tooltip(
+        message: motivo,
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: aviso.generico, style: TipografiaMaat.codigo),
+              TextSpan(text: ' · cuenta ${aviso.cuenta} · $motivo'),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      porRango: (rango) => _montosDelAviso(rango, aviso.montos[rango]!),
+    );
+  }
+}
+
+/// Lo presupuestado y lo real de un aviso en un rango. La variación y la
+/// lectura quedan vacías: la API no las manda para un aviso.
+List<Widget> _montosDelAviso(Rango rango, MontosDelAviso montos) {
+  final anchos = _anchos[rango]!;
+  return [
+    for (final monto in [montos.presupuesto, montos.real])
+      _Celda(ancho: anchos.monto, child: CeldaMonto(monto)),
+    _Celda(
+      ancho: anchos.monto + anchos.lectura,
+      child: const SizedBox.shrink(),
+    ),
+  ];
 }
 
 /// Lo de una fila en un rango: los tres montos y la lectura.
