@@ -11,6 +11,10 @@ from tests.api.datos_de_prueba import (
     EMPRESA_C,
     EMPRESA_D,
     RESPONSABLE,
+    ROL_DE_C,
+    ROL_DE_D,
+    SEGUNDO_ANALISTA,
+    crear_rol_propio,
     encabezado_de,
     ejecutar_sql,
 )
@@ -51,6 +55,36 @@ def test_listar_roles_no_trae_uno_inactivo(con_un_rol_inactivo: TestClient) -> N
     roles = con_un_rol_inactivo.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
     # Assert
     assert [rol["codigo"] for rol in roles] == ["analista", "responsable"]
+
+
+def test_listar_roles_trae_los_del_sistema_y_los_propios_de_la_empresa(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: un rol propio de C y otro de D (Jira MP-1, comentario 10379)
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    crear_rol_propio(motor, ROL_DE_D, EMPRESA_D, "Auditor de D", "tablero.ver")
+    # Act
+    roles = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
+    # Assert: el de D no se ve desde C
+    assert [(r["nombre"], r["es_sistema"], r["permisos"]) for r in roles] == [
+        ("Analista de presupuesto", True, DEL_ANALISTA),
+        ("Auditor de C", False, ["tablero.ver"]),
+        ("Responsable de área", True, ["presupuesto.ver", "tablero.ver"]),
+    ]
+
+
+def test_listar_roles_con_un_rol_propio_que_administra_deja_pasar(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el segundo analista entra a C con un rol propio que administra los usuarios
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Administrador de C", "usuarios.editar")
+    ejecutar_sql(
+        motor, "UPDATE accesos SET rol_id = :r WHERE usuario_id = :s", r=ROL_DE_C, s=SEGUNDO_ANALISTA
+    )
+    # Act
+    respuesta = cliente.get(RUTA_C, headers=encabezado_de(SEGUNDO_ANALISTA))
+    # Assert
+    assert respuesta.status_code == 200
 
 
 def test_listar_roles_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> None:

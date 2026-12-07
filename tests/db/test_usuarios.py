@@ -1,10 +1,11 @@
 import uuid
 
 import pytest
+from psycopg.errors import InsufficientPrivilege
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from tests.db.base_de_pruebas import EMPRESA_A, EMPRESA_B, ROL_SIN_BYPASS
+from tests.db.base_de_pruebas import EMPRESA_A, EMPRESA_B, ROL_SIN_BYPASS, entrar_como_la_api
 
 USUARIO = uuid.UUID("00000000-0000-0000-0000-0000000000a1")
 AREA_DE_B = uuid.UUID("00000000-0000-0000-0000-0000000000b1")
@@ -84,3 +85,66 @@ def test_usuarios_con_el_usuario_en_la_sesion_solo_ve_las_empresas_de_sus_acceso
     empresas = list(conexion.scalars(text("SELECT id FROM empresas")))
     # Assert
     assert empresas == [EMPRESA_A]
+
+
+def _crear_rol(conexion: Connection, codigo: str, empresa_id: uuid.UUID) -> uuid.UUID:
+    """Un rol propio de la empresa, creado como dueño de la base, sin la RLS."""
+    return conexion.scalar(
+        text("INSERT INTO roles (codigo, nombre, empresa_id) VALUES (:c, :c, :e) RETURNING id"),
+        {"c": codigo, "e": empresa_id},
+    )
+
+
+def _codigos_de_roles(conexion: Connection) -> list[str]:
+    return list(conexion.scalars(text("SELECT codigo FROM roles ORDER BY codigo")))
+
+
+def test_roles_con_la_empresa_a_en_la_sesion_ve_los_del_sistema_y_los_de_a(
+    conexion: Connection,
+) -> None:
+    # Arrange: un rol propio de A y otro de B (Jira MP-1, comentario 10379)
+    _crear_rol(conexion, "auditor_a", EMPRESA_A)
+    _crear_rol(conexion, "auditor_b", EMPRESA_B)
+    entrar_como_la_api(conexion, EMPRESA_A)
+    # Act
+    codigos = _codigos_de_roles(conexion)
+    # Assert
+    assert codigos == ["analista", "auditor_a", "responsable"]
+
+
+def test_roles_sin_empresa_en_la_sesion_solo_ve_los_del_sistema(conexion: Connection) -> None:
+    # Arrange
+    _crear_rol(conexion, "auditor_a", EMPRESA_A)
+    entrar_como_la_api(conexion, None)
+    # Act
+    codigos = _codigos_de_roles(conexion)
+    # Assert
+    assert codigos == ["analista", "responsable"]
+
+
+@pytest.mark.parametrize("empresa", [EMPRESA_B, None], ids=["de otra empresa", "del sistema"])
+def test_roles_crear_uno_que_no_es_de_la_empresa_lanza_error(
+    conexion: Connection, empresa: uuid.UUID | None
+) -> None:
+    # Arrange: la sesión es de A
+    entrar_como_la_api(conexion, EMPRESA_A)
+    insertar = text("INSERT INTO roles (codigo, nombre, empresa_id) VALUES ('otro', 'Otro', :e)")
+    # Act / Assert
+    with pytest.raises(DBAPIError) as error:
+        conexion.execute(insertar, {"e": empresa})
+    # el código del error no depende del idioma del servidor, el mensaje sí
+    assert isinstance(error.value.orig, InsufficientPrivilege)
+
+
+def test_roles_con_el_usuario_en_la_sesion_ve_los_de_sus_accesos(conexion: Connection) -> None:
+    # Arrange: su acceso a A lleva un rol propio de A, y todavía no eligió empresa
+    rol = _crear_rol(conexion, "auditor_a", EMPRESA_A)
+    _crear_rol(conexion, "auditor_b", EMPRESA_B)
+    acceso = _dar_acceso(conexion, EMPRESA_A)
+    conexion.execute(text("UPDATE accesos SET rol_id = :r WHERE id = :a"), {"r": rol, "a": acceso})
+    conexion.execute(text(f"SET LOCAL ROLE {ROL_SIN_BYPASS}"))
+    conexion.execute(text("SELECT set_config('app.usuario_id', :u, true)"), {"u": str(USUARIO)})
+    # Act
+    codigos = _codigos_de_roles(conexion)
+    # Assert: los del sistema y el de su acceso, no el de B
+    assert codigos == ["analista", "auditor_a", "responsable"]

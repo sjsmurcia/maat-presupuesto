@@ -28,8 +28,8 @@ def rol_a_json(rol: Rol, permisos: Sequence[str]) -> dict[str, Any]:
 
 @rutas_de_roles.get("")
 def listar_roles(sesion: UsuariosEditar) -> list[dict[str, Any]]:
-    """Los activos, por nombre. Los dos de la v1 son de todas las empresas; la empresa de
-    la ruta la revisa el permiso."""
+    """Los activos, por nombre: los del sistema y los propios de la empresa de la ruta, que
+    son los que deja ver la RLS (migración 0011)."""
     roles = sesion.scalars(select(Rol).where(Rol.activo).order_by(Rol.nombre)).all()
     permisos = permisos_por_rol(sesion, [rol.id for rol in roles])
     return [rol_a_json(rol, permisos.get(rol.id, [])) for rol in roles]
