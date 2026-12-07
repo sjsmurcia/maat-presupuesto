@@ -82,6 +82,28 @@ void main() {
     );
   });
 
+  testWidgets('la barra del cascarón muestra quién tiene la sesión y su rol', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await tester.pumpWidget(_appConEmpresa(Destino.tablero.ruta));
+    await tester.pumpAndSettle();
+
+    // Assert
+    final barra = find.byType(BarraLateral);
+    expect(
+      find.descendant(of: barra, matching: find.text('analista@ejemplo.edu')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: barra,
+        matching: find.text('Analista de presupuesto'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('tocar la empresa de la barra lleva a elegir otra', (
     tester,
   ) async {

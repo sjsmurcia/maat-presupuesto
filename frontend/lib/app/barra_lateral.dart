@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maat_presupuesto/app/destinos.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
@@ -6,6 +9,7 @@ import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/features/acceso/aplicacion/cerrar_sesion.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _paddingEmpresa = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
@@ -18,28 +22,73 @@ const _margenMes = EdgeInsets.only(top: 7);
 const _paddingMes = EdgeInsets.only(top: 9);
 const _estiloEmpresa = TextStyle(fontSize: 13, fontWeight: FontWeight.w500);
 const _estiloMes = TextStyle(fontSize: 12, fontWeight: FontWeight.w500);
+const _paddingUsuario = EdgeInsets.all(12);
+const _separacionUsuario = 8.0;
+const _iconoUsuario = 20.0;
+const _iconoMenu = 18.0;
+const _estiloCorreo = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w500,
+  height: 1.3,
+);
+const _estiloRol = TextStyle(fontSize: 12, height: 1.3);
+const _estiloAccion = TextStyle(fontSize: 13);
 
-/// La barra lateral de 236px: la marca, la empresa elegida y los destinos
-/// agrupados, con el activo marcado. Copia el artboard «Componente · Barra
-/// lateral».
+/// Una acción del menú del usuario, al pie de la barra.
+typedef _AccionDelUsuario = ({
+  String titulo,
+  IconData icono,
+  Future<void> Function(BuildContext context, WidgetRef ref) alElegir,
+});
+
+/// Las acciones del menú del usuario, en el orden en que aparecen: agregar
+/// una es agregar una fila.
+const _accionesDelUsuario = <_AccionDelUsuario>[
+  (titulo: 'Cerrar sesión', icono: Symbols.logout, alElegir: _cerrarSesion),
+];
+
+/// No hace falta ir al login: el router sigue a la sesión y lleva solo.
+Future<void> _cerrarSesion(BuildContext _, WidgetRef ref) =>
+    ref.read(cerrarSesionProvider)();
+
+/// La barra lateral de 236px: la marca, la empresa elegida, los destinos
+/// agrupados, con el activo marcado, y al pie quién tiene la sesión. Copia
+/// el artboard «Componente · Barra lateral».
 class BarraLateral extends StatelessWidget {
-  const BarraLateral({required this.activo, this.empresa, super.key});
+  const BarraLateral({
+    required this.activo,
+    this.empresa,
+    this.correo,
+    super.key,
+  });
 
   final Destino? activo;
   final EmpresaElegida? empresa;
 
+  /// El correo de quien tiene la sesión; sin él, no va el usuario al pie.
+  final String? correo;
+
   @override
   Widget build(BuildContext context) {
     final elegida = empresa;
+    final quien = correo;
     return SizedBox(
       width: MedidasMaat.barraExpandida,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Marca(),
-          if (elegida != null) _Empresa(empresa: elegida),
-          for (final grupo in GrupoDeMenu.values)
-            _Grupo(grupo: grupo, activo: activo),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                const _Marca(),
+                if (elegida != null) _Empresa(empresa: elegida),
+                for (final grupo in GrupoDeMenu.values)
+                  _Grupo(grupo: grupo, activo: activo),
+              ],
+            ),
+          ),
+          if (quien != null) _Usuario(correo: quien, rol: elegida?.rol),
         ],
       ),
     );
@@ -253,4 +302,101 @@ class _Item extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Quién tiene la sesión, al pie de la barra: tocarlo abre su menú.
+class _Usuario extends ConsumerWidget {
+  const _Usuario({required this.correo, required this.rol});
+
+  final String correo;
+  final String? rol;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = context.tokens;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: tokens.borde)),
+      ),
+      child: PopupMenuButton<_AccionDelUsuario>(
+        tooltip: 'Opciones de la sesión',
+        color: tokens.surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: tokens.borde),
+          borderRadius: BorderRadius.circular(MedidasMaat.radio),
+        ),
+        onSelected: (accion) => unawaited(accion.alElegir(context, ref)),
+        itemBuilder: (_) => [
+          for (final accion in _accionesDelUsuario)
+            PopupMenuItem(
+              value: accion,
+              child: _Accion(accion: accion),
+            ),
+        ],
+        child: _CorreoYRol(correo: correo, rol: rol),
+      ),
+    );
+  }
+}
+
+class _CorreoYRol extends StatelessWidget {
+  const _CorreoYRol({required this.correo, required this.rol});
+
+  final String correo;
+  final String? rol;
+
+  @override
+  Widget build(BuildContext context) {
+    final tenue = context.tokens.tenue;
+    return Padding(
+      padding: _paddingUsuario,
+      child: Row(
+        spacing: _separacionUsuario,
+        children: [
+          Icon(Symbols.person, size: _iconoUsuario, color: tenue),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _EnUnRenglon(correo, estilo: _estiloCorreo),
+                if (rol case final String rol)
+                  _EnUnRenglon(rol, estilo: _estiloRol.copyWith(color: tenue)),
+              ],
+            ),
+          ),
+          Icon(Symbols.more_horiz, size: _iconoMenu, color: tenue),
+        ],
+      ),
+    );
+  }
+}
+
+/// Un correo o un rol largo se corta con «…» en vez de desbordar.
+class _EnUnRenglon extends StatelessWidget {
+  const _EnUnRenglon(this.texto, {required this.estilo});
+
+  final String texto;
+  final TextStyle estilo;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: estilo);
+}
+
+class _Accion extends StatelessWidget {
+  const _Accion({required this.accion});
+
+  final _AccionDelUsuario accion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: _separacionUsuario,
+      children: [
+        Icon(accion.icono, size: _iconoMenu, color: context.tokens.tenue),
+        Text(accion.titulo, style: _estiloAccion),
+      ],
+    );
+  }
 }
