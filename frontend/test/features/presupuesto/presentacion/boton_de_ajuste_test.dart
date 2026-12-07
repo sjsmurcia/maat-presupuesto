@@ -34,8 +34,15 @@ Future<ClienteHttpFalso> _montar(
   return cliente;
 }
 
+/// La lista que muestra [texto]. Se toca la lista y no su texto, porque
+/// una pista no recibe el toque.
+Finder _listaCon(Finder texto) => find.ancestor(
+  of: texto,
+  matching: find.byWidgetPredicate((widget) => widget is DropdownButton),
+);
+
 Future<void> _elegir(WidgetTester tester, Finder lista, String opcion) async {
-  await tester.tap(lista);
+  await tester.tap(_listaCon(lista));
   await tester.pumpAndSettle();
   await tester.tap(find.text(opcion).last);
   await tester.pumpAndSettle();
@@ -50,7 +57,7 @@ void main() {
     // Act
     await tester.tap(find.text(_boton));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Elige una línea').first);
+    await tester.tap(_listaCon(find.text('Elige una línea').first));
     await tester.pumpAndSettle();
 
     // Assert: el área sale por su nombre, del catálogo de áreas.
