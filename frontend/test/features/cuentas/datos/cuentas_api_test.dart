@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/cuentas/datos/cuenta_nueva.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/cuentas_api.dart';
 
 const _ruta = '/empresas/emp-1/cuentas';
@@ -76,6 +77,41 @@ void main() {
     expect(enviado.ruta, '$_ruta/archivo');
     expect(enviado.cuerpo, {'archivo': 'cuentas.xlsx'});
   });
+
+  for (final (caso, superior, esDetalle) in [
+    ('de detalle, debajo de otra', '52', true),
+    ('de grupo, de primer nivel', null, false),
+  ]) {
+    test(
+      'agregar manda la cuenta nueva $caso con los nombres de la API',
+      () async {
+        // Arrange
+        final cliente = ClienteHttpFalso({_ruta: null});
+        final cuenta = CuentaNueva(
+          codigo: '5210',
+          nombre: 'Licencias de software',
+          codigoSuperior: superior,
+          naturaleza: 'GASTO',
+          esDetalle: esDetalle,
+        );
+
+        // Act
+        await CuentasApi(cliente).agregar('emp-1', cuenta);
+
+        // Assert
+        final enviado = cliente.enviados.single;
+        expect(enviado.metodo, 'POST');
+        expect(enviado.ruta, _ruta);
+        expect(enviado.cuerpo, {
+          'codigo': '5210',
+          'nombre': 'Licencias de software',
+          'codigo_superior': superior,
+          'naturaleza': 'GASTO',
+          'es_detalle': esDetalle,
+        });
+      },
+    );
+  }
 
   test('renombrar manda solo el nombre nuevo a la ruta de la cuenta', () async {
     // Arrange
