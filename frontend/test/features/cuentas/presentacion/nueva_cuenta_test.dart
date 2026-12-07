@@ -66,7 +66,11 @@ void main() {
     await _tocar(tester, find.text('Nueva cuenta'));
     await _escribir(tester, 'Código', '5210');
     await _escribir(tester, 'Nombre', 'Licencias de software');
-    await _tocar(tester, find.text('Elige su naturaleza'));
+    final naturalezas = find.ancestor(
+      of: find.text('Elige su naturaleza'),
+      matching: find.byType(DropdownButton<String>),
+    );
+    await _tocar(tester, naturalezas);
     await _tocar(tester, find.text('Gasto').last);
     await _tocar(tester, find.text('Ninguna: va en el primer nivel'));
     await _tocar(tester, find.text('5 · Gastos').last);
