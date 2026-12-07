@@ -12,6 +12,13 @@ import 'package:maat_presupuesto/features/centros/presentacion/dialogo_del_centr
 import '../../../core/widgets/montar.dart';
 
 const _verbo = 'Guardar centro';
+const _notaDelTipo =
+    'El tipo decide qué pasa con el real que cae aquí: se queda, se reparte '
+    'con una regla o se queda centralizado por política.';
+const _notaDelArea =
+    'En un genérico, esta área es el dueño del gasto compartido. Cambiarla '
+    'mueve el CeCo de área desde el mes abierto; los meses cerrados guardan '
+    'el área que tenía.';
 
 /// Los centros y las áreas de la demo.
 final CatalogoDeCentros _catalogo = CatalogoDeCentros(
@@ -23,10 +30,12 @@ Centro _centro(String codigo) => _catalogo.centros
     .firstWhere((fila) => fila.elemento.codigo == codigo)
     .elemento;
 
-/// Abre el diálogo del CC-1920, «Nube compartida», con [guardar] y
-/// devuelve lo que da al cerrarse.
+/// Abre el diálogo de [centro] con [guardar] y devuelve lo que da al
+/// cerrarse. Sin [centro], abre el CC-1920, «Nube compartida»: un genérico
+/// de primer nivel en Tecnología.
 Future<Future<bool>> _abrir(
   WidgetTester tester, {
+  Centro? centro,
   Future<void> Function(DatosDelCentro datos)? guardar,
 }) async {
   late Future<bool> guardado;
@@ -36,7 +45,7 @@ Future<Future<bool>> _abrir(
       builder: (context) => TextButton(
         onPressed: () => guardado = editarCentroConDialogo(
           context,
-          centro: _centro('CC-1920'),
+          centro: centro ?? _centro('CC-1920'),
           catalogo: _catalogo,
           guardar: guardar ?? (_) async {},
         ),
@@ -59,6 +68,12 @@ Finder _campo(String rotulo) => find.descendant(
   matching: find.byType(TextField),
 );
 
+/// Abre la lista que muestra [actual] y elige [opcion].
+Future<void> _elegir(WidgetTester tester, String actual, String opcion) async {
+  await _tocar(tester, find.text(actual));
+  await _tocar(tester, find.text(opcion).last);
+}
+
 double _opacidadDelVerbo(WidgetTester tester) => tester
     .widget<Opacity>(
       find.ancestor(of: find.text(_verbo), matching: find.byType(Opacity)),
@@ -72,9 +87,32 @@ void main() {
     await _abrir(tester);
 
     // Assert
-    expect(find.text('Editar centro'), findsOneWidget);
+    final tipo = tester.widget<SegmentedButton<String>>(
+      find.byType(SegmentedButton<String>),
+    );
+    expect(tipo.selected, {'GENERICO'});
+    for (final texto in [
+      'Editar centro',
+      'Ninguno: es una unidad de negocio',
+      'Tecnología',
+      _notaDelTipo,
+      _notaDelArea,
+    ]) {
+      expect(find.text(texto), findsOneWidget);
+    }
     expect(find.widgetWithText(TextField, 'Nube compartida'), findsOneWidget);
     expect(_opacidadDelVerbo(tester), 0.45);
+  });
+
+  testWidgets('un centro con superior empieza con él elegido', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _abrir(tester, centro: _centro('CC-1100'));
+
+    // Assert
+    expect(find.text('CC-1000 · Administración'), findsOneWidget);
+    expect(find.text('Ninguno: es una unidad de negocio'), findsNothing);
   });
 
   testWidgets('el código se ve, pero no se escribe', (tester) async {
@@ -98,6 +136,21 @@ void main() {
       (WidgetTester t) => t.enterText(_campo('Nombre'), 'Nube'),
       1.0,
     ),
+    (
+      'otro superior',
+      (WidgetTester t) => _elegir(
+        t,
+        'Ninguno: es una unidad de negocio',
+        'CC-1600 · Tecnología',
+      ),
+      1.0,
+    ),
+    ('otro tipo', (WidgetTester t) => _tocar(t, find.text('Específico')), 1.0),
+    (
+      'otra área',
+      (WidgetTester t) => _elegir(t, 'Tecnología', 'Comercial'),
+      1.0,
+    ),
   ]) {
     testWidgets('con $caso, el verbo se ve a $opacidad', (tester) async {
       // Arrange
@@ -112,8 +165,8 @@ void main() {
     });
   }
 
-  testWidgets('guarda el nombre sin espacios a los lados, con lo demás '
-      'como está, cierra y da true', (tester) async {
+  testWidgets('guarda todo lo que puede cambiar, sin espacios a los lados, '
+      'cierra y da true', (tester) async {
     // Arrange
     final guardados = <Map<String, Object?>>[];
     final guardado = await _abrir(
@@ -121,7 +174,13 @@ void main() {
       guardar: (datos) async => guardados.add(datos.aJson()),
     );
     await tester.enterText(_campo('Nombre'), ' Nube y licencias ');
-    await tester.pump();
+    await _elegir(
+      tester,
+      'Ninguno: es una unidad de negocio',
+      'CC-1600 · Tecnología',
+    );
+    await _tocar(tester, find.text('Institucional'));
+    await _elegir(tester, 'Tecnología', 'Contabilidad · Administración');
 
     // Act
     await _tocar(tester, find.text(_verbo));
@@ -130,12 +189,38 @@ void main() {
     expect(guardados, [
       {
         'nombre': 'Nube y licencias',
-        'codigo_superior': null,
-        'tipo': 'GENERICO',
-        'area_id': 'a0000000-0000-0000-0000-000000000003',
+        'codigo_superior': 'CC-1600',
+        'tipo': 'INSTITUCIONAL',
+        'area_id': 'a0000000-0000-0000-0000-000000000004',
       },
     ]);
     expect(await guardado, isTrue);
+  });
+
+  testWidgets('de vuelta al primer nivel, el superior va en null', (
+    tester,
+  ) async {
+    // Arrange
+    final guardados = <DatosDelCentro>[];
+    await _abrir(tester, guardar: (datos) async => guardados.add(datos));
+    await _elegir(
+      tester,
+      'Ninguno: es una unidad de negocio',
+      'CC-1600 · Tecnología',
+    );
+    await _elegir(
+      tester,
+      'CC-1600 · Tecnología',
+      'Ninguno: es una unidad de negocio',
+    );
+    await tester.enterText(_campo('Nombre'), 'Nube');
+    await tester.pump();
+
+    // Act
+    await _tocar(tester, find.text(_verbo));
+
+    // Assert
+    expect(guardados.single.codigoSuperior, isNull);
   });
 
   testWidgets('con «Cancelar» no guarda nada y da false', (tester) async {
