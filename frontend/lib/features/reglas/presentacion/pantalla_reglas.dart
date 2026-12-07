@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
@@ -8,12 +10,15 @@ import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
+import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/detalle_de_regla.dart';
+import 'package:maat_presupuesto/features/reglas/presentacion/editor_de_version.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/lista_de_reglas.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _anchoDeLaLista = 300.0;
 const _rellenoDelEstado = EdgeInsets.all(MedidasMaat.margenLateral);
+const _permisoEditar = 'reglas.editar';
 
 /// Las reglas de distribución del ejercicio: una por gasto, con sus
 /// versiones y sus tramos (D42, D43 y D79).
@@ -46,10 +51,7 @@ class _Reglas extends StatelessWidget {
                   titulo: 'Todavía no hay ejercicio',
                   cuerpo: 'Las reglas son de un ejercicio: créalo primero.',
                 )
-              : _ReglasDelEjercicio(
-                  (empresaId: empresa.id, anio: anio),
-                  veTodasLasAreas: empresa.areas == null,
-                ),
+              : _ReglasDelEjercicio(empresa, anio: anio),
         ),
       ],
     );
@@ -57,20 +59,25 @@ class _Reglas extends StatelessWidget {
 }
 
 class _ReglasDelEjercicio extends ConsumerWidget {
-  const _ReglasDelEjercicio(this.ejercicio, {required this.veTodasLasAreas});
+  const _ReglasDelEjercicio(this.empresa, {required this.anio});
 
-  final EjercicioDeLaEmpresa ejercicio;
-  final bool veTodasLasAreas;
+  final EmpresaElegida empresa;
+  final int anio;
+
+  EjercicioDeLaEmpresa get _ejercicio => (empresaId: empresa.id, anio: anio);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final proveedor = reglasDelEjercicioProvider(ejercicio);
+    final proveedor = reglasDelEjercicioProvider(_ejercicio);
     return switch (ref.watch(proveedor)) {
       AsyncData(:final value) when value.reglas.isEmpty => _SinReglas(
-        anio: ejercicio.anio,
-        veTodasLasAreas: veTodasLasAreas,
+        anio: anio,
+        veTodasLasAreas: empresa.areas == null,
       ),
-      AsyncData(:final value) => _ListaYDetalle(value),
+      AsyncData(:final value) => _ListaYDetalle(
+        value,
+        alCrearVersion: _alCrearVersion(context, value),
+      ),
       AsyncError(:final error) => _FalloDeCarga(
         error: error,
         alReintentar: () => ref.invalidate(proveedor),
@@ -80,6 +87,25 @@ class _ReglasDelEjercicio extends ConsumerWidget {
         child: LinearProgressIndicator(),
       ),
     };
+  }
+
+  /// Sin `reglas.editar` o sin mes abierto, «Nueva versión» se ve atenuada.
+  ValueChanged<VersionDeRegla>? _alCrearVersion(
+    BuildContext context,
+    ReglasDelEjercicio datos,
+  ) {
+    final mesAbierto = empresa.mesAbierto;
+    if (!empresa.tienePermiso(_permisoEditar) || mesAbierto == null) {
+      return null;
+    }
+    return (version) => unawaited(
+      crearVersionConDialogo(context, (
+        ejercicio: _ejercicio,
+        mesAbierto: mesAbierto,
+        desde: version,
+        nombresDeBases: datos.nombresDeBases,
+      )),
+    );
   }
 }
 
@@ -135,9 +161,10 @@ class _FalloDeCarga extends StatelessWidget {
 }
 
 class _ListaYDetalle extends StatefulWidget {
-  const _ListaYDetalle(this.datos);
+  const _ListaYDetalle(this.datos, {required this.alCrearVersion});
 
   final ReglasDelEjercicio datos;
+  final ValueChanged<VersionDeRegla>? alCrearVersion;
 
   @override
   State<_ListaYDetalle> createState() => _ListaYDetalleState();
@@ -170,6 +197,7 @@ class _ListaYDetalleState extends State<_ListaYDetalle> {
             key: ValueKey(elegida.clave),
             regla: elegida,
             nombresDeBases: widget.datos.nombresDeBases,
+            alCrearVersion: widget.alCrearVersion,
           ),
         ),
       ],

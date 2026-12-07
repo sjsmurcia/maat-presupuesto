@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/fechas/meses.dart';
+import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
+import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
+import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
+import 'package:maat_presupuesto/features/reglas/aplicacion/guardar_version_provider.dart';
+import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
+import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
+import 'package:maat_presupuesto/features/reglas/datos/version_nueva.dart';
+import 'package:maat_presupuesto/features/reglas/presentacion/tramos_de_la_version.dart';
+
+const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
+const _separacionDelTitulo = 4.0;
+
+/// De qué ejercicio es la versión nueva, desde qué mes puede valer y de qué
+/// versión parte: una copia de la que se estaba mirando.
+typedef DatosDelEditor = ({
+  EjercicioDeLaEmpresa ejercicio,
+  int mesAbierto,
+  VersionDeRegla desde,
+  Map<String, String> nombresDeBases,
+});
+
+/// Abre el editor de una versión nueva. Al guardarla, las reglas se vuelven
+/// a pedir; Esc, el velo y «Cancelar» cierran sin guardar nada.
+Future<void> crearVersionConDialogo(
+  BuildContext context,
+  DatosDelEditor datos,
+) async {
+  final velo = context.tokens.velo;
+  await showDialog<void>(
+    context: context,
+    barrierColor: velo.withValues(alpha: MedidasMaat.opacidadVelo),
+    builder: (_) => _Editor(datos),
+  );
+}
+
+class _Editor extends ConsumerStatefulWidget {
+  const _Editor(this.datos);
+
+  final DatosDelEditor datos;
+
+  @override
+  ConsumerState<_Editor> createState() => _EstadoDelEditor();
+}
+
+class _EstadoDelEditor extends ConsumerState<_Editor> {
+  late int _mes = widget.datos.mesAbierto;
+  var _estaGuardando = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final datos = widget.datos;
+    final rechazo = ref.watch(guardarVersionProvider);
+    return MarcoDelDialogo(
+      children: [
+        _Titulo(datos.desde),
+        CampoDelDialogo(
+          rotulo: 'Vale desde',
+          child: ListaDelDialogo<int>(
+            valor: _mes,
+            opciones: _mesesDesde(datos.mesAbierto, datos.ejercicio.anio),
+            alElegir: (mes) => setState(() => _mes = mes),
+          ),
+        ),
+        TramosDeLaVersion(
+          version: datos.desde,
+          nombresDeBases: datos.nombresDeBases,
+        ),
+        if (rechazo != null)
+          MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
+        BotonesDelDialogo(
+          verbo: 'Guardar la versión',
+          alConfirmar: _estaGuardando ? null : _guardar,
+        ),
+      ],
+    );
+  }
+
+  /// Mientras va en camino, «Guardar» se atenúa para no mandarla dos veces.
+  Future<void> _guardar() async {
+    setState(() => _estaGuardando = true);
+    final guardada = await ref
+        .read(guardarVersionProvider.notifier)
+        .guardar(widget.datos.ejercicio, _versionNueva());
+    if (!mounted) return;
+    if (guardada) return Navigator.of(context).pop();
+    setState(() => _estaGuardando = false);
+  }
+
+  VersionNueva _versionNueva() {
+    final desde = widget.datos.desde;
+    return VersionNueva(
+      generico: desde.generico,
+      cuenta: desde.cuenta,
+      mesDesde: _mes,
+      fijos: [
+        for (final fijo in desde.fijos)
+          (centro: fijo.centro, monto: fijo.monto.toStringAsFixed(2)),
+      ],
+      pedazos: desde.pedazos,
+    );
+  }
+}
+
+/// Del mes abierto a diciembre: un mes cerrado ya tiene su foto (D21 y D79).
+Map<int, String> _mesesDesde(int mesAbierto, int anio) => {
+  for (var mes = mesAbierto; mes <= DateTime.monthsPerYear; mes++)
+    mes:
+        '${nombreConMayuscula(mes)} $anio'
+        '${mes == mesAbierto ? ' (abierto)' : ''}',
+};
+
+class _Titulo extends StatelessWidget {
+  const _Titulo(this.desde);
+
+  final VersionDeRegla desde;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: _separacionDelTitulo,
+      children: [
+        Text(
+          'Nueva versión de la regla del gasto ${desde.cuenta} en '
+          '${desde.generico}',
+          style: _estiloTitulo,
+        ),
+        Text(
+          'Parte de la versión desde ${nombreDelMes(desde.mesDesde)}. Vale '
+          'desde el mes que elijas hasta la versión siguiente; si ya hay una '
+          'desde ese mes, queda reemplazada. Los meses cerrados no cambian.',
+          style: TipografiaMaat.celda.copyWith(color: context.tokens.tenue),
+        ),
+      ],
+    );
+  }
+}
