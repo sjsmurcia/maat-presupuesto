@@ -6,7 +6,6 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
-import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/features/tablero/aplicacion/tablero_provider.dart';
@@ -189,7 +188,6 @@ class _ConDatos extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: _separacion,
         children: [
-          if (!tablero.estaCerrado) _mesAbierto(),
           TablaDelTablero(
             meses: tablero.meses,
             cuentas: area.cuentas,
@@ -203,18 +201,6 @@ class _ConDatos extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  /// Mientras el mes está abierto, nada de lo que se ve está guardado.
-  MaatBanner _mesAbierto() {
-    final mes = nombreConMayuscula(tablero.meses[Rango.mes]!.hasta);
-    return MaatBanner(
-      tono: TonoDeBanner.contexto,
-      mensaje:
-          '$mes está abierto: sus cifras se recalculan con cada carga del '
-          'real y con cada cambio de regla, y se fijan al cerrar. Los meses '
-          'cerrados salen de su foto del cierre.',
     );
   }
 }

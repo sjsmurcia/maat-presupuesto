@@ -3,8 +3,6 @@ import 'package:maat_presupuesto/core/avisos/motivos.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
-import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
-import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/features/cierre/aplicacion/vista_del_mes.dart';
 import 'package:maat_presupuesto/features/cierre/datos/foto_del_cierre.dart';
@@ -29,24 +27,10 @@ class FotoDelMes extends StatelessWidget {
     return ListView(
       padding: _relleno,
       children: [
-        if (foto.estaCerrado)
-          MaatBanner(
-            tono: TonoDeBanner.contexto,
-            mensaje:
-                '${nombreConMayuscula(foto.mes)} $anio está cerrado. Su foto '
-                'del cierre ya no se modifica: cambiar una regla o un área '
-                'después no la reescribe, y su real ya no se reemplaza.',
-          ),
         if (foto.avisos.isNotEmpty) _Avisos(foto: foto, anio: anio),
-        if (foto.estaCerrado)
-          const _Titulo('Foto del cierre')
-        else
-          const _Titulo(
-            'Vista previa del reparto',
-            nota:
-                'Mientras el mes está abierto no se guarda: se recalcula '
-                'con cada carga.',
-          ),
+        _Titulo(
+          foto.estaCerrado ? 'Foto del cierre' : 'Vista previa del reparto',
+        ),
         TablaDeLaFoto(foto: foto, areas: vista.areas),
       ],
     );
@@ -82,32 +66,19 @@ class _Avisos extends StatelessWidget {
 }
 
 class _Titulo extends StatelessWidget {
-  const _Titulo(this.texto, {this.nota});
+  const _Titulo(this.texto);
 
   final String texto;
-  final String? nota;
 
   @override
   Widget build(BuildContext context) {
-    final estiloNota = TipografiaMaat.nota.copyWith(
-      color: context.tokens.tenue,
-    );
     return Padding(
       padding: _rellenoDelTitulo,
-      child: Wrap(
-        spacing: _separacion,
-        crossAxisAlignment: WrapCrossAlignment.end,
-        children: [
-          Text(texto, style: _estiloTitulo),
-          if (nota case final nota?) Text(nota, style: estiloNota),
-        ],
-      ),
+      child: Text(texto, style: _estiloTitulo),
     );
   }
 }
 
 String _explicar(AvisoDelCierre aviso) =>
-    '${motivoEnPalabras(aviso.motivo)} Lo real '
-    '(L ${formatearMonto(aviso.real)}) y lo presupuestado '
-    '(L ${formatearMonto(aviso.presupuesto)}) quedan centralizados en el '
-    'genérico, y los explica su dueño.';
+    '${motivoEnPalabras(aviso.motivo)} Real L ${formatearMonto(aviso.real)} '
+    '· presupuesto L ${formatearMonto(aviso.presupuesto)}';

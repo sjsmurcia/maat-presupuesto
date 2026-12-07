@@ -22,13 +22,11 @@ void main() {
     expect(find.text('Antes de cerrar octubre 2026'), findsOneWidget);
     expect(find.text('CC-1910 · cuenta 5202'), findsOneWidget);
     expect(
-      find.text(
-        'No tiene regla. Lo real (L 500.00) y lo presupuestado (L 400.00) '
-        'quedan centralizados en el genérico, y los explica su dueño.',
-      ),
+      find.text('No tiene regla. Real L 500.00 · presupuesto L 400.00'),
       findsOneWidget,
     );
     expect(find.text('Vista previa del reparto'), findsOneWidget);
+    expect(find.textContaining('se recalcula'), findsNothing);
     expect(find.text('Contabilidad'), findsOneWidget);
     expect(find.text('CC-1920'), findsOneWidget);
     expect(find.text('9,000.00'), findsOneWidget);

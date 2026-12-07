@@ -46,14 +46,7 @@ void main() {
 
     // Assert
     expect(find.text('SEPTIEMBRE 2026 · CERRADO'), findsOneWidget);
-    expect(
-      find.text(
-        'Septiembre 2026 está cerrado. Su foto del cierre ya no se modifica: '
-        'cambiar una regla o un área después no la reescribe, y su real ya '
-        'no se reemplaza.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('ya no se modifica'), findsNothing);
     expect(find.text('Foto del cierre'), findsOneWidget);
     expect(find.text('CC-1910 · cuenta 5202'), findsOneWidget);
     expect(find.text('8,900.00'), findsOneWidget);
