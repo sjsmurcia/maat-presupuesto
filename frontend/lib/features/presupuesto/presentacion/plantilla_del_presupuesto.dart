@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/archivos/guardar_archivo.dart';
 import 'package:maat_presupuesto/core/archivos/plantilla_e_importacion.dart';
+import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
+import 'package:maat_presupuesto/core/widgets/accion_atenuable.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/presupuesto_api.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -24,10 +26,12 @@ class BotonDeLaPlantilla extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return OutlinedButton.icon(
-      onPressed: () => unawaited(_descargar(ref)),
-      icon: const Icon(Symbols.download),
-      label: const Text('Descargar la plantilla'),
+    return AccionAtenuable(
+      texto: 'Descargar la plantilla',
+      icono: Symbols.download,
+      alto: MedidasMaat.botonCabecera,
+      esSecundaria: true,
+      alTocar: () => unawaited(_descargar(ref)),
     );
   }
 
