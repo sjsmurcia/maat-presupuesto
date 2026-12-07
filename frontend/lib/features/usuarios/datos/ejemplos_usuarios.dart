@@ -54,8 +54,8 @@ Object _listarODarDeAlta(Object? cuerpo) => switch (cuerpo) {
 /// Las respuestas de ejemplo de esta funcionalidad para `MP_CLIENTE=falso`:
 /// los usuarios de la semilla de la demo (`scripts/semilla_demo.py`), los
 /// dos roles del sistema con sus permisos y los nombres de los permisos de
-/// las migraciones (D52 y D131). Cambiar el rol, dar de alta e inactivar
-/// siempre funcionan, pero la lista de ejemplo no cambia.
+/// las migraciones (D52 y D131). Cambiar el rol, dar de alta, inactivar
+/// y reactivar siempre funcionan, pero la lista de ejemplo no cambia.
 const ejemplosUsuarios = <String, Object?>{
   '$_empresa/usuarios/usr-analista': null,
   '$_empresa/usuarios/usr-responsable': null,
@@ -63,6 +63,9 @@ const ejemplosUsuarios = <String, Object?>{
   '$_empresa/usuarios/usr-analista/inactivar': null,
   '$_empresa/usuarios/usr-responsable/inactivar': null,
   '$_empresa/usuarios/usr-segundo-analista/inactivar': null,
+  '$_empresa/usuarios/usr-analista/reactivar': null,
+  '$_empresa/usuarios/usr-responsable/reactivar': null,
+  '$_empresa/usuarios/usr-segundo-analista/reactivar': null,
   '$_empresa/usuarios': _listarODarDeAlta,
   '$_empresa/permisos': [
     {'codigo': 'catalogo.editar', 'nombre': 'Editar los catálogos'},

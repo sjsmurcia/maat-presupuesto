@@ -24,6 +24,7 @@ Map<String, Object?> _usuario(String email, {bool activo = true}) => {
 };
 
 const _responsable = 'responsable@ejemplo.edu';
+const _inactivo = 'b@ejemplo.edu';
 
 Future<void> _tocar(WidgetTester tester, Finder boton) async {
   await tester.tap(boton);
@@ -287,22 +288,44 @@ void main() {
     expect(_lecturasDeLaLista(cliente), 1);
   });
 
-  testWidgets('un acceso inactivo no se vuelve a inactivar', (tester) async {
+  testWidgets('un acceso inactivo ofrece reactivarlo, no inactivarlo', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _montar(tester, usuarios: [_usuario(_inactivo, activo: false)]);
+
+    // Assert
+    expect(find.byTooltip('Inactivar el acceso de $_inactivo'), findsNothing);
+    expect(find.byTooltip('Reactivar el acceso de $_inactivo'), findsOneWidget);
+  });
+
+  testWidgets('reactivar desde la fila pide confirmarlo, lo manda por POST y '
+      'vuelve a pedir la lista', (tester) async {
     // Arrange
     final cliente = await _montar(
       tester,
-      usuarios: [_usuario('b@ejemplo.edu', activo: false)],
+      usuarios: [_usuario(_inactivo, activo: false)],
+      otras: {'$_empresa/usuarios/usr-$_inactivo/reactivar': null},
+    );
+    await _tocar(tester, find.byTooltip('Reactivar el acceso de $_inactivo'));
+    expect(find.text('¿Reactivar el acceso de $_inactivo?'), findsOneWidget);
+    expect(
+      find.text(
+        'Vuelve a entrar a esta empresa con el rol y las áreas que tenía.',
+      ),
+      findsOneWidget,
     );
 
     // Act
-    await _tocar(
-      tester,
-      find.byTooltip('Inactivar el acceso de b@ejemplo.edu'),
-    );
+    await _tocar(tester, find.text('Reactivar'));
 
     // Assert
-    expect(find.text('Inactivar'), findsNothing);
-    expect(cliente.enviados, isEmpty);
+    final enviado = cliente.enviados.single;
+    expect(
+      (enviado.metodo, enviado.ruta),
+      ('POST', '$_empresa/usuarios/usr-$_inactivo/reactivar'),
+    );
+    expect(_lecturasDeLaLista(cliente), 2);
   });
 
   testWidgets('sin usuarios.editar, muestra el candado y no llama a la API', (
