@@ -150,6 +150,40 @@ class ListaDelDialogo<T extends Object> extends StatelessWidget {
   };
 }
 
+/// Un control segmentado de un diálogo: cada opción con su texto, en el
+/// orden del mapa, y la elegida en el color de la acción.
+class SegmentadoDelDialogo<T extends Object> extends StatelessWidget {
+  const SegmentadoDelDialogo({
+    required this.valor,
+    required this.opciones,
+    required this.alElegir,
+    super.key,
+  });
+
+  final T valor;
+  final Map<T, String> opciones;
+  final ValueChanged<T> alElegir;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return SegmentedButton<T>(
+      showSelectedIcon: false,
+      expandedInsets: EdgeInsets.zero,
+      segments: [
+        for (final MapEntry(:key, :value) in opciones.entries)
+          ButtonSegment(value: key, label: Text(value)),
+      ],
+      selected: {valor},
+      onSelectionChanged: (elegidos) => alElegir(elegidos.single),
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: tokens.accion,
+        selectedForegroundColor: tokens.onAccion,
+      ),
+    );
+  }
+}
+
 /// «Cancelar», que cierra el diálogo sin respuesta, y el [verbo]. Sin
 /// [alConfirmar], el verbo se ve atenuado a 0.45 y no se esconde: le falta
 /// algo al formulario o ya va en camino.
