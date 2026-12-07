@@ -162,4 +162,34 @@ void main() {
       ),
     );
   });
+
+  test(
+    'renovarSesion con el refresco de ejemplo devuelve su token y su correo',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso(const {
+        '/auth/refresh': {
+          'access_token': 'tk-demo',
+          'correo': 'analista@ejemplo.edu',
+        },
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, (token: 'tk-demo', correo: 'analista@ejemplo.edu'));
+    },
+  );
+
+  test('renovarSesion sin el refresco de ejemplo no hay sesión', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso(const {});
+
+    // Act
+    final renovada = await cliente.renovarSesion();
+
+    // Assert
+    expect(renovada, isNull);
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/navegador/navegador.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
 import 'package:maat_presupuesto/features/centros/datos/ejemplos_centros.dart';
@@ -48,7 +49,8 @@ final List<Map<String, Object?>> _ejemplos = [
 
 /// Con `falso`, el adaptador falso con los ejemplos de cada funcionalidad,
 /// para correr la app sin la API; con cualquier otro modo, la API real
-/// (D48), que recibe el token de la sesión.
+/// (D48), que recibe el token de la sesión y renueva en turno con las otras
+/// pestañas (D129).
 ClienteHttp elegirClienteHttp(
   String modo,
   String urlBase, {
@@ -56,4 +58,9 @@ ClienteHttp elegirClienteHttp(
   GuardarToken? guardarToken,
 }) => modo == 'falso'
     ? ClienteHttpFalso({for (final ejemplos in _ejemplos) ...ejemplos})
-    : ClienteHttpDio(urlBase, token: token, guardarToken: guardarToken);
+    : ClienteHttpDio(
+        urlBase,
+        token: token,
+        guardarToken: guardarToken,
+        enTurno: enTurnoEntrePestanas,
+      );
