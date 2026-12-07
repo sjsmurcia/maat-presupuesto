@@ -27,7 +27,7 @@ final List<AreaElegible> _areas = [
 
 /// El de la demo con ese correo: el responsable ve TI; el analista, todas.
 Usuario _usuario(String email) => Usuario.desdeJson(
-  _ejemplos('usuarios').firstWhere((json) => json['email'] == email),
+  usuariosDeEjemplo.firstWhere((json) => json['email'] == email),
 );
 
 typedef _Guardado = ({String rolId, List<String> areas});
