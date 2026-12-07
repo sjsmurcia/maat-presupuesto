@@ -28,6 +28,12 @@ abstract final class MedidasMaat {
   static const pieTotales = 36.0;
   static const margenLateral = 24.0;
 
+  /// Las acciones de una fila, tenues hasta que la fila se usa (handoff).
+  static const accionesDeFila = 72.0;
+  static const botonDeFila = 24.0;
+  static const iconoDeFila = 16.0;
+  static const opacidadAccionesDeFila = 0.28;
+
   // Pie de acción
   static const pieAccionPadding = EdgeInsets.symmetric(
     horizontal: 24,
