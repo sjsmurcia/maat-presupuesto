@@ -14,6 +14,7 @@ import 'package:maat_presupuesto/features/presupuesto/presentacion/pantalla_pres
 import 'package:maat_presupuesto/features/real/presentacion/pantalla_real.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/pantalla_reglas.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/pantalla_tablero.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_roles.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_usuarios.dart';
 
 /// La pantalla de cada destino de la barra lateral.
@@ -26,6 +27,7 @@ const _pantallas = <Destino, Widget>{
   Destino.centros: PantallaCentros(),
   Destino.reglas: PantallaReglas(),
   Destino.usuarios: PantallaUsuarios(),
+  Destino.roles: PantallaRoles(),
 };
 
 /// El router de la app sigue a la sesión: cuando empieza o termina, vuelve a
