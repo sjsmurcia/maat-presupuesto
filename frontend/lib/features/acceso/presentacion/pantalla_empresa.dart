@@ -9,6 +9,7 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
+import 'package:maat_presupuesto/features/acceso/aplicacion/cerrar_sesion.dart';
 import 'package:maat_presupuesto/features/acceso/aplicacion/empresas_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/empresa_con_acceso.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/ejercicio_en_palabras.dart';
@@ -63,7 +64,7 @@ class PantallaEmpresa extends ConsumerWidget {
 
 /// Sale aunque la API falle: lo local siempre se limpia (D54).
 Future<void> _cerrarSesion(BuildContext context, WidgetRef ref) async {
-  await ref.read(empresasProvider.notifier).cerrarSesion();
+  await ref.read(cerrarSesionProvider)();
   if (context.mounted) context.go('/login');
 }
 
@@ -244,7 +245,7 @@ class _NombreYRol extends StatelessWidget {
           style: _estiloNombre,
         ),
         Text(
-          '${fila.rol} · ${describirEjercicio(fila.empresa)}',
+          '${fila.empresa.rol} · ${describirEjercicio(fila.empresa)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: _estiloDetalle.copyWith(color: context.tokens.tenue),
