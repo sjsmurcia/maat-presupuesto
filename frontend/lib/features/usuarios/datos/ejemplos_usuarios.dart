@@ -14,8 +14,12 @@ const _responsable = {
 
 /// Las respuestas de ejemplo de esta funcionalidad para `MP_CLIENTE=falso`:
 /// los usuarios de la semilla de la demo (`scripts/semilla_demo.py`) y los
-/// dos roles del sistema, con sus permisos (D52 y D131).
+/// dos roles del sistema, con sus permisos (D52 y D131). Cambiar el rol
+/// siempre funciona, pero la lista de ejemplo no cambia.
 const ejemplosUsuarios = <String, Object?>{
+  '$_empresa/usuarios/usr-analista': null,
+  '$_empresa/usuarios/usr-responsable': null,
+  '$_empresa/usuarios/usr-segundo-analista': null,
   '$_empresa/usuarios': [
     {
       'id': 'usr-analista',

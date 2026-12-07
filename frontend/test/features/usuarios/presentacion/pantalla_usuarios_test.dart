@@ -21,6 +21,16 @@ Map<String, Object?> _usuario(String email, {bool activo = true}) => {
   'activo': activo,
 };
 
+const _responsable = 'responsable@ejemplo.edu';
+
+Future<void> _tocar(WidgetTester tester, Finder boton) async {
+  await tester.tap(boton);
+  await tester.pumpAndSettle();
+}
+
+int _lecturasDeLaLista(ClienteHttpFalso cliente) =>
+    cliente.leidas.where((ruta) => ruta == '$_empresa/usuarios').length;
+
 Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
   Object? usuarios,
@@ -108,6 +118,39 @@ void main() {
     });
   }
 
+  testWidgets('cambiar el rol desde la fila lo manda por PATCH y vuelve a '
+      'pedir la lista', (tester) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.byTooltip('Cambiar el rol de $_responsable'));
+    await _tocar(tester, find.byType(DropdownButton<String>));
+    await _tocar(tester, find.text('Analista de presupuesto').last);
+
+    // Act
+    await _tocar(tester, find.text('Guardar'));
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.ruta, '$_empresa/usuarios/usr-responsable');
+    expect(enviado.cuerpo, {'rol_id': 'rol-analista', 'areas': <String>[]});
+    expect(_lecturasDeLaLista(cliente), 2);
+  });
+
+  testWidgets('con «Cancelar» en el diálogo, la lista no se vuelve a pedir', (
+    tester,
+  ) async {
+    // Arrange
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.byTooltip('Cambiar el rol de $_responsable'));
+
+    // Act
+    await _tocar(tester, find.text('Cancelar'));
+
+    // Assert
+    expect(cliente.enviados, isEmpty);
+    expect(_lecturasDeLaLista(cliente), 1);
+  });
+
   testWidgets('sin usuarios.editar, muestra el candado y no llama a la API', (
     tester,
   ) async {
@@ -149,9 +192,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(
-      cliente.leidas.where((ruta) => ruta == '$_empresa/usuarios'),
-      hasLength(2),
-    );
+    expect(_lecturasDeLaLista(cliente), 2);
   });
 }
