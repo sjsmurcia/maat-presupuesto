@@ -5,7 +5,16 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import Engine
 
-from backend.auth import COOKIE_REFRESH, CREDENCIALES_INVALIDAS, ORIGEN_AJENO, SESION_VENCIDA
+from backend.auth import (
+    COOKIE_REFRESH,
+    CREDENCIALES_INVALIDAS,
+    ORIGEN_AJENO,
+    PASSWORD_ACTUAL_INCORRECTA,
+    PASSWORD_CORTA,
+    PASSWORD_IGUAL,
+    SESION_VENCIDA,
+)
+from backend.errores import DATOS_INVALIDOS
 from backend.seguridad import verificar_jwt
 from tests.api.datos_de_prueba import (
     ANALISTA,
@@ -18,6 +27,7 @@ from tests.api.datos_de_prueba import (
 
 OTRO_SITIO = "https://otro-sitio.example"
 TREINTA_DIAS = str(30 * 24 * 60 * 60)
+NUEVA = "otra-contraseña-de-prueba"  # noqa: S105
 
 
 def _entrar(
@@ -45,6 +55,23 @@ def _refrescar(cliente: TestClient, refresh: str | None, **encabezados: str) -> 
 def _salir(cliente: TestClient, refresh: str, **encabezados: str) -> Response:
     cliente.cookies.clear()
     return cliente.post("/api/auth/logout", headers=_con_la_cookie(refresh, **encabezados))
+
+
+def _cambiar(
+    cliente: TestClient,
+    refresh: str | None,
+    *,
+    actual: str = PASSWORD,
+    nueva: str = NUEVA,
+    **encabezados: str,
+) -> Response:
+    """Sin el Bearer: la ruta se autentica con la cookie del refresco, como /refresh."""
+    cliente.cookies.clear()
+    return cliente.post(
+        "/api/auth/password",
+        json={"actual": actual, "nueva": nueva},
+        headers=_con_la_cookie(refresh, **encabezados),
+    )
 
 
 def _cookie_puesta(respuesta: Response) -> Morsel[str]:
@@ -241,3 +268,137 @@ def test_logout_con_el_refresh_de_otro_usuario_no_lo_revoca(cliente: TestClient)
     # Assert: responde igual, sin revelar nada, y el refresh del analista sigue valiendo
     assert respuesta.status_code == 204
     assert _refrescar(cliente, refresh).status_code == 200
+
+
+def test_cambiar_password_con_la_actual_buena_devuelve_204_y_entra_solo_la_nueva(
+    cliente: TestClient,
+) -> None:
+    # Arrange
+    refresh = _refresco_de(_entrar(cliente))
+    # Act
+    respuesta = _cambiar(cliente, refresh)
+    # Assert
+    assert respuesta.status_code == 204
+    assert _entrar(cliente, password=NUEVA).status_code == 200
+    assert _entrar(cliente, password=PASSWORD).status_code == 401
+
+
+def test_cambiar_password_cierra_las_otras_sesiones_y_deja_la_de_este_navegador(
+    cliente: TestClient,
+) -> None:
+    # Arrange: el mismo usuario entró desde dos navegadores
+    este = _refresco_de(_entrar(cliente))
+    otro = _refresco_de(_entrar(cliente))
+    # Act
+    _cambiar(cliente, este)
+    # Assert
+    assert _refrescar(cliente, este).status_code == 200
+    assert _refrescar(cliente, otro).status_code == 401
+
+
+def test_cambiar_password_con_la_actual_mala_devuelve_422_y_no_cambia_nada(
+    cliente: TestClient,
+) -> None:
+    # Arrange
+    este = _refresco_de(_entrar(cliente))
+    otro = _refresco_de(_entrar(cliente))
+    # Act
+    respuesta = _cambiar(cliente, este, actual="no-es-la-actual-de-nadie")
+    # Assert: la contraseña sigue siendo la misma y la otra sesión sigue abierta
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": PASSWORD_ACTUAL_INCORRECTA}
+    assert _entrar(cliente, password=PASSWORD).status_code == 200
+    assert _refrescar(cliente, otro).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("nueva", "mensaje"),
+    [("contraseña-de15", PASSWORD_CORTA), (PASSWORD, PASSWORD_IGUAL)],
+    ids=["corta", "igual-a-la-actual"],
+)
+def test_cambiar_password_con_una_nueva_corta_o_igual_devuelve_422(
+    cliente: TestClient, nueva: str, mensaje: str
+) -> None:
+    # Arrange: la corta tiene 15 caracteres y 16 bytes, porque cuenta caracteres
+    refresh = _refresco_de(_entrar(cliente))
+    # Act
+    respuesta = _cambiar(cliente, refresh, nueva=nueva)
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": mensaje}
+
+
+@pytest.mark.parametrize("nueva", ["dieciseis-letras", "contraseña-de-16"])
+def test_cambiar_password_con_16_caracteres_justos_la_acepta(
+    cliente: TestClient, nueva: str
+) -> None:
+    # Arrange
+    refresh = _refresco_de(_entrar(cliente))
+    # Act
+    respuesta = _cambiar(cliente, refresh, nueva=nueva)
+    # Assert
+    assert respuesta.status_code == 204
+
+
+@pytest.mark.parametrize("refresh", [None, "mal-formado"])
+def test_cambiar_password_sin_cookie_o_mal_formada_devuelve_401(
+    cliente: TestClient, refresh: str | None
+) -> None:
+    # Act
+    respuesta = _cambiar(cliente, refresh)
+    # Assert
+    assert respuesta.status_code == 401
+    assert respuesta.json() == {"mensaje": SESION_VENCIDA}
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE sesiones SET revocado_en = now() WHERE usuario_id = :u",
+        "UPDATE sesiones SET expira_en = now() - interval '1 day' WHERE usuario_id = :u",
+        "UPDATE usuarios SET activo = false WHERE id = :u",
+    ],
+    ids=["revocada", "vencida", "usuario-inactivo"],
+)
+def test_cambiar_password_con_la_sesion_que_ya_no_vale_devuelve_401(
+    cliente: TestClient, motor: Engine, sql: str
+) -> None:
+    # Arrange
+    refresh = _refresco_de(_entrar(cliente))
+    ejecutar_sql(motor, sql, u=ANALISTA)
+    # Act
+    respuesta = _cambiar(cliente, refresh)
+    # Assert
+    assert respuesta.status_code == 401
+    assert respuesta.json() == {"mensaje": SESION_VENCIDA}
+
+
+def test_cambiar_password_desde_otro_sitio_devuelve_403_y_no_la_cambia(
+    cliente: TestClient,
+) -> None:
+    # Arrange
+    refresh = _refresco_de(_entrar(cliente))
+    # Act
+    respuesta = _cambiar(cliente, refresh, Origin=OTRO_SITIO)
+    # Assert
+    assert respuesta.status_code == 403
+    assert respuesta.json() == {"mensaje": ORIGEN_AJENO}
+    assert _entrar(cliente, password=PASSWORD).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "cuerpo",
+    [{}, {"actual": "", "nueva": NUEVA}, {"actual": PASSWORD, "nueva": "x" * 1025}],
+    ids=["vacio", "sin-la-actual", "nueva-de-1025"],
+)
+def test_cambiar_password_sin_los_datos_o_demasiado_largos_devuelve_422(
+    cliente: TestClient, cuerpo: dict[str, str]
+) -> None:
+    # Arrange
+    refresh = _refresco_de(_entrar(cliente))
+    cliente.cookies.clear()
+    # Act
+    respuesta = cliente.post("/api/auth/password", json=cuerpo, headers=_con_la_cookie(refresh))
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": DATOS_INVALIDOS}
