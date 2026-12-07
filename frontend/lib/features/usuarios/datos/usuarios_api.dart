@@ -1,0 +1,49 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/app/proveedores.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
+
+final usuariosApiProvider = Provider<UsuariosApi>(
+  (ref) => UsuariosApi(ref.watch(clienteHttpProvider)),
+);
+
+/// Habla con la API de usuarios y roles de una empresa, que pide
+/// `usuarios.editar` (D131). Un error sube como `ErrorDeApi`, con el mensaje
+/// que la pantalla muestra tal cual.
+class UsuariosApi {
+  const UsuariosApi(this._cliente);
+
+  final ClienteHttp _cliente;
+
+  /// Los que tienen un acceso a la empresa, también los inactivos, por
+  /// correo.
+  Future<List<Usuario>> listarUsuarios(String empresaId) async => [
+    for (final json in await _listar('/empresas/$empresaId/usuarios'))
+      Usuario.desdeJson(json),
+  ];
+
+  /// Los roles activos, por nombre, con sus permisos.
+  Future<List<Rol>> listarRoles(String empresaId) async => [
+    for (final json in await _listar('/empresas/$empresaId/roles'))
+      Rol.desdeJson(json),
+  ];
+
+  /// Cambia el rol del usuario en la empresa y sus áreas, que van solo si
+  /// el rol es por áreas (D131). Si no cabe, la API responde un 422 que
+  /// dice por qué.
+  Future<void> cambiarRolYAreas(
+    String empresaId,
+    String usuarioId, {
+    required String rolId,
+    required List<String> areas,
+  }) => _cliente.actualizar(
+    '/empresas/$empresaId/usuarios/$usuarioId',
+    cuerpo: {'rol_id': rolId, 'areas': areas},
+  );
+
+  Future<List<Map<String, Object?>>> _listar(String ruta) async {
+    final respuesta = await _cliente.obtener(ruta);
+    return (respuesta! as List<Object?>).cast<Map<String, Object?>>();
+  }
+}
