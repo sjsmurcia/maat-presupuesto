@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/reglas/aplicacion/reglas_provider.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/editor_de_version.dart';
@@ -9,6 +11,9 @@ import 'package:maat_presupuesto/features/reglas/presentacion/editor_de_version.
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 const _separacion = 12.0;
 const _separacionDelTitulo = 4.0;
+const _sinGenericos =
+    'La empresa no tiene genéricos activos: un gasto compartido se reparte '
+    'desde su genérico. Créalo primero en Centros.';
 
 /// Pide el genérico y la cuenta de una regla nueva: una regla por gasto
 /// (D42). Da el gasto elegido; con «Cancelar», Esc o el velo, null.
@@ -45,12 +50,21 @@ class _EstadoDeLaEleccion extends ConsumerState<_Eleccion> {
       children: [
         const _Titulo(),
         switch (ref.watch(opcionesDeLaReglaNuevaProvider(widget.empresaId))) {
+          AsyncData(:final value) when value.genericos.isEmpty =>
+            const MaatBanner(
+              tono: TonoDeBanner.advertencia,
+              mensaje: _sinGenericos,
+            ),
           AsyncData(:final value) => _Campos(
             genericos: _conSuCodigo(value.genericos),
             cuentas: _conSuCodigo(value.cuentas, sinRegla: true),
             gasto: (generico: _generico, cuenta: _cuenta),
             alElegirGenerico: _elegirGenerico,
             alElegirCuenta: (cuenta) => setState(() => _cuenta = cuenta),
+          ),
+          AsyncError(:final error) => MaatBanner(
+            tono: TonoDeBanner.bloqueo,
+            mensaje: error is ErrorDeApi ? error.mensaje : '$error',
           ),
           _ => const LinearProgressIndicator(),
         },
