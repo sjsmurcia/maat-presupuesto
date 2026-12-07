@@ -15,6 +15,7 @@ import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_pro
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/importar_lineas.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/plantilla_del_presupuesto.dart';
@@ -201,6 +202,7 @@ class _EstadoDelContenido extends State<_Contenido> {
             if (mounted) setState(() => _rechazoDeLaPlantilla = rechazo);
           },
         ),
+        BotonDeImportar(ejercicio: ejercicio, empresa: widget.empresa),
       ],
     ];
   }
