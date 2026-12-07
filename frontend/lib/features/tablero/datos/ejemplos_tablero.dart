@@ -47,6 +47,7 @@ const Map<String, Object?> _tecnologia = {
     },
   ],
   'avisos': <Object?>[],
+  'totales_con_sub_areas': null,
 };
 
 const _sueldosDelMes = {

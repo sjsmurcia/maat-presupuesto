@@ -44,15 +44,17 @@ final double _anchoMinimo = Rango.values.fold(
   (suma, rango) => suma + _anchoDelGrupo(rango),
 );
 
-/// Las cuentas de un área con su mes, su período y su acumulado; al pie, un
-/// total por naturaleza (D107) y lo que se quedó en sus genéricos (D110).
-/// Si no cabe, se desplaza a lo ancho.
+/// Las cuentas de un área con su mes, su período y su acumulado. Al pie van
+/// un total por naturaleza (D107), el total con sus sub-áreas si las tiene
+/// (D109) y lo que se quedó en sus genéricos (D110). Si no cabe, se desplaza
+/// a lo ancho.
 class TablaDelTablero extends StatelessWidget {
   const TablaDelTablero({
     required this.meses,
     required this.cuentas,
     required this.totales,
     required this.avisos,
+    this.totalesConSubAreas,
     super.key,
   });
 
@@ -60,6 +62,9 @@ class TablaDelTablero extends StatelessWidget {
   final List<FilaDelTablero> cuentas;
   final List<FilaDelTablero> totales;
   final List<AvisoDelTablero> avisos;
+
+  /// Null en un área sin sub-áreas.
+  final List<FilaDelTablero>? totalesConSubAreas;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +78,9 @@ class TablaDelTablero extends StatelessWidget {
               _Encabezado(meses),
               for (final cuenta in cuentas) _FilaDeCuenta(cuenta),
               for (final total in totales) _FilaDeTotal(total),
+              for (final total
+                  in totalesConSubAreas ?? const <FilaDelTablero>[])
+                _FilaDeTotal(total, conSubAreas: true),
               if (avisos.isNotEmpty) const _BandaDeAvisos(),
               for (final aviso in avisos) _FilaDeAviso(aviso),
             ],
@@ -160,9 +168,12 @@ class _FilaDeCuenta extends StatelessWidget {
 }
 
 class _FilaDeTotal extends StatelessWidget {
-  const _FilaDeTotal(this.total);
+  const _FilaDeTotal(this.total, {this.conSubAreas = false});
 
   final FilaDelTablero total;
+
+  /// Si suma lo propio con todo lo de abajo (D109).
+  final bool conSubAreas;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +184,10 @@ class _FilaDeTotal extends StatelessWidget {
         alto: MedidasMaat.pieTotales,
         fondo: tokens.chrome,
         borde: BorderSide(color: tokens.borde),
-        enLaCuenta: Text(_rotulosDeTotal[total.naturaleza]!),
+        enLaCuenta: Text(
+          '${_rotulosDeTotal[total.naturaleza]}'
+          '${conSubAreas ? ' con sub-áreas' : ''}',
+        ),
         porRango: (rango) => _celdas(rango, total.celdas[rango]!),
       ),
     );

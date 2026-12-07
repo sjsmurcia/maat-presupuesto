@@ -190,4 +190,21 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('un área superior sin nada propio muestra su total con sus '
+      'sub-áreas (D109)', (tester) async {
+    // Arrange
+    final totales = (_tecnologia['totales']! as List<Object?>).cast<Json>();
+
+    // Act
+    await _abrir(tester, {
+      rutaDelMes(10): tablero(10, [
+        area('com', 'Comercial', conSubAreas: totales),
+      ]),
+    });
+
+    // Assert
+    expect(find.text('Total de gastos con sub-áreas'), findsOneWidget);
+    expect(find.textContaining('no tiene nada propio'), findsNothing);
+  });
 }

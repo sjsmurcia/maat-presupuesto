@@ -92,7 +92,8 @@ class AvisoDelTablero {
 }
 
 /// Un área con lo propio: sus cuentas, un total por naturaleza y los avisos
-/// de sus genéricos.
+/// de sus genéricos. Un área superior trae además su total con todas sus
+/// sub-áreas (D109).
 class AreaDelTablero {
   const AreaDelTablero({
     required this.id,
@@ -100,6 +101,7 @@ class AreaDelTablero {
     required this.cuentas,
     required this.totales,
     required this.avisos,
+    required this.totalesConSubAreas,
   });
 
   factory AreaDelTablero.desdeJson(Map<String, Object?> json) => AreaDelTablero(
@@ -111,6 +113,10 @@ class AreaDelTablero {
       for (final aviso in json['avisos']! as List<Object?>)
         AvisoDelTablero.desdeJson(aviso! as Map<String, Object?>),
     ],
+    totalesConSubAreas: switch (json['totales_con_sub_areas']) {
+      null => null,
+      final totales => _filasDesdeJson(totales),
+    },
   );
 
   final String id;
@@ -118,6 +124,9 @@ class AreaDelTablero {
   final List<FilaDelTablero> cuentas;
   final List<FilaDelTablero> totales;
   final List<AvisoDelTablero> avisos;
+
+  /// Lo propio más todo lo de abajo, por naturaleza; null sin sub-áreas.
+  final List<FilaDelTablero>? totalesConSubAreas;
 }
 
 /// El tablero de un mes, con las áreas que el usuario ve (D52).

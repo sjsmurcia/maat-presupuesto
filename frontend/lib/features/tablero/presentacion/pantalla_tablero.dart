@@ -129,7 +129,7 @@ class _Cuerpo extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final area = this.area;
     return switch (tablero) {
-      AsyncData(:final value) when area != null && area.cuentas.isNotEmpty =>
+      AsyncData(:final value) when area != null && _tieneQueComparar(area) =>
         _ConDatos(value, area),
       AsyncData() => EstadoVacio(anio: consulta.anio, area: area?.nombre),
       AsyncError(:final error) => EstadoDeFallo(
@@ -143,6 +143,10 @@ class _Cuerpo extends ConsumerWidget {
     };
   }
 }
+
+/// Un área superior sin nada propio igual tiene su total con sus sub-áreas.
+bool _tieneQueComparar(AreaDelTablero area) =>
+    area.cuentas.isNotEmpty || area.totalesConSubAreas != null;
 
 class _Cabecera extends StatelessWidget {
   const _Cabecera(
@@ -191,6 +195,7 @@ class _ConDatos extends StatelessWidget {
             cuentas: area.cuentas,
             totales: area.totales,
             avisos: area.avisos,
+            totalesConSubAreas: area.totalesConSubAreas,
           ),
           Text(
             _nota,
