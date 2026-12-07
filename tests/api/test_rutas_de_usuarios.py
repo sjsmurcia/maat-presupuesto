@@ -303,9 +303,19 @@ def test_dar_de_alta_un_correo_de_otra_empresa_le_da_el_acceso_sin_tocar_su_cont
     assert verificar_password(HASHER, PASSWORD, antes or "")[0]
 
 
-@pytest.mark.parametrize("activo", [True, False])
+@pytest.mark.parametrize(
+    ("activo", "mensaje"),
+    [
+        (True, "segundo@ejemplo.edu ya tiene acceso a esta empresa"),
+        (
+            False,
+            "segundo@ejemplo.edu tiene el acceso inactivo en esta empresa: "
+            "reactívalo desde su fila",
+        ),
+    ],
+)
 def test_dar_de_alta_un_correo_que_ya_entra_a_la_empresa_devuelve_409(
-    cliente: TestClient, motor: Engine, activo: bool
+    cliente: TestClient, motor: Engine, activo: bool, mensaje: str
 ) -> None:
     # Arrange
     sembrar_un_responsable_en_c(motor)
@@ -318,7 +328,7 @@ def test_dar_de_alta_un_correo_que_ya_entra_a_la_empresa_devuelve_409(
     respuesta = _dar_de_alta(cliente, motor, "segundo@ejemplo.edu", "responsable", [NOMINA])
     # Assert
     assert respuesta.status_code == 409
-    assert respuesta.json() == {"mensaje": "segundo@ejemplo.edu ya tiene acceso a esta empresa"}
+    assert respuesta.json() == {"mensaje": mensaje}
     assert _listar(cliente) == antes
 
 
@@ -417,6 +427,54 @@ def test_inactivar_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> None
     # Act: el responsable entra a D, pero no administra sus usuarios
     respuesta = cliente.post(
         f"/api/empresas/{EMPRESA_D}/usuarios/{RESPONSABLE}/inactivar",
+        headers=encabezado_de(RESPONSABLE),
+    )
+    # Assert
+    assert respuesta.status_code == 403
+
+
+def _reactivar(cliente: TestClient, usuario: object) -> Response:
+    """El analista reactiva el acceso a C de un usuario."""
+    return cliente.post(f"{RUTA_C}/{usuario}/reactivar", headers=encabezado_de(ANALISTA))
+
+
+def test_reactivar_devuelve_el_acceso_con_el_rol_y_las_areas_que_tenia(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el responsable entra a C con Administración, y se inactiva
+    sembrar_un_responsable_en_c(motor)
+    _inactivar(cliente, RESPONSABLE)
+    # Act
+    respuesta = _reactivar(cliente, RESPONSABLE)
+    # Assert: complemento de la decisión 131
+    assert respuesta.status_code == 200
+    assert respuesta.json() == _usuario(cliente, RESPONSABLE)
+    assert (
+        respuesta.json()["activo"], respuesta.json()["rol"]["codigo"], respuesta.json()["areas"]
+    ) == (True, "responsable", [str(ADMINISTRACION)])
+
+
+def test_reactivar_un_acceso_activo_lo_deja_activo(cliente: TestClient) -> None:
+    # Act
+    respuesta = _reactivar(cliente, SEGUNDO_ANALISTA)
+    # Assert
+    assert (respuesta.status_code, respuesta.json()["activo"]) == (200, True)
+
+
+def test_reactivar_a_un_usuario_sin_acceso_a_la_empresa_devuelve_404(
+    cliente: TestClient,
+) -> None:
+    # Act: el responsable entra a D, no a C
+    respuesta = _reactivar(cliente, RESPONSABLE)
+    # Assert
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"mensaje": f"No existe el usuario {RESPONSABLE} en esta empresa"}
+
+
+def test_reactivar_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> None:
+    # Act: el responsable entra a D, pero no administra sus usuarios
+    respuesta = cliente.post(
+        f"/api/empresas/{EMPRESA_D}/usuarios/{RESPONSABLE}/reactivar",
         headers=encabezado_de(RESPONSABLE),
     )
     # Assert
