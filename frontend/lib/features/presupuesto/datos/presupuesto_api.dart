@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
+import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/linea_de_detalle.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/vista_previa_de_lineas.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -23,9 +27,7 @@ class PresupuestoApi {
     required String empresaId,
     required int anio,
   }) async {
-    final respuesta = await _cliente.obtener(
-      '/empresas/$empresaId/ejercicios/$anio/lineas',
-    );
+    final respuesta = await _cliente.obtener(_lineas(empresaId, anio));
     return (respuesta! as List<Object?>)
         .map((json) => LineaDeDetalle.desdeJson(json! as Map<String, Object?>))
         .toList();
@@ -52,4 +54,41 @@ class PresupuestoApi {
         area['id']! as String: area['nombre']! as String,
     };
   }
+
+  /// La plantilla del borrador, con las líneas del año anterior aprobado de
+  /// las áreas del usuario (D36 y D67).
+  Future<Uint8List> descargarPlantilla({
+    required String empresaId,
+    required int anio,
+  }) => _cliente.descargar('${_lineas(empresaId, anio)}/plantilla');
+
+  /// Cuántas líneas agregaría el archivo, su total y todos los errores, sin
+  /// guardar nada (D40).
+  Future<VistaPreviaDeLineas> verVistaPreviaDeLineas({
+    required String empresaId,
+    required int anio,
+    required ArchivoElegido archivo,
+  }) async {
+    final respuesta = await _cliente.subirArchivo(
+      '${_lineas(empresaId, anio)}/vista-previa',
+      nombre: archivo.nombre,
+      bytes: archivo.bytes,
+    );
+    return VistaPreviaDeLineas.desdeJson(respuesta! as _Json);
+  }
+
+  /// Agrega las líneas del archivo al borrador: entra entero o no entra
+  /// (D40). No lee la respuesta: es lo que mostró la vista previa.
+  Future<void> importarLineas({
+    required String empresaId,
+    required int anio,
+    required ArchivoElegido archivo,
+  }) => _cliente.subirArchivo(
+    '${_lineas(empresaId, anio)}/archivo',
+    nombre: archivo.nombre,
+    bytes: archivo.bytes,
+  );
+
+  String _lineas(String empresaId, int anio) =>
+      '/empresas/$empresaId/ejercicios/$anio/lineas';
 }

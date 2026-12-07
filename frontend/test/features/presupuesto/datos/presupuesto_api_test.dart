@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
@@ -103,6 +106,76 @@ void main() {
     expect(nombres, {
       'a0000000-0000-0000-0000-000000000001': 'Administración',
       'a0000000-0000-0000-0000-000000000004': 'Contabilidad',
+    });
+  });
+
+  group('importar líneas', () {
+    final archivo = (nombre: 'lineas.xlsx', bytes: Uint8List(0));
+
+    test('descargarPlantilla pide la plantilla del ejercicio y da sus '
+        'bytes', () async {
+      // Arrange
+      final api = PresupuestoApi(
+        ClienteHttpFalso({
+          '$_ruta/plantilla': [0x50, 0x4B],
+        }),
+      );
+
+      // Act
+      final bytes = await api.descargarPlantilla(
+        empresaId: 'emp-1',
+        anio: 2026,
+      );
+
+      // Assert
+      expect(bytes, [0x50, 0x4B]);
+    });
+
+    test('verVistaPreviaDeLineas sube el archivo y lee cuántas líneas, su '
+        'total y los errores', () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '$_ruta/vista-previa': {
+          'lineas': 2,
+          'total': '1036200.00',
+          'errores': [
+            {'fila': 3, 'mensaje': 'La cuenta 9999 no existe'},
+          ],
+        },
+      });
+
+      // Act
+      final vista = await PresupuestoApi(cliente).verVistaPreviaDeLineas(
+        empresaId: 'emp-1',
+        anio: 2026,
+        archivo: archivo,
+      );
+
+      // Assert
+      expect(cliente.enviados.single.cuerpo, {'archivo': 'lineas.xlsx'});
+      expect(vista.lineas, 2);
+      expect(vista.total, Decimal.parse('1036200.00'));
+      expect(vista.errores.single.fila, 3);
+      expect(vista.errores.single.mensaje, 'La cuenta 9999 no existe');
+    });
+
+    test('importarLineas sube el archivo a la ruta que lo agrega', () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({
+        '$_ruta/archivo': {'lineas': 2, 'total': '1036200.00'},
+      });
+
+      // Act
+      await PresupuestoApi(cliente).importarLineas(
+        empresaId: 'emp-1',
+        anio: 2026,
+        archivo: archivo,
+      );
+
+      // Assert
+      final enviado = cliente.enviados.single;
+      expect(enviado.ruta, '$_ruta/archivo');
+      expect(enviado.cuerpo, {'archivo': 'lineas.xlsx'});
     });
   });
 }
