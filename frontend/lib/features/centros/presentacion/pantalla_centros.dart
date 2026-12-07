@@ -15,6 +15,7 @@ import 'package:maat_presupuesto/features/centros/aplicacion/catalogo_de_centros
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
+import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_area.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/acciones_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/importar_del_arbol.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -202,7 +203,7 @@ class _Pestanas extends StatelessWidget {
           child: TabBarView(
             children: [
               _Centros(catalogo, empresa: empresa),
-              _Areas(catalogo.areas),
+              _Areas(catalogo.areas, empresa: empresa),
             ],
           ),
         ),
@@ -273,15 +274,17 @@ class _Centros extends StatelessWidget {
 }
 
 class _Areas extends StatelessWidget {
-  const _Areas(this.areas);
+  const _Areas(this.areas, {required this.empresa});
 
   final List<EnArbol<Area>> areas;
+  final EmpresaElegida empresa;
 
   @override
   Widget build(BuildContext context) {
     return _Tabla<Area>(
       filas: areas,
       nota: _notaDeAreas,
+      acciones: (fila) => AccionesDelArea(fila.elemento, empresa: empresa),
       columnas: const [('Área', null, _inicioDelArbol, _NombreDeArea.new)],
     );
   }
@@ -294,15 +297,15 @@ class _Tabla<T> extends StatelessWidget {
     required this.filas,
     required this.columnas,
     required this.nota,
-    this.acciones,
+    required this.acciones,
   });
 
   final List<EnArbol<T>> filas;
   final List<_Columna<T>> columnas;
   final String nota;
 
-  /// Las de cada fila, en la última columna; sin ellas, no hay columna.
-  final Widget Function(EnArbol<T> fila)? acciones;
+  /// Las de cada fila, en la última columna.
+  final Widget Function(EnArbol<T> fila) acciones;
 
   @override
   Widget build(BuildContext context) {
@@ -311,7 +314,7 @@ class _Tabla<T> extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Encabezado(columnas, conAcciones: acciones != null),
+          _Encabezado(columnas),
           Expanded(
             child: ListView.builder(
               itemCount: filas.length,
@@ -333,10 +336,9 @@ class _Tabla<T> extends StatelessWidget {
 }
 
 class _Encabezado<T> extends StatelessWidget {
-  const _Encabezado(this.columnas, {required this.conAcciones});
+  const _Encabezado(this.columnas);
 
   final List<_Columna<T>> columnas;
-  final bool conAcciones;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +358,7 @@ class _Encabezado<T> extends StatelessWidget {
               inicio: inicio,
               child: Text(titulo.toUpperCase(), style: estilo),
             ),
-          if (conAcciones) const SizedBox(width: MedidasMaat.accionesDeFila),
+          const SizedBox(width: MedidasMaat.accionesDeFila),
         ],
       ),
     );
@@ -370,12 +372,11 @@ class _Fila<T> extends StatelessWidget {
 
   final EnArbol<T> fila;
   final List<_Columna<T>> columnas;
-  final Widget Function(EnArbol<T> fila)? acciones;
+  final Widget Function(EnArbol<T> fila) acciones;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final acciones = this.acciones;
     return FilaConAcciones(
       constructor: (opacidad) => Container(
         height: MedidasMaat.filaLectura,
@@ -387,12 +388,11 @@ class _Fila<T> extends StatelessWidget {
           children: [
             for (final (_, ancho, inicio, celda) in columnas)
               _Celda(ancho: ancho, inicio: inicio, child: celda(fila)),
-            if (acciones != null)
-              Container(
-                width: MedidasMaat.accionesDeFila,
-                padding: _rellenoDeLasAcciones,
-                child: Opacity(opacity: opacidad, child: acciones(fila)),
-              ),
+            Container(
+              width: MedidasMaat.accionesDeFila,
+              padding: _rellenoDeLasAcciones,
+              child: Opacity(opacity: opacidad, child: acciones(fila)),
+            ),
           ],
         ),
       ),
