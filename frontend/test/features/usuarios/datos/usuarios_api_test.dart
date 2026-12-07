@@ -135,6 +135,29 @@ void main() {
     });
   });
 
+  test('listarPermisos lee el código y el nombre de cada permiso', () async {
+    // Arrange
+    final api = UsuariosApi(
+      ClienteHttpFalso({
+        '$_empresa/permisos': [
+          {
+            'codigo': 'usuarios.editar',
+            'nombre': 'Administrar los usuarios y sus roles',
+          },
+        ],
+      }),
+    );
+
+    // Act
+    final [permiso] = await api.listarPermisos('emp-1');
+
+    // Assert
+    expect(
+      (permiso.codigo, permiso.nombre),
+      ('usuarios.editar', 'Administrar los usuarios y sus roles'),
+    );
+  });
+
   test(
     'darDeAlta manda por POST el correo, la contraseña, el rol y las áreas',
     () async {

@@ -52,9 +52,10 @@ Object _listarODarDeAlta(Object? cuerpo) => switch (cuerpo) {
 };
 
 /// Las respuestas de ejemplo de esta funcionalidad para `MP_CLIENTE=falso`:
-/// los usuarios de la semilla de la demo (`scripts/semilla_demo.py`) y los
-/// dos roles del sistema, con sus permisos (D52 y D131). Cambiar el rol, dar
-/// de alta e inactivar siempre funcionan, pero la lista de ejemplo no cambia.
+/// los usuarios de la semilla de la demo (`scripts/semilla_demo.py`), los
+/// dos roles del sistema con sus permisos y los nombres de los permisos de
+/// las migraciones (D52 y D131). Cambiar el rol, dar de alta e inactivar
+/// siempre funcionan, pero la lista de ejemplo no cambia.
 const ejemplosUsuarios = <String, Object?>{
   '$_empresa/usuarios/usr-analista': null,
   '$_empresa/usuarios/usr-responsable': null,
@@ -63,6 +64,24 @@ const ejemplosUsuarios = <String, Object?>{
   '$_empresa/usuarios/usr-responsable/inactivar': null,
   '$_empresa/usuarios/usr-segundo-analista/inactivar': null,
   '$_empresa/usuarios': _listarODarDeAlta,
+  '$_empresa/permisos': [
+    {'codigo': 'catalogo.editar', 'nombre': 'Editar los catálogos'},
+    {'codigo': 'cierre.ejecutar', 'nombre': 'Cerrar el mes'},
+    {
+      'codigo': 'presupuesto.ajustar',
+      'nombre': 'Ajustar el presupuesto aprobado',
+    },
+    {'codigo': 'presupuesto.aprobar', 'nombre': 'Aprobar el presupuesto'},
+    {'codigo': 'presupuesto.editar', 'nombre': 'Capturar el presupuesto'},
+    {'codigo': 'presupuesto.ver', 'nombre': 'Ver el presupuesto'},
+    {'codigo': 'real.cargar', 'nombre': 'Cargar lo real'},
+    {'codigo': 'reglas.editar', 'nombre': 'Editar las reglas y las bases'},
+    {'codigo': 'tablero.ver', 'nombre': 'Ver el tablero'},
+    {
+      'codigo': 'usuarios.editar',
+      'nombre': 'Administrar los usuarios y sus roles',
+    },
+  ],
   '$_empresa/roles': [
     {
       ..._analista,

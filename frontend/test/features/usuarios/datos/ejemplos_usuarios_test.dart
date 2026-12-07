@@ -63,4 +63,22 @@ void main() {
     // Assert
     expect(cliente.enviados, hasLength(usuariosDeEjemplo.length));
   });
+
+  test(
+    'los permisos de ejemplo son los que lleva el analista de la demo',
+    () async {
+      // Arrange
+      final api = UsuariosApi(ClienteHttpFalso(ejemplosUsuarios));
+
+      // Act
+      final permisos = await api.listarPermisos(idEmpresaDemo);
+      final roles = await api.listarRoles(idEmpresaDemo);
+
+      // Assert
+      final analista = roles.firstWhere((rol) => rol.codigo == 'analista');
+      expect({
+        for (final permiso in permisos) permiso.codigo,
+      }, analista.permisos);
+    },
+  );
 }

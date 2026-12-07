@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/area_elegible.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/permiso.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario_nuevo.dart';
@@ -29,6 +30,12 @@ class UsuariosApi {
   Future<List<Rol>> listarRoles(String empresaId) async => [
     for (final json in await _listar('/empresas/$empresaId/roles'))
       Rol.desdeJson(json),
+  ];
+
+  /// Todos los que puede llevar un rol, por código, con su nombre.
+  Future<List<Permiso>> listarPermisos(String empresaId) async => [
+    for (final json in await _listar('/empresas/$empresaId/permisos'))
+      Permiso.desdeJson(json),
   ];
 
   /// Las áreas de la empresa, por código, para nombrar las de cada usuario.
