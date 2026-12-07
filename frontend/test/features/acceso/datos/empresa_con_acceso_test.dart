@@ -27,7 +27,7 @@ void main() {
     final fila = EmpresaConAcceso.desdeJson(json! as Map<String, Object?>);
 
     // Assert
-    expect(fila.rol, 'Analista de presupuesto');
+    expect(fila.empresa.rol, 'Analista de presupuesto');
     expect(fila.empresa.id, idEmpresaDemo);
     expect(fila.empresa.nombre, 'Empresa Demo');
     expect(fila.empresa.permisos, permisosDelAnalista);
@@ -43,7 +43,7 @@ void main() {
     final fila = EmpresaConAcceso.desdeJson(_delResponsable);
 
     // Assert
-    expect(fila.rol, 'Responsable de área');
+    expect(fila.empresa.rol, 'Responsable de área');
     expect(fila.empresa.permisos, {'presupuesto.ver', 'tablero.ver'});
     expect(fila.empresa.areas, ['area-ti']);
     expect(fila.empresa.ejercicioActual, isNull);

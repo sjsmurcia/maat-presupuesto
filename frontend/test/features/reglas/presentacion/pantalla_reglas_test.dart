@@ -131,6 +131,7 @@ void main() {
       empresa: const EmpresaElegida(
         id: idEmpresaDemo,
         nombre: 'Empresa Demo',
+        rol: 'Responsable de área',
         permisos: {'tablero.ver'},
         areas: ['area-ventas'],
         ejercicioActual: anioDemo,
@@ -174,6 +175,7 @@ void main() {
       empresa: const EmpresaElegida(
         id: idEmpresaDemo,
         nombre: 'Empresa Demo',
+        rol: 'Analista de presupuesto',
         permisos: permisosDelAnalista,
         areas: null,
         ejercicioActual: null,

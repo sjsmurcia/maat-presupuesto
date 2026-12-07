@@ -29,6 +29,7 @@ void main() {
     const empresa = EmpresaElegida(
       id: 'emp-nueva',
       nombre: 'Empresa Nueva',
+      rol: 'Analista de presupuesto',
       permisos: permisosDelAnalista,
       areas: null,
       ejercicioActual: null,

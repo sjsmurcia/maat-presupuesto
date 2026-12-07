@@ -6,7 +6,8 @@ import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 
 /// El marco de las pantallas de trabajo: la barra lateral, con la empresa
-/// elegida, a la izquierda y la pantalla del destino a la derecha.
+/// elegida y quién tiene la sesión, a la izquierda y la pantalla del destino
+/// a la derecha.
 class Cascaron extends ConsumerWidget {
   const Cascaron({required this.ruta, required this.pantalla, super.key});
 
@@ -24,6 +25,7 @@ class Cascaron extends ConsumerWidget {
           BarraLateral(
             activo: Destino.deRuta(ruta),
             empresa: ref.watch(empresaElegidaProvider),
+            correo: ref.watch(sesionProvider)?.correo,
           ),
           VerticalDivider(width: 1, color: tokens.borde),
           Expanded(
