@@ -60,7 +60,10 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
         child: SingleChildScrollView(
           child: _Tarjeta(
             children: [
-              const _Marca(),
+              const Text(
+                'Maat Presupuesto',
+                style: TipografiaMaat.tituloPantalla,
+              ),
               _CampoCorreo(controller: _correo),
               _Campo(
                 rotulo: 'CONTRASEÑA',
@@ -72,7 +75,6 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
               ),
               if (error != null) _FranjaError(mensaje: error),
               _BotonIniciar(alPresionar: _iniciar),
-              const _Pie(),
             ],
           ),
         ),
@@ -81,6 +83,8 @@ class _EstadoPantallaLogin extends ConsumerState<PantallaLogin> {
   }
 }
 
+/// Sin `isDense`: con él, el recuadro del correo se ajusta al texto y no al
+/// alto, y solo el de la contraseña llega al alto por el ojo.
 InputDecoration _decoracion(
   BuildContext context, {
   bool tieneError = false,
@@ -90,7 +94,6 @@ InputDecoration _decoracion(
   final colorBorde = tieneError ? tokens.descuadre : tokens.borde;
   final colorFoco = tieneError ? tokens.descuadre : tokens.accion;
   return InputDecoration(
-    isDense: true,
     filled: true,
     fillColor: tokens.surface,
     constraints: const BoxConstraints.tightFor(height: MedidasMaat.campoAcceso),
@@ -132,25 +135,6 @@ class _Tarjeta extends StatelessWidget {
         spacing: _separacion,
         children: children,
       ),
-    );
-  }
-}
-
-class _Marca extends StatelessWidget {
-  const _Marca();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: _separacionRotulo,
-      children: [
-        const Text('Maat Presupuesto', style: TipografiaMaat.tituloPantalla),
-        Text(
-          'Presupuesto por cuenta y su ejecución por área.',
-          style: TipografiaMaat.celda.copyWith(color: context.tokens.tenue),
-        ),
-      ],
     );
   }
 }
@@ -269,18 +253,6 @@ class _BotonIniciar extends StatelessWidget {
         onPressed: () => unawaited(alPresionar()),
         child: const Text('Iniciar sesión'),
       ),
-    );
-  }
-}
-
-class _Pie extends StatelessWidget {
-  const _Pie();
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      '¿No tienes acceso? Pídeselo al administrador de tu firma.',
-      style: TipografiaMaat.nota.copyWith(color: context.tokens.tenue),
     );
   }
 }

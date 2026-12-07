@@ -6,6 +6,7 @@ import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
+import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/pantalla_login.dart';
@@ -81,28 +82,63 @@ TextField _campoCorreo(WidgetTester tester) =>
 Color _colorDelBorde(TextField campo) =>
     (campo.decoration!.enabledBorder! as OutlineInputBorder).borderSide.color;
 
-void main() {
-  testWidgets('el login al abrir muestra los textos del artboard', (
-    tester,
-  ) async {
-    // Arrange y Act
-    await _abrirLogin(tester, ClienteHttpFalso(_sesionBuena));
+/// El alto del recuadro que se ve, no el del espacio que ocupa el campo: con
+/// `isDense`, el espacio mide 38 y el recuadro se ajusta al texto.
+double? _altoDibujado(Finder campo) {
+  double? alto;
+  // El primer rectángulo redondeado es el fondo, con el mismo rect del borde.
+  expect(
+    campo,
+    paints..something((metodo, argumentos) {
+      if (metodo != #drawRRect) return false;
+      alto = (argumentos.first as RRect).height;
+      return true;
+    }),
+  );
+  return alto;
+}
 
-    // Assert
-    expect(find.text('Maat Presupuesto'), findsOneWidget);
-    expect(
-      find.text('Presupuesto por cuenta y su ejecución por área.'),
-      findsOneWidget,
-    );
-    expect(find.text('CORREO ELECTRÓNICO'), findsOneWidget);
-    expect(find.text('CONTRASEÑA'), findsOneWidget);
-    expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(
-      find.text('¿No tienes acceso? Pídeselo al administrador de tu firma.'),
-      findsOneWidget,
-    );
-    expect(find.text(_mensajeDeCredenciales), findsNothing);
-  });
+void main() {
+  testWidgets(
+    'el login al abrir muestra el título, los rótulos y el botón, sin '
+    'subtítulo ni pie',
+    (tester) async {
+      // Arrange y Act
+      await _abrirLogin(tester, ClienteHttpFalso(_sesionBuena));
+
+      // Assert
+      expect(find.text('Maat Presupuesto'), findsOneWidget);
+      expect(find.text('CORREO ELECTRÓNICO'), findsOneWidget);
+      expect(find.text('CONTRASEÑA'), findsOneWidget);
+      expect(find.text('Iniciar sesión'), findsOneWidget);
+      expect(
+        find.text('Presupuesto por cuenta y su ejecución por área.'),
+        findsNothing,
+      );
+      expect(
+        find.text('¿No tienes acceso? Pídeselo al administrador de tu firma.'),
+        findsNothing,
+      );
+      expect(find.text(_mensajeDeCredenciales), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'el login al abrir dibuja los dos campos con el alto del lienzo, con o '
+    'sin el ojo',
+    (tester) async {
+      // Arrange
+      await _abrirLogin(tester, ClienteHttpFalso(_sesionBuena));
+
+      // Act
+      final altoDelCorreo = _altoDibujado(find.byType(TextField).first);
+      final altoDeLaContrasena = _altoDibujado(find.byType(TextField).last);
+
+      // Assert
+      expect(altoDelCorreo, MedidasMaat.campoAcceso);
+      expect(altoDeLaContrasena, MedidasMaat.campoAcceso);
+    },
+  );
 
   testWidgets(
     'el login con credenciales buenas envía correo y contraseña, guarda la '
