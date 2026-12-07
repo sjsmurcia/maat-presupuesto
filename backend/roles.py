@@ -6,13 +6,13 @@ from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from backend.catalogos_a_mano import Codigo, Nombre
-from backend.db.modelos import Permiso, Rol, RolPermiso
+from backend.db.modelos import Acceso, Permiso, Rol, RolPermiso
 from backend.errores import ErrorDeLaApi
-from backend.usuarios import UsuariosEditar
+from backend.usuarios import ADMINISTRA, UsuariosEditar, queda_quien_administre
 
 # Si el código ya es de un rol del sistema o no, por qué no se repite: de otra empresa sí
 # se puede (complemento de la 131, Jira MP-1, comentario 10381).
@@ -20,6 +20,16 @@ CODIGO_QUE_YA_EXISTE = {
     True: "El código {} es de un rol del sistema: elige otro",
     False: "Ya hay un rol con el código {} en esta empresa",
 }
+# Si lo tiene un usuario o más: «por áreas» no cambia mientras el rol tenga accesos, activos
+# o inactivos (complemento de la 131, Jira MP-1, comentario 10382).
+POR_AREAS_CON_USUARIOS = {
+    True: "El rol {} lo tiene 1 usuario: cámbiale el rol antes de cambiar si es por áreas",
+    False: "El rol {} lo tienen {} usuarios: cámbiales el rol antes de cambiar si es por áreas",
+}
+SIN_QUIEN_ADMINISTRE = (
+    "Sin este permiso, nadie administraría los usuarios de esta empresa: dale usuarios.editar"
+    " a otro rol con usuarios activos antes"
+)
 
 rutas_de_roles = APIRouter(prefix="/empresas/{empresa_id}/roles")
 rutas_de_permisos = APIRouter(prefix="/empresas/{empresa_id}/permisos")
@@ -32,6 +42,14 @@ class RolNuevo(BaseModel):
     nombre: Nombre
     por_areas: bool
     permisos: list[str]
+
+
+class CambiosDeRol(BaseModel):
+    """Lo que no viene no cambia. El código no cambia nunca, como en las cuentas."""
+
+    nombre: Nombre | None = None
+    por_areas: bool | None = None
+    permisos: list[str] | None = None
 
 
 def rol_a_json(rol: Rol, permisos: Sequence[str]) -> dict[str, Any]:
@@ -66,12 +84,74 @@ def crear_rol(empresa_id: uuid.UUID, datos: RolNuevo, sesion: UsuariosEditar) ->
     sesion.add(rol)
     # Sin relationship, el flush no sabe que el rol va antes que sus permisos.
     sesion.flush()
-    sesion.add_all(
-        RolPermiso(id=uuid.uuid4(), rol_id=rol.id, permiso_id=permiso)
-        for permiso in permisos.values()
-    )
+    _reemplazar_permisos(sesion, rol, set(), permisos)
     sesion.flush()
     return rol_a_json(rol, sorted(permisos))
+
+
+@rutas_de_roles.patch("/{rol_id}")
+def editar_rol(
+    empresa_id: uuid.UUID, rol_id: uuid.UUID, datos: CambiosDeRol, sesion: UsuariosEditar
+) -> dict[str, Any]:
+    """Solo uno propio: los del sistema no se editan (complemento de la 131, Jira MP-1)."""
+    rol = _rol_propio(sesion, rol_id)
+    actuales = set(permisos_por_rol(sesion, [rol.id]).get(rol.id, []))
+    permisos = _ids_de_los_permisos(
+        sesion, actuales if datos.permisos is None else set(datos.permisos)
+    )
+    cambia_por_areas = datos.por_areas is not None and datos.por_areas != rol.por_areas
+    if cambia_por_areas:
+        _exigir_sin_usuarios(sesion, rol)
+    if ADMINISTRA in actuales - permisos.keys():
+        _exigir_quien_administre(sesion, empresa_id, rol)
+    rol.nombre = datos.nombre or rol.nombre
+    rol.por_areas = rol.por_areas if datos.por_areas is None else datos.por_areas
+    _reemplazar_permisos(sesion, rol, actuales, permisos)
+    sesion.flush()
+    return rol_a_json(rol, sorted(permisos))
+
+
+def _rol_propio(sesion: Session, rol_id: uuid.UUID) -> Rol:
+    """El de otra empresa no se encuentra, porque la RLS no lo deja ver (0011)."""
+    rol = sesion.get(Rol, rol_id)
+    if rol is None:
+        raise ErrorDeLaApi(404, f"No existe el rol {rol_id} en esta empresa")
+    if rol.empresa_id is None:
+        raise ErrorDeLaApi(409, "Los roles del sistema no se editan")
+    return rol
+
+
+def _exigir_sin_usuarios(sesion: Session, rol: Rol) -> None:
+    usuarios = sesion.scalar(
+        select(func.count()).select_from(Acceso).where(Acceso.rol_id == rol.id)
+    )
+    if usuarios:
+        raise ErrorDeLaApi(409, POR_AREAS_CON_USUARIOS[usuarios == 1].format(rol.nombre, usuarios))
+
+
+def _exigir_quien_administre(sesion: Session, empresa_id: uuid.UUID, rol: Rol) -> None:
+    """Los accesos de este rol pierden el permiso: tiene que administrar uno con otro rol
+    (complemento de la 131, Jira MP-1, comentarios 10377 y 10383)."""
+    if not queda_quien_administre(sesion, empresa_id, Acceso.rol_id != rol.id):
+        raise ErrorDeLaApi(409, SIN_QUIEN_ADMINISTRE)
+
+
+def _reemplazar_permisos(
+    sesion: Session, rol: Rol, actuales: set[str], nuevos: dict[str, uuid.UUID]
+) -> None:
+    """Borra solo los que salen y agrega solo los que entran, como las áreas de un acceso."""
+    salen = actuales - nuevos.keys()
+    if salen:
+        de_los_que_salen = select(Permiso.id).where(Permiso.codigo.in_(salen))
+        sesion.execute(
+            delete(RolPermiso).where(
+                RolPermiso.rol_id == rol.id, RolPermiso.permiso_id.in_(de_los_que_salen)
+            )
+        )
+    sesion.add_all(
+        RolPermiso(id=uuid.uuid4(), rol_id=rol.id, permiso_id=nuevos[codigo])
+        for codigo in nuevos.keys() - actuales
+    )
 
 
 def _exigir_codigo_libre(sesion: Session, codigo: str) -> None:

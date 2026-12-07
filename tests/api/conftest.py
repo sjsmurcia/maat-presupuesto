@@ -103,8 +103,9 @@ def _crear_rol_de_la_api(conexion: Connection) -> None:
     )
     # Borrar solo se puede en el borrador del presupuesto (decisión 59); en Azure se da a mano.
     conexion.execute(text(f"GRANT DELETE ON lineas, montos, periodos TO {ROL_DE_LA_API}"))
-    # Y un área que se le quita a un acceso (decisión 131); en Azure también se da a mano.
-    conexion.execute(text(f"GRANT DELETE ON accesos_areas TO {ROL_DE_LA_API}"))
+    # Y un área que se le quita a un acceso o un permiso que se le quita a un rol (decisión
+    # 131); en Azure también se da a mano.
+    conexion.execute(text(f"GRANT DELETE ON accesos_areas, roles_permisos TO {ROL_DE_LA_API}"))
     # De las reglas y las bases solo se marca la versión reemplazada (decisión 79), la foto
     # del cierre no se modifica (decisión 21) y un ajuste no se edita (115), como en Azure.
     conexion.execute(

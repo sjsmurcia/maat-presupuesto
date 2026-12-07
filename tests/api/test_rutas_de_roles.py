@@ -235,3 +235,200 @@ def test_crear_rol_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> None
     )
     # Assert
     assert respuesta.status_code == 403
+
+
+SIN_QUIEN_ADMINISTRE = (
+    "Sin este permiso, nadie administraría los usuarios de esta empresa: dale usuarios.editar"
+    " a otro rol con usuarios activos antes"
+)
+
+
+def _editar_rol(cliente: TestClient, rol_id: object, **cambios: Any) -> Response:
+    return cliente.patch(f"{RUTA_C}/{rol_id}", json=cambios, headers=encabezado_de(ANALISTA))
+
+
+def _dar_el_rol_de_c(motor: Engine, *usuarios: object, activo: bool = True) -> None:
+    """Los accesos a C de esos usuarios pasan al rol propio de C."""
+    ejecutar_sql(
+        motor,
+        "UPDATE accesos SET rol_id = :r, activo = :a"
+        " WHERE empresa_id = :c AND usuario_id = ANY(:u)",
+        r=ROL_DE_C, a=activo, c=EMPRESA_C, u=list(usuarios),
+    )
+
+
+def test_editar_rol_cambia_su_nombre_si_es_por_areas_y_sus_permisos(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    cambios = {"nombre": " Auditor ", "por_areas": True, "permisos": ROL_NUEVO["permisos"]}
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, **cambios)
+    # Assert: el código no cambia, como en las cuentas
+    assert respuesta.json() == {
+        "id": str(ROL_DE_C),
+        "codigo": "auditor_de_c",
+        "nombre": "Auditor",
+        "es_sistema": False,
+        "por_areas": True,
+        "permisos": ["cierre.ejecutar", "presupuesto.ver", "tablero.ver"],
+    }
+
+
+def test_editar_rol_con_solo_el_nombre_deja_lo_demas_como_estaba(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    # Act
+    rol = _editar_rol(cliente, ROL_DE_C, nombre="Auditor").json()
+    # Assert
+    assert (rol["nombre"], rol["por_areas"], rol["permisos"]) == ("Auditor", False, ["tablero.ver"])
+
+
+def test_editar_rol_guarda_los_permisos_que_entran_y_borra_los_que_salen(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver", "presupuesto.ver")
+    # Act
+    _editar_rol(cliente, ROL_DE_C, permisos=["cierre.ejecutar", "tablero.ver"])
+    # Assert: los del sistema no pierden los que salen de este
+    roles = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
+    assert [(r["codigo"], r["permisos"]) for r in roles] == [
+        ("analista", DEL_ANALISTA),
+        ("auditor_de_c", ["cierre.ejecutar", "tablero.ver"]),
+        ("responsable", ["presupuesto.ver", "tablero.ver"]),
+    ]
+
+
+def test_editar_rol_del_sistema_devuelve_409(cliente: TestClient) -> None:
+    # Arrange
+    roles = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
+    analista = next(rol["id"] for rol in roles if rol["codigo"] == "analista")
+    # Act
+    respuesta = _editar_rol(cliente, analista, nombre="Otro nombre")
+    # Assert
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": "Los roles del sistema no se editan"}
+
+
+def test_editar_rol_de_otra_empresa_devuelve_404(cliente: TestClient, motor: Engine) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_D, EMPRESA_D, "Auditor de D", "tablero.ver")
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_D, nombre="Auditor")
+    # Assert
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"mensaje": f"No existe el rol {ROL_DE_D} en esta empresa"}
+
+
+@pytest.mark.parametrize(
+    ("usuarios", "activo", "mensaje"),
+    [
+        (
+            [SEGUNDO_ANALISTA], False,
+            "El rol Auditor de C lo tiene 1 usuario: cámbiale el rol antes de cambiar si es por"
+            " áreas",
+        ),
+        (
+            [ANALISTA, SEGUNDO_ANALISTA], True,
+            "El rol Auditor de C lo tienen 2 usuarios: cámbiales el rol antes de cambiar si es"
+            " por áreas",
+        ),
+    ],
+    ids=["uno inactivo", "dos activos"],
+)
+def test_editar_rol_cambiar_si_es_por_areas_con_usuarios_devuelve_409(
+    cliente: TestClient, motor: Engine, usuarios: list[object], activo: bool, mensaje: str
+) -> None:
+    # Arrange: el rol también administra, para que el analista lo pueda editar
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "usuarios.editar")
+    _dar_el_rol_de_c(motor, *usuarios, activo=activo)
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, por_areas=True)
+    # Assert: complemento de la decisión 131 (Jira MP-1, comentario 10382)
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": mensaje}
+
+
+def test_editar_rol_con_usuarios_y_el_mismo_por_areas_lo_edita(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    _dar_el_rol_de_c(motor, SEGUNDO_ANALISTA)
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, nombre="Auditor", por_areas=False)
+    # Assert
+    assert respuesta.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("usuarios", "segundo_activo"),
+    [([ANALISTA], False), ([ANALISTA, SEGUNDO_ANALISTA], True)],
+    ids=["el otro está inactivo", "el otro tiene el mismo rol"],
+)
+def test_editar_rol_quitar_usuarios_editar_sin_otro_que_administre_devuelve_409(
+    cliente: TestClient, motor: Engine, usuarios: list[object], segundo_activo: bool
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Administrador de C", "usuarios.editar")
+    _dar_el_rol_de_c(motor, *usuarios)
+    ejecutar_sql(
+        motor, "UPDATE accesos SET activo = :a WHERE usuario_id = :s", a=segundo_activo,
+        s=SEGUNDO_ANALISTA,
+    )
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, permisos=["tablero.ver"])
+    # Assert: complemento de la decisión 131 (Jira MP-1, comentarios 10377 y 10383)
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"mensaje": SIN_QUIEN_ADMINISTRE}
+
+
+def test_editar_rol_quitar_usuarios_editar_con_otro_que_administra_lo_quita(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: el segundo analista sigue administrando C
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Administrador de C", "usuarios.editar")
+    _dar_el_rol_de_c(motor, ANALISTA)
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, permisos=["tablero.ver"])
+    # Assert
+    assert respuesta.json()["permisos"] == ["tablero.ver"]
+
+
+def test_editar_rol_con_un_permiso_que_no_existe_devuelve_422(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, permisos=["presupuesto.borrar"])
+    # Assert
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"mensaje": "No existe el permiso presupuesto.borrar"}
+
+
+def test_editar_rol_con_el_nombre_en_blanco_devuelve_422(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_C, EMPRESA_C, "Auditor de C", "tablero.ver")
+    # Act
+    respuesta = _editar_rol(cliente, ROL_DE_C, nombre="   ")
+    # Assert
+    assert respuesta.status_code == 422
+
+
+def test_editar_rol_sin_usuarios_editar_devuelve_403(cliente: TestClient, motor: Engine) -> None:
+    # Arrange
+    crear_rol_propio(motor, ROL_DE_D, EMPRESA_D, "Auditor de D", "tablero.ver")
+    # Act
+    respuesta = cliente.patch(
+        f"/api/empresas/{EMPRESA_D}/roles/{ROL_DE_D}", json={"nombre": "Auditor"},
+        headers=encabezado_de(RESPONSABLE),
+    )
+    # Assert
+    assert respuesta.status_code == 403
