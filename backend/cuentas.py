@@ -1,4 +1,4 @@
-"""Las rutas del catálogo de cuentas: leen la base y el dominio dice qué recibe presupuesto."""
+"""Las rutas del catálogo de cuentas: el dominio dice qué recibe presupuesto y qué se reparte."""
 
 import uuid
 from typing import Annotated, Any
@@ -9,12 +9,13 @@ from sqlalchemy.orm import Session
 
 from backend.db.modelos import Cuenta
 from backend.permisos import requiere_permiso
-from presupuesto.cuentas import Naturaleza, recibe_presupuesto
+from presupuesto.cuentas import Naturaleza, recibe_presupuesto, se_reparte
 
 rutas_de_cuentas = APIRouter()
 
 
 def cuenta_a_json(cuenta: Cuenta) -> dict[str, Any]:
+    naturaleza = Naturaleza(cuenta.naturaleza)
     return {
         "codigo": cuenta.codigo,
         "nombre": cuenta.nombre,
@@ -22,9 +23,8 @@ def cuenta_a_json(cuenta: Cuenta) -> dict[str, Any]:
         "naturaleza": cuenta.naturaleza,
         "es_detalle": cuenta.es_detalle,
         "activa": cuenta.activa,
-        "recibe_presupuesto": recibe_presupuesto(
-            Naturaleza(cuenta.naturaleza), cuenta.es_detalle, cuenta.activa
-        ),
+        "recibe_presupuesto": recibe_presupuesto(naturaleza, cuenta.es_detalle, cuenta.activa),
+        "se_reparte": se_reparte(naturaleza, cuenta.es_detalle, cuenta.activa),
     }
 
 

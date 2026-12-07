@@ -47,6 +47,23 @@ def test_cuenta_a_json_recibe_presupuesto_lo_decide_el_dominio(
     assert json["recibe_presupuesto"] is esperado
 
 
+@pytest.mark.parametrize(
+    ("cuenta", "esperado"),
+    [
+        (_cuenta(es_detalle=True, activa=True), True),
+        (_cuenta(es_detalle=True, activa=True, naturaleza="COSTO"), True),
+        (_cuenta(es_detalle=True, activa=True, naturaleza="INGRESO"), False),
+        (_cuenta(es_detalle=False, activa=True), False),
+        (_cuenta(es_detalle=True, activa=False), False),
+    ],
+)
+def test_cuenta_a_json_se_reparte_lo_decide_el_dominio(cuenta: Cuenta, esperado: bool) -> None:
+    # Act
+    json = cuenta_a_json(cuenta)
+    # Assert: el editor de reglas ofrece solo estas (decisiones 85 y 91)
+    assert json["se_reparte"] is esperado
+
+
 def test_cuenta_a_json_trae_los_campos_del_handoff() -> None:
     # Act
     json = cuenta_a_json(_cuenta(es_detalle=True, activa=True))
@@ -59,6 +76,7 @@ def test_cuenta_a_json_trae_los_campos_del_handoff() -> None:
         "es_detalle": True,
         "activa": True,
         "recibe_presupuesto": True,
+        "se_reparte": True,
     }
 
 
