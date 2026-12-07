@@ -13,9 +13,12 @@ import 'package:maat_presupuesto/features/tablero/aplicacion/tablero_provider.da
 import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
 import 'package:maat_presupuesto/features/tablero/datos/tablero_api.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/estados_del_tablero.dart';
+import 'package:maat_presupuesto/features/tablero/presentacion/filtro_de_cabecera.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/tabla_del_tablero.dart';
 
 const _separacion = 12.0;
+const _anchoDelArea = 230.0;
+const _anchoDelMes = 150.0;
 const _rellenoDelContenido = EdgeInsets.fromLTRB(
   MedidasMaat.margenLateral,
   0,
@@ -45,31 +48,74 @@ class PantallaTablero extends StatelessWidget {
   }
 }
 
-class _Tablero extends ConsumerWidget {
+class _Tablero extends ConsumerStatefulWidget {
   const _Tablero(this.empresa);
 
   final EmpresaElegida empresa;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Tablero> createState() => _EstadoDelTablero();
+}
+
+class _EstadoDelTablero extends ConsumerState<_Tablero> {
+  /// Null hasta que se eligen: el último mes y la primera área.
+  int? _mes;
+  String? _areaId;
+
+  @override
+  Widget build(BuildContext context) {
+    final empresa = widget.empresa;
     if (!empresa.tienePermiso('tablero.ver')) return const EstadoSinPermiso();
     final anio = empresa.ejercicioActual;
     if (anio == null) return const EstadoSinEjercicio();
-    // Sin mes abierto, los 12 meses del ejercicio ya se cerraron.
-    final mes = empresa.mesAbierto ?? DateTime.monthsPerYear;
-    final consulta = (empresa: empresa.id, anio: anio, mes: mes);
+    final consulta = (empresa: empresa.id, anio: anio, mes: _mes ?? _ultimo);
     final tablero = ref.watch(tableroProvider(consulta));
-    final area = tablero.value?.areas.firstOrNull;
+    final areas = tablero.value?.areas ?? const <AreaDelTablero>[];
+    final area =
+        areas.where((area) => area.id == _areaId).firstOrNull ??
+        areas.firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Cabecera(consulta, estaCerrado: tablero.value?.estaCerrado),
+        _Cabecera(
+          consulta,
+          estaCerrado: tablero.value?.estaCerrado,
+          filtros: _filtros(consulta, areas, area?.id),
+        ),
         Expanded(
           child: _Cuerpo(consulta, tablero: tablero, area: area),
         ),
       ],
     );
   }
+
+  /// Sin mes abierto, los 12 meses del ejercicio ya se cerraron (D105).
+  int get _ultimo => widget.empresa.mesAbierto ?? DateTime.monthsPerYear;
+
+  /// Cambiar de área no pide nada; cambiar de mes pide su tablero.
+  List<Widget> _filtros(
+    ConsultaDelTablero consulta,
+    List<AreaDelTablero> areas,
+    String? areaId,
+  ) => [
+    FiltroDeCabecera<String>(
+      rotulo: 'Área',
+      ancho: _anchoDelArea,
+      valor: areaId,
+      opciones: {for (final area in areas) area.id: area.nombre},
+      alElegir: (id) => setState(() => _areaId = id),
+    ),
+    FiltroDeCabecera<int>(
+      rotulo: 'Mes',
+      ancho: _anchoDelMes,
+      valor: consulta.mes,
+      opciones: {
+        for (var mes = _ultimo; mes >= 1; mes--)
+          mes: '${nombreConMayuscula(mes)} ${consulta.anio}',
+      },
+      alElegir: (mes) => setState(() => _mes = mes),
+    ),
+  ];
 }
 
 class _Cuerpo extends ConsumerWidget {
@@ -99,12 +145,17 @@ class _Cuerpo extends ConsumerWidget {
 }
 
 class _Cabecera extends StatelessWidget {
-  const _Cabecera(this.consulta, {required this.estaCerrado});
+  const _Cabecera(
+    this.consulta, {
+    required this.estaCerrado,
+    required this.filtros,
+  });
 
   final ConsultaDelTablero consulta;
 
   /// Null mientras el mes no ha cargado.
   final bool? estaCerrado;
+  final List<Widget> filtros;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +166,7 @@ class _Cabecera extends StatelessWidget {
       estado: estado == null
           ? null
           : MaatChip.conTexto('$mes · ${estado.$1}', estado.$2),
+      filtros: filtros,
     );
   }
 }
