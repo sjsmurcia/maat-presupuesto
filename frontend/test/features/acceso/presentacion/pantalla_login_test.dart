@@ -99,27 +99,29 @@ double? _altoDibujado(Finder campo) {
 }
 
 void main() {
-  testWidgets('el login al abrir muestra los textos del artboard', (
-    tester,
-  ) async {
-    // Arrange y Act
-    await _abrirLogin(tester, ClienteHttpFalso(_sesionBuena));
+  testWidgets(
+    'el login al abrir muestra el título, los rótulos y el botón, sin '
+    'subtítulo ni pie',
+    (tester) async {
+      // Arrange y Act
+      await _abrirLogin(tester, ClienteHttpFalso(_sesionBuena));
 
-    // Assert
-    expect(find.text('Maat Presupuesto'), findsOneWidget);
-    expect(
-      find.text('Presupuesto por cuenta y su ejecución por área.'),
-      findsOneWidget,
-    );
-    expect(find.text('CORREO ELECTRÓNICO'), findsOneWidget);
-    expect(find.text('CONTRASEÑA'), findsOneWidget);
-    expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(
-      find.text('¿No tienes acceso? Pídeselo al administrador de tu firma.'),
-      findsOneWidget,
-    );
-    expect(find.text(_mensajeDeCredenciales), findsNothing);
-  });
+      // Assert
+      expect(find.text('Maat Presupuesto'), findsOneWidget);
+      expect(find.text('CORREO ELECTRÓNICO'), findsOneWidget);
+      expect(find.text('CONTRASEÑA'), findsOneWidget);
+      expect(find.text('Iniciar sesión'), findsOneWidget);
+      expect(
+        find.text('Presupuesto por cuenta y su ejecución por área.'),
+        findsNothing,
+      );
+      expect(
+        find.text('¿No tienes acceso? Pídeselo al administrador de tu firma.'),
+        findsNothing,
+      );
+      expect(find.text(_mensajeDeCredenciales), findsNothing);
+    },
+  );
 
   testWidgets(
     'el login al abrir dibuja los dos campos con el alto del lienzo, con o '
