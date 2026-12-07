@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maat_presupuesto/app/cascaron.dart';
 import 'package:maat_presupuesto/app/destinos.dart';
+import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/pantalla_empresa.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/pantalla_login.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/pantalla_centros.dart';
@@ -24,13 +26,44 @@ const _pantallas = <Destino, Widget>{
   Destino.reglas: PantallaReglas(),
 };
 
-final routerProvider = Provider<GoRouter>((ref) => crearRouter());
+/// El router de la app sigue a la sesión: cuando empieza o termina, vuelve a
+/// mirar a dónde va cada ruta.
+final routerProvider = Provider<GoRouter>((ref) {
+  final haySesion = ValueNotifier(ref.read(sesionProvider) != null);
+  ref
+    ..listen(
+      sesionProvider.select((sesion) => sesion != null),
+      (_, hay) => haySesion.value = hay,
+    )
+    ..onDispose(haySesion.dispose);
+  return crearRouter(haySesion: haySesion);
+});
+
+/// Sin sesión solo se ve el login; con sesión, el login ya no hace falta y
+/// se sigue a elegir la empresa.
+String? redirigirPorSesion(String ruta, {required bool haySesion}) =>
+    switch ((haySesion, ruta == '/login')) {
+      (false, false) => '/login',
+      (true, true) => '/empresa',
+      _ => null,
+    };
 
 /// El login y la elección de empresa van solos; las demás pantallas van
-/// dentro del cascarón, con la barra lateral.
-GoRouter crearRouter({String inicio = '/login'}) {
+/// dentro del cascarón, con la barra lateral. Sin `haySesion`, como en los
+/// tests de una pantalla, no se redirige.
+GoRouter crearRouter({
+  String inicio = '/login',
+  ValueListenable<bool>? haySesion,
+}) {
   return GoRouter(
     initialLocation: inicio,
+    refreshListenable: haySesion,
+    redirect: haySesion == null
+        ? null
+        : (_, estado) => redirigirPorSesion(
+            estado.matchedLocation,
+            haySesion: haySesion.value,
+          ),
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const PantallaLogin()),
       GoRoute(path: '/empresa', builder: (_, _) => const PantallaEmpresa()),
