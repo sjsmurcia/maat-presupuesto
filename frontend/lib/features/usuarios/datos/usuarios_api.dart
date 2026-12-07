@@ -65,6 +65,12 @@ class UsuariosApi {
     cuerpo: {'rol_id': rolId, 'areas': areas},
   );
 
+  /// Deja inactivo el acceso del usuario a la empresa; su rol, sus áreas y
+  /// su cuenta se quedan. Si es el último que administra los usuarios, la
+  /// API responde un 409 que lo dice.
+  Future<void> inactivar(String empresaId, String usuarioId) =>
+      _cliente.enviar('/empresas/$empresaId/usuarios/$usuarioId/inactivar');
+
   Future<List<Map<String, Object?>>> _listar(String ruta) async {
     final respuesta = await _cliente.obtener(ruta);
     return (respuesta! as List<Object?>).cast<Map<String, Object?>>();
