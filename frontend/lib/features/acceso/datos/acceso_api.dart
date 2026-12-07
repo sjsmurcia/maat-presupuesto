@@ -29,6 +29,9 @@ class AccesoApi {
     return json['access_token']! as String;
   }
 
+  /// Renueva la sesión con la cookie del refresco: null si no hay (D54).
+  Future<SesionRenovada?> renovarSesion() => _cliente.renovarSesion();
+
   /// Revoca la sesión y borra la cookie del refresco (D54).
   Future<void> cerrarSesion() async {
     await _cliente.enviar('/auth/logout');

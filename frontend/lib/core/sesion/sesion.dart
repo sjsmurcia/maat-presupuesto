@@ -33,7 +33,7 @@ class EmpresaElegida {
 }
 
 /// Quién entró y en qué empresa trabaja. El token vive solo en memoria: al
-/// recargar la página se vuelve a iniciar sesión.
+/// recargar la página, la app lo renueva con la cookie (D54 y D129).
 class Sesion {
   const Sesion({required this.token, required this.correo, this.empresa});
 

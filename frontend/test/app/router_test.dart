@@ -112,4 +112,21 @@ void main() {
     // Assert: el título aparece en la barra y en la pantalla.
     expect(find.text('Cierre del mes'), findsNWidgets(2));
   });
+
+  for (final (ruta, haySesion, destino) in [
+    ('/tablero', false, '/login'),
+    ('/empresa', false, '/login'),
+    ('/login', false, null),
+    ('/login', true, '/empresa'),
+    ('/tablero', true, null),
+  ]) {
+    final cuando = haySesion ? 'con sesión' : 'sin sesión';
+    test('redirigirPorSesion de $ruta $cuando va a ${destino ?? ruta}', () {
+      // Act
+      final redirigida = redirigirPorSesion(ruta, haySesion: haySesion);
+
+      // Assert
+      expect(redirigida, destino);
+    });
+  }
 }
