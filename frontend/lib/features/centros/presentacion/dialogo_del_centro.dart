@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
+import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/envio_del_dialogo.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
@@ -13,9 +14,27 @@ import 'package:maat_presupuesto/features/centros/datos/datos_del_centro.dart';
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 const _separacion = 12.0;
 const _anchoDelCodigo = 160.0;
+const _notaDelTipo =
+    'El tipo decide qué pasa con el real que cae aquí: se queda, se reparte '
+    'con una regla o se queda centralizado por política.';
+const _notaDelArea =
+    'En un genérico, esta área es el dueño del gasto compartido. Cambiarla '
+    'mueve el CeCo de área desde el mes abierto; los meses cerrados guardan '
+    'el área que tenía.';
 
-/// Cambia el nombre de [centro] y lo manda con [guardar], con lo demás como
-/// está; su código no cambia nunca (D125). Da true si la API lo aceptó.
+/// El superior de un centro de primer nivel, la unidad de negocio.
+const _sinSuperior = '';
+
+// Los tipos de `presupuesto/clasificacion.py`, con el nombre que se ve.
+const Map<String, String> _tipos = {
+  'ESPECIFICO': 'Específico',
+  'GENERICO': 'Genérico',
+  'INSTITUCIONAL': 'Institucional',
+  'CEBE': 'CeBe',
+};
+
+/// Cambia [centro] y lo manda con [guardar]: su nombre, su superior, su
+/// tipo o su área, nunca su código (D125). Da true si la API lo aceptó.
 Future<bool> editarCentroConDialogo(
   BuildContext context, {
   required Centro centro,
@@ -44,12 +63,15 @@ class _Dialogo extends StatefulWidget {
   State<_Dialogo> createState() => _EstadoDelDialogo();
 }
 
-/// Sin nombre o sin cambios, el verbo se atenúa. Si la API lo rechaza, su
-/// mensaje se lee en el diálogo.
+/// Sin nombre o sin cambios, el verbo se atenúa. Si el cambio no cabe (un
+/// área inactiva, un ciclo, un genérico con regla), lo dice la API (D125).
 class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   late final _hoy = DatosDelCentro.de(widget.centro);
   late final _codigo = TextEditingController(text: widget.centro.codigo);
   late final _nombre = TextEditingController(text: _hoy.nombre);
+  late String _superior = _hoy.codigoSuperior ?? _sinSuperior;
+  late String _tipo = _hoy.tipo;
+  late String _areaId = _hoy.areaId;
 
   @override
   void dispose() {
@@ -62,7 +84,17 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   Widget build(BuildContext context) => MarcoDelDialogo(
     children: [
       const Text('Editar centro', style: _estiloTitulo),
+      _nota(_notaDelTipo),
       _nombres(),
+      CampoDelDialogo(
+        rotulo: 'Centro superior',
+        child: ListaDelDialogo(
+          valor: _superior,
+          opciones: _superiores(),
+          alElegir: (codigo) => setState(() => _superior = codigo),
+        ),
+      ),
+      ..._clasificacion(),
       if (rechazo case final rechazo?)
         MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
       BotonesDelDialogo(verbo: 'Guardar centro', alConfirmar: _guardar()),
@@ -82,6 +114,31 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
     ],
   );
 
+  List<Widget> _clasificacion() => [
+    CampoDelDialogo(
+      rotulo: 'Tipo',
+      child: SegmentadoDelDialogo(
+        valor: _tipo,
+        opciones: _tipos,
+        alElegir: (tipo) => setState(() => _tipo = tipo),
+      ),
+    ),
+    CampoDelDialogo(
+      rotulo: 'Área responsable',
+      child: ListaDelDialogo(
+        valor: _areaId,
+        opciones: _areas(),
+        alElegir: (areaId) => setState(() => _areaId = areaId),
+      ),
+    ),
+    _nota(_notaDelArea),
+  ];
+
+  Text _nota(String texto) => Text(
+    texto,
+    style: TipografiaMaat.nota.copyWith(color: context.tokens.tenue),
+  );
+
   CampoDelDialogo _texto(
     String rotulo,
     TextEditingController controlador, {
@@ -97,12 +154,30 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
     ),
   );
 
+  /// Todos los del catálogo, en el orden del árbol: si uno no puede ser su
+  /// superior, lo dice la API (D125), no la lista.
+  Map<String, String> _superiores() => {
+    _sinSuperior: 'Ninguno: es una unidad de negocio',
+    for (final (:elemento, nivel: _) in widget.catalogo.centros)
+      elemento.codigo: '${elemento.codigo} · ${elemento.nombre}',
+  };
+
+  /// Cada área con la que la agrupa, como «Contabilidad · Administración».
+  Map<String, String> _areas() => {
+    for (final (elemento: area, nivel: _) in widget.catalogo.areas)
+      area.id: switch (area.areaSuperiorId) {
+        final String superior =>
+          '${area.nombre} · ${widget.catalogo.nombreDeArea(superior)}',
+        null => area.nombre,
+      },
+  };
+
   VoidCallback? _guardar() {
     final datos = DatosDelCentro(
       nombre: _nombre.text.trim(),
-      codigoSuperior: _hoy.codigoSuperior,
-      tipo: _hoy.tipo,
-      areaId: _hoy.areaId,
+      codigoSuperior: _superior == _sinSuperior ? null : _superior,
+      tipo: _tipo,
+      areaId: _areaId,
     );
     final esIgual = mapEquals(datos.aJson(), _hoy.aJson());
     if (estaEnviando || datos.nombre.isEmpty || esIgual) return null;
