@@ -26,7 +26,8 @@ def test_agregar_cuenta_la_guarda_activa_bajo_su_grupo(cliente: TestClient) -> N
     respuesta = _enviar(cliente, "POST", RUTA_C, cuerpo)
     # Assert
     assert respuesta.status_code == 201
-    assert respuesta.json() == {**cuerpo, "activa": True, "recibe_presupuesto": True}
+    esperado = {**cuerpo, "activa": True, "recibe_presupuesto": True, "se_reparte": True}
+    assert respuesta.json() == esperado
 
 
 @pytest.mark.parametrize(
@@ -73,6 +74,7 @@ def test_renombrar_cuenta_cambia_el_nombre_y_nada_mas(cliente: TestClient) -> No
     assert respuesta.json() == {
         "codigo": "5204", "nombre": "Nube y correo", "codigo_superior": "5",
         "naturaleza": "GASTO", "es_detalle": True, "activa": True, "recibe_presupuesto": True,
+        "se_reparte": True,
     }
 
 
