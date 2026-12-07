@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
@@ -9,16 +10,24 @@ import '../../../core/montar_pantalla.dart';
 
 const _ruta = '/empresas/emp-demo/cuentas';
 const _renombrar = 'Renombrar 1101';
+const _inactivar = 'Inactivar 1101';
 
-/// Monta el catálogo de ejemplo, con la API lista para renombrar la 1101.
+/// Monta el catálogo de ejemplo, con la API lista para renombrar y para
+/// inactivar la 1101, y con lo que traiga [respuestas].
 Future<ClienteHttpFalso> _montar(
   WidgetTester tester, {
   EmpresaElegida empresa = empresaDePrueba,
+  Map<String, Object?> respuestas = const {},
 }) async {
   final cliente = await montarPantalla(
     tester,
     const PantallaCuentas(),
-    respuestas: {_ruta: ejemplosCuentas[_ruta], '$_ruta/1101': null},
+    respuestas: {
+      _ruta: ejemplosCuentas[_ruta],
+      '$_ruta/1101': null,
+      '$_ruta/1101/inactivar': null,
+      ...respuestas,
+    },
     empresa: empresa,
   );
   await tester.pumpAndSettle();
@@ -84,20 +93,73 @@ void main() {
     );
   });
 
-  testWidgets('sin catalogo.editar, renombrar se ve a 0.45 y no abre el '
-      'diálogo', (tester) async {
+  testWidgets('al inactivarla, pregunta, la manda y vuelve a pedir el '
+      'catálogo', (tester) async {
     // Arrange
-    final sinEditar = empresaCon(
-      permisos: permisosDelAnalista.difference({'catalogo.editar'}),
+    final cliente = await _montar(tester);
+    await _tocar(tester, find.byTooltip(_inactivar));
+    expect(find.text('¿Inactivar la cuenta 1101?'), findsOneWidget);
+
+    // Act
+    await _tocar(tester, find.text('Inactivar'));
+
+    // Assert
+    expect(cliente.enviados.single.ruta, '$_ruta/1101/inactivar');
+    expect(cliente.leidas.where((ruta) => ruta == _ruta).length, 2);
+  });
+
+  testWidgets('si la API la rechaza, su mensaje se lee en el diálogo, tal '
+      'cual', (tester) async {
+    // Arrange
+    const mensaje = 'La cuenta 1 tiene cuentas activas debajo: 1101';
+    final cliente = await _montar(
+      tester,
+      respuestas: {'$_ruta/1/inactivar': const ErrorDeApi(409, mensaje)},
     );
-    await _montar(tester, empresa: sinEditar);
-    final boton = find.byTooltip(_renombrar);
+    await _tocar(tester, find.byTooltip('Inactivar 1'));
+
+    // Act
+    await _tocar(tester, find.text('Inactivar'));
+
+    // Assert
+    expect(find.text(mensaje), findsOneWidget);
+    expect(cliente.leidas.where((ruta) => ruta == _ruta).length, 1);
+  });
+
+  testWidgets('una cuenta inactiva no se vuelve a inactivar: se ve a 0.45', (
+    tester,
+  ) async {
+    // Arrange
+    await _montar(tester);
+    final boton = find.byTooltip('Inactivar 5299');
 
     // Act
     await _tocar(tester, boton);
 
     // Assert
     expect(_opacidadesDe(tester, boton), contains(0.45));
-    expect(find.text('Guardar el nombre'), findsNothing);
+    expect(find.text('¿Inactivar la cuenta 5299?'), findsNothing);
   });
+
+  for (final (accion, verbo) in [
+    (_renombrar, 'Guardar el nombre'),
+    (_inactivar, 'Inactivar'),
+  ]) {
+    testWidgets('sin catalogo.editar, «$accion» se ve a 0.45 y no abre el '
+        'diálogo', (tester) async {
+      // Arrange
+      final sinEditar = empresaCon(
+        permisos: permisosDelAnalista.difference({'catalogo.editar'}),
+      );
+      await _montar(tester, empresa: sinEditar);
+      final boton = find.byTooltip(accion);
+
+      // Act
+      await _tocar(tester, boton);
+
+      // Assert
+      expect(_opacidadesDe(tester, boton), contains(0.45));
+      expect(find.text(verbo), findsNothing);
+    });
+  }
 }
