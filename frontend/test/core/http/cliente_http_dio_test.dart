@@ -95,7 +95,10 @@ class _TokenEnMemoria {
 }
 
 ({ClienteHttpDio cliente, _AdaptadorPorRuta adaptador, _TokenEnMemoria token})
-_clienteQueRenueva(Map<String, List<(int, Object)>> respuestas) {
+_clienteQueRenueva(
+  Map<String, List<(int, Object)>> respuestas, {
+  _Turno? turno,
+}) {
   final adaptador = _AdaptadorPorRuta(respuestas);
   final token = _TokenEnMemoria();
   final dio = Dio(BaseOptions(baseUrl: 'https://ejemplo.test/api'))
@@ -104,14 +107,40 @@ _clienteQueRenueva(Map<String, List<(int, Object)>> respuestas) {
     dio,
     token: () => token.valor,
     guardarToken: (nuevo) => token.valor = nuevo,
+    enTurno: turno?.esperar ?? _sinEsperar,
   );
   return (cliente: cliente, adaptador: adaptador, token: token);
+}
+
+Future<T> _sinEsperar<T>(Future<T> Function() tarea) => tarea();
+
+/// El turno entre pestañas, que el test da cuando quiere: hasta entonces, la
+/// tarea espera.
+class _Turno {
+  final _pedido = Completer<void>();
+  final _llega = Completer<void>();
+
+  /// Se cumple cuando la renovación pide el turno.
+  Future<void> get pedido => _pedido.future;
+
+  void dar() => _llega.complete();
+
+  Future<T> esperar<T>(Future<T> Function() tarea) async {
+    _pedido.complete();
+    await _llega.future;
+    return tarea();
+  }
 }
 
 const (int, Object) _vencido = (401, {'mensaje': 'La sesión venció.'});
 const (int, Object) _refrescoBueno = (
   200,
-  {'access_token': 'tk-nuevo', 'token_type': 'bearer', 'expires_in': 900},
+  {
+    'access_token': 'tk-nuevo',
+    'token_type': 'bearer',
+    'expires_in': 900,
+    'correo': 'analista@ejemplo.test',
+  },
 );
 
 Matcher _errorDeApi(int codigo, String mensaje) => throwsA(
@@ -278,6 +307,108 @@ void main() {
       );
     },
   );
+
+  test(
+    'renovarSesion devuelve el token nuevo y el correo, y guarda el token',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/auth/refresh': [_refrescoBueno],
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, (token: 'tk-nuevo', correo: 'analista@ejemplo.test'));
+      expect(token.valor, 'tk-nuevo');
+    },
+  );
+
+  test(
+    'renovarSesion con el refresco rechazado devuelve null y limpia la sesión',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/auth/refresh': [
+          (401, {'mensaje': 'La sesión venció. Vuelve a entrar.'}),
+        ],
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, isNull);
+      expect(token.valor, isNull);
+    },
+  );
+
+  test(
+    'renovarSesion con el servidor caído devuelve null y deja la sesión',
+    () async {
+      // Arrange
+      final (:cliente, adaptador: _, :token) = _clienteQueRenueva({
+        '/auth/refresh': [
+          (500, {'mensaje': 'Falló el servidor.'}),
+        ],
+      });
+
+      // Act
+      final renovada = await cliente.renovarSesion();
+
+      // Assert
+      expect(renovada, isNull);
+      expect(token.valor, 'tk-viejo');
+    },
+  );
+
+  test(
+    'renovarSesion no manda el refresco hasta que le toca el turno',
+    () async {
+      // Arrange
+      final turno = _Turno();
+      final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+        '/auth/refresh': [_refrescoBueno],
+      }, turno: turno);
+
+      // Act
+      final renovada = cliente.renovarSesion();
+      await turno.pedido;
+      final antesDelTurno = adaptador.vecesA('/auth/refresh');
+      turno.dar();
+
+      // Assert
+      expect(antesDelTurno, 0);
+      expect(await renovada, (
+        token: 'tk-nuevo',
+        correo: 'analista@ejemplo.test',
+      ));
+      expect(adaptador.vecesA('/auth/refresh'), 1);
+    },
+  );
+
+  test('ante un 401, la renovación también espera su turno', () async {
+    // Arrange
+    final turno = _Turno();
+    final (:cliente, :adaptador, token: _) = _clienteQueRenueva({
+      '/empresas': [
+        _vencido,
+        (200, ['ok']),
+      ],
+      '/auth/refresh': [_refrescoBueno],
+    }, turno: turno);
+
+    // Act
+    final respuesta = cliente.obtener('/empresas');
+    await turno.pedido;
+    final antesDelTurno = adaptador.vecesA('/auth/refresh');
+    turno.dar();
+
+    // Assert
+    expect(antesDelTurno, 0);
+    expect(await respuesta, ['ok']);
+  });
 
   test('enviar con un 200 devuelve el cuerpo de la respuesta', () async {
     // Arrange
