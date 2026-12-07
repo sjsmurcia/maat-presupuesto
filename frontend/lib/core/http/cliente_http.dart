@@ -46,15 +46,32 @@ class ErrorDeApi implements Exception {
 /// token cambia al entrar y al salir, y el cliente se arma una sola vez.
 typedef LeerToken = String? Function();
 
-/// El adaptador de la API de verdad. Manda el token como Bearer; la
-/// renovación con el token de refresco (D54) todavía no está.
+/// Guarda el token que trae el refresco, o null cuando la sesión terminó.
+typedef GuardarToken = void Function(String? token);
+
+/// El adaptador de la API de verdad. Manda el token como Bearer y, ante un
+/// 401, lo renueva con el refresco de la cookie (D54).
 class ClienteHttpDio implements ClienteHttp {
-  ClienteHttpDio(String urlBase, {LeerToken? token})
-    : this.conDio(Dio(BaseOptions(baseUrl: urlBase)), token: token);
+  ClienteHttpDio(
+    String urlBase, {
+    LeerToken? token,
+    GuardarToken? guardarToken,
+  }) : this.conDio(
+         Dio(BaseOptions(baseUrl: urlBase)),
+         token: token,
+         guardarToken: guardarToken,
+       );
 
   /// Recibe el `Dio` ya armado: los tests le ponen un adaptador sin red.
-  ClienteHttpDio.conDio(this._dio, {LeerToken? token}) {
+  ClienteHttpDio.conDio(
+    this._dio, {
+    LeerToken? token,
+    GuardarToken? guardarToken,
+  }) {
     if (token != null) _dio.interceptors.add(_ConToken(token));
+    if (guardarToken != null) {
+      _dio.interceptors.add(_ConRenovacion(_dio, guardarToken));
+    }
   }
 
   final Dio _dio;
@@ -124,5 +141,55 @@ class _ConToken extends Interceptor {
     final token = _token();
     if (token != null) options.headers['Authorization'] = 'Bearer $token';
     handler.next(options);
+  }
+}
+
+/// Ante un 401 de una ruta de negocio, renueva una sola vez y reintenta. Las
+/// llamadas que fallan a la vez esperan la misma renovación.
+class _ConRenovacion extends Interceptor {
+  _ConRenovacion(this._dio, this._guardarToken);
+
+  static const _yaReintentada = 'ya_reintentada';
+
+  final Dio _dio;
+  final GuardarToken _guardarToken;
+  Future<String?>? _renovacion;
+
+  @override
+  Future<void> onError(
+    DioException error,
+    ErrorInterceptorHandler handler,
+  ) async {
+    if (!_debeRenovar(error)) return handler.next(error);
+    final token = await (_renovacion ??= _renovar().whenComplete(
+      () => _renovacion = null,
+    ));
+    if (token == null) return handler.next(error);
+    final pedido = error.requestOptions..extra[_yaReintentada] = true;
+    try {
+      handler.resolve(await _dio.fetch<Object?>(pedido));
+    } on DioException catch (otroError) {
+      handler.next(otroError);
+    }
+  }
+
+  /// Las rutas `/auth/` nunca renuevan: su 401 es la respuesta.
+  bool _debeRenovar(DioException error) =>
+      error.response?.statusCode == 401 &&
+      !error.requestOptions.path.startsWith('/auth/') &&
+      error.requestOptions.extra[_yaReintentada] != true;
+
+  /// Solo un 401 del refresco termina la sesión: si falla la red o el
+  /// servidor, la sesión se queda y sube el error original.
+  Future<String?> _renovar() async {
+    try {
+      final respuesta = await _dio.post<Map<String, Object?>>('/auth/refresh');
+      final token = respuesta.data!['access_token']! as String;
+      _guardarToken(token);
+      return token;
+    } on DioException catch (fallo) {
+      if (fallo.response?.statusCode == 401) _guardarToken(null);
+      return null;
+    }
   }
 }
