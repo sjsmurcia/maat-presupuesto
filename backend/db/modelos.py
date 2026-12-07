@@ -140,6 +140,8 @@ class Rol(Base):
     nombre: Mapped[str] = mapped_column(String(200))
     es_sistema: Mapped[bool] = mapped_column(server_default=text("false"))
     activo: Mapped[bool] = mapped_column(server_default=text("true"))
+    # Su acceso lleva al menos un área; uno que no es por áreas no lleva y ve todas (131).
+    por_areas: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 class Permiso(Base):

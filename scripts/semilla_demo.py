@@ -16,13 +16,13 @@ from pwdlib import PasswordHash
 from sqlalchemy import Connection, create_engine, text
 
 from backend.db.conexion import leer_url_de_la_base
-from backend.seguridad import crear_hasher, hashear_password
+from backend.seguridad import LARGO_MINIMO_DE_LA_PASSWORD, crear_hasher, hashear_password
 from scripts.ejercicio_demo import ANIO, sembrar_ejercicio
 
 # Pública a propósito: solo vale en desarrollo y fuera de desarrollo se rechaza.
 PASSWORD_DEFAULT = "DemoPresupuesto2026"  # noqa: S105
 VARIABLE_PASSWORD = "MP_SEMILLA_PASSWORD"  # noqa: S105 - el nombre de la variable
-LARGO_MIN_FUERA_DE_DEV = 16
+LARGO_MIN_FUERA_DE_DEV = LARGO_MINIMO_DE_LA_PASSWORD  # el mismo que al cambiarla en la app
 SALIDA_ABORTADA = 2
 
 EMPRESA_DEMO = uuid.UUID("11111111-1111-1111-1111-111111111111")

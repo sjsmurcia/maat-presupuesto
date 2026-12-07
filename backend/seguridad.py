@@ -16,6 +16,8 @@ ARGON2_TIEMPO = 3
 ARGON2_MEMORIA_KIB = 65536
 ARGON2_PARALELISMO = 4
 ALGORITMO_JWT = "HS256"
+# NIST 800-63B-4 pide 15 o más sin MFA, y la v1 no tiene (decisión 51).
+LARGO_MINIMO_DE_LA_PASSWORD = 16
 
 
 class TokenInvalidoError(Exception):
