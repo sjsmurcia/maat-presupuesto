@@ -37,6 +37,18 @@ class AccesoApi {
     await _cliente.enviar('/auth/logout');
   }
 
+  /// Cambia la contraseña con la actual. La API cierra las sesiones de los
+  /// otros navegadores y deja abierta la de este.
+  Future<void> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    await _cliente.enviar(
+      '/auth/password',
+      cuerpo: {'actual': actual, 'nueva': nueva},
+    );
+  }
+
   /// Las empresas a las que el usuario tiene acceso: la base no deja ver
   /// otras (D24).
   Future<List<EmpresaConAcceso>> listarEmpresas() async {
