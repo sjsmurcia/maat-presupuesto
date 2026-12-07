@@ -25,6 +25,9 @@ const _notaDelArea =
 /// El superior de un centro de primer nivel, la unidad de negocio.
 const _sinSuperior = '';
 
+/// El tipo con el que empieza un centro nuevo: el que guarda su gasto.
+const _tipoDeUnoNuevo = 'ESPECIFICO';
+
 // Los tipos de `presupuesto/clasificacion.py`, con el nombre que se ve.
 const Map<String, String> _tipos = {
   'ESPECIFICO': 'Específico',
@@ -32,6 +35,20 @@ const Map<String, String> _tipos = {
   'INSTITUCIONAL': 'Institucional',
   'CEBE': 'CeBe',
 };
+
+/// Pide un centro nuevo y lo manda con [agregar] (D39). Da true si la API
+/// lo aceptó.
+Future<bool> agregarCentroConDialogo(
+  BuildContext context, {
+  required CatalogoDeCentros catalogo,
+  required Future<void> Function(String codigo, DatosDelCentro datos) agregar,
+}) async {
+  final esAgregado = await abrirDialogo<bool>(
+    context,
+    _Dialogo(centro: null, catalogo: catalogo, guardar: agregar),
+  );
+  return esAgregado ?? false;
+}
 
 /// Cambia [centro] y lo manda con [guardar]: su nombre, su superior, su
 /// tipo o su área, nunca su código (D125). Da true si la API lo aceptó.
@@ -43,7 +60,11 @@ Future<bool> editarCentroConDialogo(
 }) async {
   final esGuardado = await abrirDialogo<bool>(
     context,
-    _Dialogo(centro: centro, catalogo: catalogo, guardar: guardar),
+    _Dialogo(
+      centro: centro,
+      catalogo: catalogo,
+      guardar: (_, datos) => guardar(datos),
+    ),
   );
   return esGuardado ?? false;
 }
@@ -55,23 +76,30 @@ class _Dialogo extends StatefulWidget {
     required this.guardar,
   });
 
-  final Centro centro;
+  /// Null en uno nuevo.
+  final Centro? centro;
   final CatalogoDeCentros catalogo;
-  final Future<void> Function(DatosDelCentro datos) guardar;
+  final Future<void> Function(String codigo, DatosDelCentro datos) guardar;
 
   @override
   State<_Dialogo> createState() => _EstadoDelDialogo();
 }
 
-/// Sin nombre o sin cambios, el verbo se atenúa. Si el cambio no cabe (un
-/// área inactiva, un ciclo, un genérico con regla), lo dice la API (D125).
+/// Sin código, nombre o área, o sin cambios, el verbo se atenúa. Si el
+/// centro no cabe (un área inactiva, un ciclo, un genérico con regla), lo
+/// dice la API (D120 y D125).
 class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
-  late final _hoy = DatosDelCentro.de(widget.centro);
-  late final _codigo = TextEditingController(text: widget.centro.codigo);
-  late final _nombre = TextEditingController(text: _hoy.nombre);
-  late String _superior = _hoy.codigoSuperior ?? _sinSuperior;
-  late String _tipo = _hoy.tipo;
-  late String _areaId = _hoy.areaId;
+  late final DatosDelCentro? _hoy = switch (widget.centro) {
+    final Centro centro => DatosDelCentro.de(centro),
+    null => null,
+  };
+  late final _codigo = TextEditingController(text: widget.centro?.codigo);
+  late final _nombre = TextEditingController(text: _hoy?.nombre);
+  late String _superior = _hoy?.codigoSuperior ?? _sinSuperior;
+  late String _tipo = _hoy?.tipo ?? _tipoDeUnoNuevo;
+  late String? _areaId = _hoy?.areaId;
+
+  bool get _esNuevo => widget.centro == null;
 
   @override
   void dispose() {
@@ -83,7 +111,7 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   @override
   Widget build(BuildContext context) => MarcoDelDialogo(
     children: [
-      const Text('Editar centro', style: _estiloTitulo),
+      Text(_esNuevo ? 'Nuevo centro' : 'Editar centro', style: _estiloTitulo),
       _nota(_notaDelTipo),
       _nombres(),
       CampoDelDialogo(
@@ -97,18 +125,22 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
       ..._clasificacion(),
       if (rechazo case final rechazo?)
         MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
-      BotonesDelDialogo(verbo: 'Guardar centro', alConfirmar: _guardar()),
+      BotonesDelDialogo(
+        verbo: _esNuevo ? 'Agregar el centro' : 'Guardar centro',
+        alConfirmar: _guardar(),
+      ),
     ],
   );
 
-  /// El código se ve pero no se escribe: no cambia nunca (D125).
+  /// El código se escribe en uno nuevo; después se ve, pero ya no cambia
+  /// (D125).
   Widget _nombres() => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: _separacion,
     children: [
       SizedBox(
         width: _anchoDelCodigo,
-        child: _texto('Código', _codigo, esEditable: false),
+        child: _texto('Código', _codigo, esEditable: _esNuevo),
       ),
       Expanded(child: _texto('Nombre', _nombre)),
     ],
@@ -128,6 +160,7 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
       child: ListaDelDialogo(
         valor: _areaId,
         opciones: _areas(),
+        pista: 'Elige su área',
         alElegir: (areaId) => setState(() => _areaId = areaId),
       ),
     ),
@@ -173,14 +206,17 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   };
 
   VoidCallback? _guardar() {
+    final codigo = _codigo.text.trim();
+    final areaId = _areaId;
+    if (estaEnviando || codigo.isEmpty || areaId == null) return null;
     final datos = DatosDelCentro(
       nombre: _nombre.text.trim(),
       codigoSuperior: _superior == _sinSuperior ? null : _superior,
       tipo: _tipo,
-      areaId: _areaId,
+      areaId: areaId,
     );
-    final esIgual = mapEquals(datos.aJson(), _hoy.aJson());
-    if (estaEnviando || datos.nombre.isEmpty || esIgual) return null;
-    return () => unawaited(enviar(() => widget.guardar(datos)));
+    final esIgual = mapEquals(datos.aJson(), _hoy?.aJson());
+    if (datos.nombre.isEmpty || esIgual) return null;
+    return () => unawaited(enviar(() => widget.guardar(codigo, datos)));
   }
 }
