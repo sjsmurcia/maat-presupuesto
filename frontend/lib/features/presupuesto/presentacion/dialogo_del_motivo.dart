@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
@@ -14,11 +13,9 @@ Future<String?> pedirMotivoConDialogo(
   required String explicacion,
   required String verbo,
 }) {
-  final velo = context.tokens.velo;
-  return showDialog<String>(
-    context: context,
-    barrierColor: velo.withValues(alpha: MedidasMaat.opacidadVelo),
-    builder: (_) => _DialogoDelMotivo(
+  return abrirDialogo<String>(
+    context,
+    _DialogoDelMotivo(
       titulo: titulo,
       explicacion: explicacion,
       verbo: verbo,

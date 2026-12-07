@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/fechas/meses.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
-import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
@@ -33,12 +32,7 @@ Future<void> crearVersionConDialogo(
   BuildContext context,
   DatosDelEditor datos,
 ) async {
-  final velo = context.tokens.velo;
-  await showDialog<void>(
-    context: context,
-    barrierColor: velo.withValues(alpha: MedidasMaat.opacidadVelo),
-    builder: (_) => _Editor(datos),
-  );
+  await abrirDialogo<void>(context, _Editor(datos));
 }
 
 class _Editor extends ConsumerStatefulWidget {

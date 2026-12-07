@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/archivos/error_de_fila.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
-import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/envio_del_dialogo.dart';
@@ -41,12 +40,7 @@ Future<bool> importarConDialogo(
   BuildContext context,
   Importacion importacion,
 ) async {
-  final velo = context.tokens.velo;
-  final importado = await showDialog<bool>(
-    context: context,
-    barrierColor: velo.withValues(alpha: MedidasMaat.opacidadVelo),
-    builder: (_) => _Dialogo(importacion),
-  );
+  final importado = await abrirDialogo<bool>(context, _Dialogo(importacion));
   return importado ?? false;
 }
 

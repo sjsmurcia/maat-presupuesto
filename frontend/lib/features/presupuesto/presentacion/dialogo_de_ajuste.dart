@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
@@ -34,12 +33,7 @@ Future<bool> registrarAjusteConDialogo(
   BuildContext context,
   DatosDelAjuste datos,
 ) async {
-  final velo = context.tokens.velo;
-  final registrado = await showDialog<bool>(
-    context: context,
-    barrierColor: velo.withValues(alpha: MedidasMaat.opacidadVelo),
-    builder: (_) => _DialogoDeAjuste(datos),
-  );
+  final registrado = await abrirDialogo<bool>(context, _DialogoDeAjuste(datos));
   return registrado ?? false;
 }
 
