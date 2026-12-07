@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/centros/datos/area_nueva.dart';
 import 'package:maat_presupuesto/features/centros/datos/centros_api.dart';
 import 'package:maat_presupuesto/features/centros/datos/datos_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
@@ -173,4 +174,58 @@ void main() {
     expect(enviado.ruta, ruta);
     expect(enviado.cuerpo, isNull);
   });
+
+  test('agregarCentro manda su código y todo lo demás a la ruta de los '
+      'centros', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_empresa/centros': null});
+    const datos = DatosDelCentro(
+      nombre: 'Licencias de software',
+      codigoSuperior: 'CC-1600',
+      tipo: 'ESPECIFICO',
+      areaId: 'area-ti',
+    );
+
+    // Act
+    await CentrosApi(cliente).agregarCentro('emp-1', 'CC-1930', datos);
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'POST');
+    expect(enviado.cuerpo, {
+      'codigo': 'CC-1930',
+      'nombre': 'Licencias de software',
+      'codigo_superior': 'CC-1600',
+      'tipo': 'ESPECIFICO',
+      'area_id': 'area-ti',
+    });
+  });
+
+  for (final (caso, superior) in [
+    ('debajo de otra', 'area-adm'),
+    ('en el primer nivel', null),
+  ]) {
+    test('agregarArea manda el área nueva, $caso, a la ruta de las '
+        'áreas', () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({'$_empresa/areas': null});
+      final area = AreaNueva(
+        codigo: 'JUR',
+        nombre: 'Jurídico',
+        areaSuperiorId: superior,
+      );
+
+      // Act
+      await CentrosApi(cliente).agregarArea('emp-1', area);
+
+      // Assert
+      final enviado = cliente.enviados.single;
+      expect(enviado.metodo, 'POST');
+      expect(enviado.cuerpo, {
+        'codigo': 'JUR',
+        'nombre': 'Jurídico',
+        'area_superior_id': superior,
+      });
+    });
+  }
 }
