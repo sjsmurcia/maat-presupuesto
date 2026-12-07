@@ -69,6 +69,7 @@ def test_cambiar_centro_de_area_de_superior_y_de_tipo_guarda_los_tres(
     assert respuesta.json() == {
         "codigo": "CC-1610", "nombre": "Planillas", "codigo_superior": None,
         "tipo": "INSTITUCIONAL", "area_id": str(ADMINISTRACION), "activo": True,
+        "recibe_de_reglas": True,
     }
 
 

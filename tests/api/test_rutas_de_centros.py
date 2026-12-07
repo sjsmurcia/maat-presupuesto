@@ -43,12 +43,35 @@ def test_listar_centros_los_ordena_por_codigo_con_su_tipo_su_area_y_su_superior(
     assert respuesta.status_code == 200
     assert respuesta.json() == [
         {"codigo": "CB-0100", "nombre": "Ventas", "codigo_superior": None,
-         "tipo": "CEBE", "area_id": str(AREA_D), "activo": True},
+         "tipo": "CEBE", "area_id": str(AREA_D), "activo": True, "recibe_de_reglas": False},
         {"codigo": "CC-1600", "nombre": "Tecnología", "codigo_superior": None,
-         "tipo": "ESPECIFICO", "area_id": str(AREA_D), "activo": True},
+         "tipo": "ESPECIFICO", "area_id": str(AREA_D), "activo": True, "recibe_de_reglas": True},
         {"codigo": "CC-1920", "nombre": "Nube compartida", "codigo_superior": "CC-1600",
-         "tipo": "GENERICO", "area_id": str(AREA_D), "activo": False},
+         "tipo": "GENERICO", "area_id": str(AREA_D), "activo": False,
+         "recibe_de_reglas": False},
     ]
+
+
+def test_listar_centros_dice_si_cada_uno_recibe_de_una_regla(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: reciben los específicos y los institucionales activos (decisiones 81 y 86)
+    ejecutar_sql(
+        motor,
+        "INSERT INTO centros (empresa_id, codigo, nombre, codigo_superior, tipo, area_id, activo)"
+        " VALUES (:d, 'CC-1000', 'Rectoría', NULL, 'ESPECIFICO', :ti, true),"
+        " (:d, 'CC-1100', 'Archivo', NULL, 'ESPECIFICO', :ti, false),"
+        " (:d, 'CC-1910', 'Servicios generales', NULL, 'GENERICO', :ti, true),"
+        " (:d, 'CC-1990', 'Institucional', NULL, 'INSTITUCIONAL', :ti, true),"
+        " (:d, 'CB-0100', 'Ventas', NULL, 'CEBE', :ti, true)",
+        d=EMPRESA_D, ti=AREA_D,
+    )
+    # Act
+    respuesta = cliente.get(_ruta(), headers=encabezado_de(RESPONSABLE))
+    # Assert
+    assert {centro["codigo"]: centro["recibe_de_reglas"] for centro in respuesta.json()} == {
+        "CB-0100": False, "CC-1000": True, "CC-1100": False, "CC-1910": False, "CC-1990": True,
+    }
 
 
 def test_listar_centros_de_la_empresa_no_trae_los_de_otra(

@@ -78,11 +78,14 @@ def test_importar_centros_guarda_cada_uno_con_su_tipo_su_area_y_su_superior(
     assert respuesta.status_code == 201
     assert respuesta.json() == [
         {"codigo": "CC-1600", "nombre": "Administración", "codigo_superior": None,
-         "tipo": "ESPECIFICO", "area_id": str(ADMINISTRACION), "activo": True},
+         "tipo": "ESPECIFICO", "area_id": str(ADMINISTRACION), "activo": True,
+         "recibe_de_reglas": True},
         {"codigo": "CC-1610", "nombre": "Soporte", "codigo_superior": "CC-1600",
-         "tipo": "ESPECIFICO", "area_id": str(NOMINA), "activo": True},
+         "tipo": "ESPECIFICO", "area_id": str(NOMINA), "activo": True,
+         "recibe_de_reglas": True},
         {"codigo": "CC-1910", "nombre": "Servicios Generales", "codigo_superior": None,
-         "tipo": "GENERICO", "area_id": str(ADMINISTRACION), "activo": True},
+         "tipo": "GENERICO", "area_id": str(ADMINISTRACION), "activo": True,
+         "recibe_de_reglas": False},
     ]
     assert _centros_de_c(con_areas) == ["CC-1600", "CC-1610", "CC-1910"]
 

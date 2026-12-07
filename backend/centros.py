@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session
 
 from backend.db.modelos import Centro
 from backend.permisos import requiere_permiso
+from presupuesto.clasificacion import TipoCeco, recibe_de_una_regla
 
 rutas_de_centros = APIRouter()
 
 
 def centro_a_json(centro: Centro) -> dict[str, Any]:
+    """Dice si recibe de una regla, para que el editor de reglas ofrezca solo esos (81 y 86)."""
     return {
         "codigo": centro.codigo,
         "nombre": centro.nombre,
@@ -21,6 +23,7 @@ def centro_a_json(centro: Centro) -> dict[str, Any]:
         "tipo": centro.tipo,
         "area_id": str(centro.area_id),
         "activo": centro.activo,
+        "recibe_de_reglas": centro.activo and recibe_de_una_regla(TipoCeco(centro.tipo)),
     }
 
 
