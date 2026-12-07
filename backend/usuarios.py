@@ -24,6 +24,12 @@ INICIAL_CORTA = f"La contraseña inicial necesita {LARGO_MINIMO_DE_LA_PASSWORD} 
 ULTIMO_QUE_ADMINISTRA = (
     "Es el último que administra los usuarios de esta empresa: dale el permiso a otro antes"
 )
+# Si el acceso que ya tiene el correo está activo o no, por qué no se da de alta otra vez.
+# El inactivo se reactiva, con su rol y sus áreas (complemento de la 131, Jira MP-1).
+ACCESO_QUE_YA_EXISTE = {
+    True: "{} ya tiene acceso a esta empresa",
+    False: "{} tiene el acceso inactivo en esta empresa: reactívalo desde su fila",
+}
 # Si el rol es por áreas o no, lo que le falta o le sobra a la lista de áreas (decisión 131).
 AREAS_QUE_NO_VAN = {
     True: "El rol {} es por áreas: elige al menos un área",
@@ -100,8 +106,9 @@ def dar_de_alta(
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
     email = datos.email.strip().lower()
     usuario = sesion.scalar(select(Usuario).where(Usuario.email == email))
-    if usuario is not None and _tiene_acceso(sesion, usuario.id, empresa_id):
-        raise ErrorDeLaApi(409, f"{email} ya tiene acceso a esta empresa")
+    existente = _acceso_existente(sesion, empresa_id, usuario.id) if usuario else None
+    if existente is not None:
+        raise ErrorDeLaApi(409, ACCESO_QUE_YA_EXISTE[existente.activo].format(email))
     ya_tenia_cuenta = usuario is not None
     usuario = usuario or _crear_cuenta(sesion, hasher, email, datos.password)
     acceso = Acceso(
@@ -112,14 +119,6 @@ def dar_de_alta(
     _reemplazar_areas(sesion, acceso, set(datos.areas))
     sesion.flush()
     return {**usuario_a_json(acceso, email, rol, datos.areas), "ya_tenia_cuenta": ya_tenia_cuenta}
-
-
-def _tiene_acceso(sesion: Session, usuario_id: uuid.UUID, empresa_id: uuid.UUID) -> bool:
-    """Activo o no: un acceso inactivo no se vuelve a crear."""
-    consulta = select(Acceso.id).where(
-        Acceso.usuario_id == usuario_id, Acceso.empresa_id == empresa_id
-    )
-    return sesion.scalar(consulta) is not None
 
 
 def _crear_cuenta(sesion: Session, hasher: PasswordHash, email: str, password: str) -> Usuario:
@@ -157,18 +156,41 @@ def inactivar(
         raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
     acceso.activo = False
     sesion.flush()
-    email = sesion.get_one(Usuario, usuario_id).email
+    return _acceso_a_json(sesion, acceso)
+
+
+@rutas_de_usuarios.post("/{usuario_id}/reactivar")
+def reactivar(
+    empresa_id: uuid.UUID, usuario_id: uuid.UUID, sesion: UsuariosEditar
+) -> dict[str, Any]:
+    """Vuelve a entrar a esta empresa con el rol y las áreas que tenía, que se quedaron en el
+    acceso (complemento de la 131, Jira MP-1)."""
+    acceso = _acceso_de(sesion, empresa_id, usuario_id)
+    acceso.activo = True
+    sesion.flush()
+    return _acceso_a_json(sesion, acceso)
+
+
+def _acceso_a_json(sesion: Session, acceso: Acceso) -> dict[str, Any]:
+    email = sesion.get_one(Usuario, acceso.usuario_id).email
     areas = areas_por_acceso(sesion, [acceso.id]).get(acceso.id, [])
     return usuario_a_json(acceso, email, sesion.get_one(Rol, acceso.rol_id), areas)
 
 
 def _acceso_de(sesion: Session, empresa_id: uuid.UUID, usuario_id: uuid.UUID) -> Acceso:
-    acceso = sesion.scalar(
-        select(Acceso).where(Acceso.empresa_id == empresa_id, Acceso.usuario_id == usuario_id)
-    )
+    acceso = _acceso_existente(sesion, empresa_id, usuario_id)
     if acceso is None:
         raise ErrorDeLaApi(404, f"No existe el usuario {usuario_id} en esta empresa")
     return acceso
+
+
+def _acceso_existente(
+    sesion: Session, empresa_id: uuid.UUID, usuario_id: uuid.UUID
+) -> Acceso | None:
+    """Activo o no: un usuario tiene un solo acceso por empresa."""
+    return sesion.scalar(
+        select(Acceso).where(Acceso.empresa_id == empresa_id, Acceso.usuario_id == usuario_id)
+    )
 
 
 def _administra(sesion: Session, rol_id: uuid.UUID) -> bool:
