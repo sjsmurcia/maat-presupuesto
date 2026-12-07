@@ -102,9 +102,20 @@ def test_refresh_devuelve_un_acceso_nuevo_rota_la_cookie_y_la_vieja_ya_no_vale(
     # Assert
     nuevo = _refresco_de(respuesta)
     assert respuesta.status_code == 200
-    assert sorted(respuesta.json()) == ["access_token", "expires_in", "token_type"]
+    assert sorted(respuesta.json()) == ["access_token", "correo", "expires_in", "token_type"]
     assert nuevo != viejo
     assert _refrescar(cliente, nuevo).status_code == 200
+
+
+def test_refresh_devuelve_el_correo_del_usuario_para_rehacer_la_sesion(
+    cliente: TestClient,
+) -> None:
+    # Arrange: al recargar, la app no sabe quién entró (decisión 129)
+    refresh = _refresco_de(_entrar(cliente, email="  Analista@Ejemplo.edu "))
+    # Act
+    respuesta = _refrescar(cliente, refresh)
+    # Assert: el correo como lo guarda la base
+    assert respuesta.json()["correo"] == "analista@ejemplo.edu"
 
 
 def test_refresh_reusado_cierra_todas_las_sesiones_del_usuario(cliente: TestClient) -> None:
