@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/core/arbol/ordenar_en_arbol.dart';
-import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/acciones_de_fila.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
+import 'package:maat_presupuesto/core/widgets/encabezado_de_tabla.dart';
+import 'package:maat_presupuesto/core/widgets/estado_de_la_tabla.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
@@ -25,7 +26,6 @@ const _separacion = 14.0;
 const _inicioDelCodigo = 32.0;
 const _rellenoDelChip = EdgeInsets.symmetric(horizontal: 6, vertical: 1);
 const _rellenoDeLaNota = EdgeInsets.fromLTRB(24, 10, 24, 14);
-const _rellenoDelEstado = EdgeInsets.only(top: 28);
 const _rellenoDeLasAcciones = EdgeInsets.only(right: 8);
 const _rellenoDelBanner = EdgeInsets.fromLTRB(
   MedidasMaat.margenLateral,
@@ -34,8 +34,6 @@ const _rellenoDelBanner = EdgeInsets.fromLTRB(
   12,
 );
 const _estiloResumen = TextStyle(fontSize: 12);
-const _sinRespuesta =
-    'El servidor no respondió. Vuelve a intentarlo en un momento.';
 const _nota =
     'Reciben presupuesto y real las cuentas de detalle de ingreso, costo y '
     'gasto; las de grupo suman a sus hijas. Una cuenta inactiva conserva su '
@@ -112,8 +110,9 @@ class _EstadoDelCatalogo extends ConsumerState<_Catalogo> {
       switch (catalogo) {
         AsyncData(value: []) => _SinCuentas(widget.empresa.nombre),
         AsyncData(:final value) => _Tabla(value, empresa: widget.empresa),
-        AsyncError(:final error) => _FalloDeCarga(
-          error,
+        AsyncError(:final error) => FalloDeCarga(
+          titulo: 'No se pudo cargar el catálogo de cuentas',
+          error: error,
           alReintentar: () =>
               ref.invalidate(catalogoDeCuentasProvider(widget.empresa.id)),
         ),
@@ -197,29 +196,13 @@ class _Encabezado extends StatelessWidget {
   const _Encabezado();
 
   @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final borde = BorderSide(color: tokens.borde);
-    final estilo = TipografiaMaat.encabezado.copyWith(color: tokens.tenue);
-    return Container(
-      height: MedidasMaat.encabezadoTabla,
-      margin: const EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral),
-      decoration: BoxDecoration(
-        border: Border(top: borde, bottom: borde),
-      ),
-      child: Row(
-        children: [
-          for (final (titulo, ancho, inicio, _) in _columnas)
-            _Celda(
-              ancho: ancho,
-              inicio: inicio,
-              child: Text(titulo.toUpperCase(), style: estilo),
-            ),
-          const SizedBox(width: MedidasMaat.accionesDeFila),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EncabezadoDeTabla(
+    children: [
+      for (final (titulo, ancho, inicio, _) in _columnas)
+        _Celda(ancho: ancho, inicio: inicio, child: Text(titulo.toUpperCase())),
+      const SizedBox(width: MedidasMaat.accionesDeFila),
+    ],
+  );
 }
 
 class _Fila extends StatelessWidget {
@@ -375,32 +358,13 @@ class _Estado extends StatelessWidget {
       : const MaatChip(EstadoChip.inactiva);
 }
 
-/// Un estado va donde estaría la tabla, bajo una línea, arriba a la
-/// izquierda.
-class _MarcoDeEstado extends StatelessWidget {
-  const _MarcoDeEstado(this.estado);
-
-  final MaatEstado estado;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral),
-    padding: _rellenoDelEstado,
-    alignment: Alignment.topLeft,
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: context.tokens.borde)),
-    ),
-    child: estado,
-  );
-}
-
 class _SinCuentas extends StatelessWidget {
   const _SinCuentas(this.empresa);
 
   final String empresa;
 
   @override
-  Widget build(BuildContext context) => _MarcoDeEstado(
+  Widget build(BuildContext context) => MarcoDeEstado(
     MaatEstado(
       icono: Symbols.account_tree,
       titulo: '$empresa todavía no tiene catálogo de cuentas',
@@ -409,29 +373,4 @@ class _SinCuentas extends StatelessWidget {
           'Sin catálogo no se puede presupuestar ni cargar el real.',
     ),
   );
-}
-
-class _FalloDeCarga extends StatelessWidget {
-  const _FalloDeCarga(this.error, {required this.alReintentar});
-
-  final Object error;
-  final VoidCallback alReintentar;
-
-  @override
-  Widget build(BuildContext context) {
-    final error = this.error;
-    return _MarcoDeEstado(
-      MaatEstado(
-        icono: Symbols.cloud_off,
-        titulo: 'No se pudo cargar el catálogo de cuentas',
-        cuerpo: error is ErrorDeApi ? error.mensaje : _sinRespuesta,
-        acciones: [
-          OutlinedButton(
-            onPressed: alReintentar,
-            child: const Text('Reintentar'),
-          ),
-        ],
-      ),
-    );
-  }
 }

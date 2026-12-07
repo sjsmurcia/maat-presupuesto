@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
+import 'package:maat_presupuesto/core/widgets/encabezado_de_tabla.dart';
+import 'package:maat_presupuesto/core/widgets/estado_de_la_tabla.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
@@ -16,10 +17,7 @@ import 'package:material_symbols_icons/symbols.dart';
 const _permiso = 'usuarios.editar';
 const _titulo = 'Usuarios';
 const _separacion = 14.0;
-const _rellenoDelEstado = EdgeInsets.only(top: 28);
 const _estiloResumen = TextStyle(fontSize: 12);
-const _sinRespuesta =
-    'El servidor no respondió. Vuelve a intentarlo en un momento.';
 
 typedef _Columna = (
   String titulo,
@@ -62,8 +60,9 @@ class _Usuarios extends ConsumerWidget {
         Expanded(
           child: switch (datos) {
             AsyncData(:final value) => _Tabla(value),
-            AsyncError(:final error) => _FalloDeCarga(
-              error,
+            AsyncError(:final error) => FalloDeCarga(
+              titulo: 'No se pudieron cargar los usuarios',
+              error: error,
               alReintentar: () =>
                   ref.invalidate(usuariosDeLaEmpresaProvider(empresa.id)),
             ),
@@ -129,27 +128,12 @@ class _Encabezado extends StatelessWidget {
   const _Encabezado();
 
   @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final borde = BorderSide(color: tokens.borde);
-    final estilo = TipografiaMaat.encabezado.copyWith(color: tokens.tenue);
-    return Container(
-      height: MedidasMaat.encabezadoTabla,
-      margin: const EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral),
-      decoration: BoxDecoration(
-        border: Border(top: borde, bottom: borde),
-      ),
-      child: Row(
-        children: [
-          for (final (titulo, ancho, _) in _columnas)
-            _Celda(
-              ancho: ancho,
-              child: Text(titulo.toUpperCase(), style: estilo),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EncabezadoDeTabla(
+    children: [
+      for (final (titulo, ancho, _) in _columnas)
+        _Celda(ancho: ancho, child: Text(titulo.toUpperCase())),
+    ],
+  );
 }
 
 class _Fila extends StatelessWidget {
@@ -256,25 +240,6 @@ class _Estado extends StatelessWidget {
       : const MaatChip.conTexto('INACTIVO', TonoDeChip.inmutable);
 }
 
-/// Un estado va donde estaría la tabla, bajo una línea, arriba a la
-/// izquierda.
-class _MarcoDeEstado extends StatelessWidget {
-  const _MarcoDeEstado(this.estado);
-
-  final MaatEstado estado;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral),
-    padding: _rellenoDelEstado,
-    alignment: Alignment.topLeft,
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: context.tokens.borde)),
-    ),
-    child: estado,
-  );
-}
-
 class _SinPermiso extends StatelessWidget {
   const _SinPermiso();
 
@@ -283,7 +248,7 @@ class _SinPermiso extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       MaatCabecera(titulo: _titulo),
-      _MarcoDeEstado(
+      MarcoDeEstado(
         MaatEstado(
           icono: Symbols.lock,
           titulo: 'No tienes acceso a los usuarios',
@@ -292,29 +257,4 @@ class _SinPermiso extends StatelessWidget {
       ),
     ],
   );
-}
-
-class _FalloDeCarga extends StatelessWidget {
-  const _FalloDeCarga(this.error, {required this.alReintentar});
-
-  final Object error;
-  final VoidCallback alReintentar;
-
-  @override
-  Widget build(BuildContext context) {
-    final error = this.error;
-    return _MarcoDeEstado(
-      MaatEstado(
-        icono: Symbols.cloud_off,
-        titulo: 'No se pudieron cargar los usuarios',
-        cuerpo: error is ErrorDeApi ? error.mensaje : _sinRespuesta,
-        acciones: [
-          OutlinedButton(
-            onPressed: alReintentar,
-            child: const Text('Reintentar'),
-          ),
-        ],
-      ),
-    );
-  }
 }
