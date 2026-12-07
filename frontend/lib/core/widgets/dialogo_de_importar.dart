@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/archivos/error_de_fila.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/envio_del_dialogo.dart';
 import 'package:maat_presupuesto/core/widgets/errores_de_las_filas.dart';
 import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
@@ -56,11 +59,9 @@ class _Dialogo extends StatefulWidget {
   State<_Dialogo> createState() => _EstadoDelDialogo();
 }
 
-class _EstadoDelDialogo extends State<_Dialogo> {
+class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
   late final Future<VistaPreviaDelArchivo> _vista = widget.importacion
       .verVistaPrevia();
-  String? _rechazo;
-  var _estaImportando = false;
 
   @override
   Widget build(BuildContext context) {
@@ -76,11 +77,13 @@ class _EstadoDelDialogo extends State<_Dialogo> {
             importacion.nota,
             style: _estiloTenue.copyWith(color: context.tokens.tenue),
           ),
-          if (_rechazo case final rechazo?)
+          if (rechazo case final rechazo?)
             MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
           BotonesDelDialogo(
             verbo: vista.data?.verbo ?? 'Importar',
-            alConfirmar: _sePuedeImportar(vista) ? _importar : null,
+            alConfirmar: _sePuedeImportar(vista)
+                ? () => unawaited(enviar(importacion.importar))
+                : null,
           ),
         ],
       ),
@@ -88,30 +91,7 @@ class _EstadoDelDialogo extends State<_Dialogo> {
   }
 
   bool _sePuedeImportar(AsyncSnapshot<VistaPreviaDelArchivo> vista) =>
-      !_estaImportando && (vista.data?.errores.isEmpty ?? false);
-
-  /// Mientras va en camino, el verbo se atenúa para no mandarlo dos veces.
-  /// Un rechazo de la API sale tal cual; otro fallo, como un corte de red,
-  /// vuelve a dejar importar y sigue su camino.
-  Future<void> _importar() async {
-    setState(() {
-      _estaImportando = true;
-      _rechazo = null;
-    });
-    try {
-      await widget.importacion.importar();
-      if (mounted) Navigator.of(context).pop(true);
-    } on ErrorDeApi catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _estaImportando = false;
-        _rechazo = error.mensaje;
-      });
-    } on Object {
-      if (mounted) setState(() => _estaImportando = false);
-      rethrow;
-    }
-  }
+      !estaEnviando && (vista.data?.errores.isEmpty ?? false);
 }
 
 List<Widget> _cuerpo(AsyncSnapshot<VistaPreviaDelArchivo> vista) =>
