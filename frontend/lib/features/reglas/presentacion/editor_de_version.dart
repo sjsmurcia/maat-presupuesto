@@ -17,12 +17,17 @@ import 'package:maat_presupuesto/features/reglas/presentacion/pedazos_del_editor
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 const _separacionDelTitulo = 4.0;
 
-/// De qué ejercicio es la versión nueva, desde qué mes puede valer y de qué
-/// versión parte: una copia de la que se estaba mirando.
+/// El genérico y la cuenta de una regla: una regla por gasto (D42).
+typedef GastoDeLaRegla = ({String generico, String cuenta});
+
+/// De qué ejercicio y de qué gasto es la versión nueva, desde qué mes puede
+/// valer y de qué versión parte: una copia de la que se estaba mirando. Sin
+/// `desde`, es la primera de una regla nueva y arranca con un solo pedazo.
 typedef DatosDelEditor = ({
   EjercicioDeLaEmpresa ejercicio,
   int mesAbierto,
-  VersionDeRegla desde,
+  GastoDeLaRegla gasto,
+  VersionDeRegla? desde,
   Map<String, String> nombresDeBases,
 });
 
@@ -47,13 +52,15 @@ class _Editor extends ConsumerStatefulWidget {
 class _EstadoDelEditor extends ConsumerState<_Editor> {
   late int _mes = widget.datos.mesAbierto;
   late final List<FijoEnEdicion> _fijos = [
-    for (final fijo in widget.datos.desde.fijos)
+    for (final fijo in widget.datos.desde?.fijos ?? const <MontoFijo>[])
       FijoEnEdicion(centro: fijo.centro, monto: fijo.monto.toStringAsFixed(2)),
   ];
-  late final List<PedazoEnEdicion> _pedazos = [
-    for (final pedazo in widget.datos.desde.pedazos)
-      PedazoEnEdicion.copiaDe(pedazo),
-  ];
+  late final List<PedazoEnEdicion> _pedazos = switch (widget.datos.desde) {
+    final desde? => [
+      for (final pedazo in desde.pedazos) PedazoEnEdicion.copiaDe(pedazo),
+    ],
+    null => [PedazoEnEdicion(porcentaje: '100')],
+  };
   var _estaGuardando = false;
 
   @override
@@ -73,13 +80,15 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
     final rechazo = ref.watch(guardarVersionProvider);
     return MarcoDelDialogo(
       children: [
-        _Titulo(datos.desde),
+        _Titulo(datos),
         _campoDelMes(),
         ..._tramos(),
         if (rechazo != null)
           MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
         BotonesDelDialogo(
-          verbo: 'Guardar la versión',
+          verbo: datos.desde == null
+              ? 'Guardar la regla'
+              : 'Guardar la versión',
           alConfirmar: _sePuedeGuardar ? _guardar : null,
         ),
       ],
@@ -163,10 +172,10 @@ class _EstadoDelEditor extends ConsumerState<_Editor> {
   }
 
   VersionNueva _versionNueva() {
-    final desde = widget.datos.desde;
+    final (:generico, :cuenta) = widget.datos.gasto;
     return VersionNueva(
-      generico: desde.generico,
-      cuenta: desde.cuenta,
+      generico: generico,
+      cuenta: cuenta,
       mesDesde: _mes,
       fijos: [
         for (final fijo in _fijos)
@@ -185,26 +194,37 @@ Map<int, String> _mesesDesde(int mesAbierto, int anio) => {
         '${mes == mesAbierto ? ' (abierto)' : ''}',
 };
 
+/// Sin versión de donde partir, el gasto todavía queda centralizado (D12).
 class _Titulo extends StatelessWidget {
-  const _Titulo(this.desde);
+  const _Titulo(this.datos);
 
-  final VersionDeRegla desde;
+  final DatosDelEditor datos;
 
   @override
   Widget build(BuildContext context) {
+    final (:generico, :cuenta) = datos.gasto;
+    final (titulo, nota) = switch (datos.desde) {
+      final desde? => (
+        'Nueva versión de la regla del gasto $cuenta en $generico',
+        'Parte de la versión desde ${nombreDelMes(desde.mesDesde)}. Vale '
+            'desde el mes que elijas hasta la versión siguiente; si ya hay '
+            'una desde ese mes, queda reemplazada. Los meses cerrados no '
+            'cambian.',
+      ),
+      null => (
+        'Nueva regla del gasto $cuenta en $generico',
+        'Mientras no la tenga, lo que cae en $generico en la cuenta $cuenta '
+            'queda centralizado, sin repartir. La regla vale desde el mes que '
+            'elijas; los meses cerrados no cambian.',
+      ),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: _separacionDelTitulo,
       children: [
+        Text(titulo, style: _estiloTitulo),
         Text(
-          'Nueva versión de la regla del gasto ${desde.cuenta} en '
-          '${desde.generico}',
-          style: _estiloTitulo,
-        ),
-        Text(
-          'Parte de la versión desde ${nombreDelMes(desde.mesDesde)}. Vale '
-          'desde el mes que elijas hasta la versión siguiente; si ya hay una '
-          'desde ese mes, queda reemplazada. Los meses cerrados no cambian.',
+          nota,
           style: TipografiaMaat.celda.copyWith(color: context.tokens.tenue),
         ),
       ],
