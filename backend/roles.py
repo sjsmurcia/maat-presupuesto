@@ -12,6 +12,7 @@ from backend.db.modelos import Permiso, Rol, RolPermiso
 from backend.usuarios import UsuariosEditar
 
 rutas_de_roles = APIRouter(prefix="/empresas/{empresa_id}/roles")
+rutas_de_permisos = APIRouter(prefix="/empresas/{empresa_id}/permisos")
 
 
 def rol_a_json(rol: Rol, permisos: Sequence[str]) -> dict[str, Any]:
@@ -32,6 +33,14 @@ def listar_roles(sesion: UsuariosEditar) -> list[dict[str, Any]]:
     roles = sesion.scalars(select(Rol).where(Rol.activo).order_by(Rol.nombre)).all()
     permisos = permisos_por_rol(sesion, [rol.id for rol in roles])
     return [rol_a_json(rol, permisos.get(rol.id, [])) for rol in roles]
+
+
+@rutas_de_permisos.get("")
+def listar_permisos(sesion: UsuariosEditar) -> list[dict[str, str]]:
+    """Todos los que puede llevar un rol, por código. Son de todas las empresas, como los
+    roles del sistema."""
+    permisos = sesion.scalars(select(Permiso).order_by(Permiso.codigo)).all()
+    return [{"codigo": permiso.codigo, "nombre": permiso.nombre} for permiso in permisos]
 
 
 def permisos_por_rol(sesion: Session, roles: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
