@@ -1,6 +1,6 @@
 # ADR-4: Sistema independiente, con el real por archivo y después de Maat
 
-- **Estado:** propuesta
+- **Estado:** aceptada
 - **Fecha:** 2026-11-30
 - **Decisión vigente:** la 1, la 2 y la 37 de [`docs/decisiones.md`](../decisiones.md). Este ADR cuenta el contexto y las consecuencias.
 
