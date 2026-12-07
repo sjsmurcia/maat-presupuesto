@@ -68,9 +68,14 @@ Finder _campo(String rotulo) => find.descendant(
   matching: find.byType(TextField),
 );
 
-/// Abre la lista que muestra [actual] y elige [opcion].
+/// Abre la lista que muestra [actual] y elige [opcion]. Toca la lista y no
+/// su texto, porque una pista no recibe el toque.
 Future<void> _elegir(WidgetTester tester, String actual, String opcion) async {
-  await _tocar(tester, find.text(actual));
+  final lista = find.ancestor(
+    of: find.text(actual),
+    matching: find.byType(DropdownButton<String>),
+  );
+  await _tocar(tester, lista);
   await _tocar(tester, find.text(opcion).last);
 }
 
@@ -258,5 +263,107 @@ void main() {
     // Assert
     expect(find.text(mensaje), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Nube'), findsOneWidget);
+  });
+
+  group('un centro nuevo', () {
+    /// Abre el diálogo de un centro nuevo con [agregar] y devuelve lo que
+    /// da al cerrarse.
+    Future<Future<bool>> abrirUnoNuevo(
+      WidgetTester tester, {
+      Future<void> Function(String codigo, DatosDelCentro datos)? agregar,
+    }) async {
+      late Future<bool> agregado;
+      await montar(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => agregado = agregarCentroConDialogo(
+              context,
+              catalogo: _catalogo,
+              agregar: agregar ?? (_, _) async {},
+            ),
+            child: const Text('Abrir'),
+          ),
+        ),
+      );
+      await _tocar(tester, find.text('Abrir'));
+      return agregado;
+    }
+
+    testWidgets('empieza vacío y específico, con el código para escribir', (
+      tester,
+    ) async {
+      // Arrange y Act
+      await abrirUnoNuevo(tester);
+
+      // Assert
+      final tipo = tester.widget<SegmentedButton<String>>(
+        find.byType(SegmentedButton<String>),
+      );
+      expect(tipo.selected, {'ESPECIFICO'});
+      expect(find.text('Nuevo centro'), findsOneWidget);
+      expect(find.text('Elige su área'), findsOneWidget);
+      expect(tester.widget<TextField>(_campo('Código')).enabled, isTrue);
+    });
+
+    for (final (caso, codigo, nombre, area, opacidad) in [
+      ('sin código', ' ', 'Licencias', 'Tecnología', 0.45),
+      ('sin nombre', 'CC-1930', ' ', 'Tecnología', 0.45),
+      ('sin área', 'CC-1930', 'Licencias', null, 0.45),
+      ('con código, nombre y área', 'CC-1930', 'Licencias', 'Tecnología', 1.0),
+    ]) {
+      testWidgets('$caso, el verbo se ve a $opacidad', (tester) async {
+        // Arrange
+        await abrirUnoNuevo(tester);
+
+        // Act
+        await tester.enterText(_campo('Código'), codigo);
+        await tester.enterText(_campo('Nombre'), nombre);
+        if (area != null) await _elegir(tester, 'Elige su área', area);
+        await tester.pump();
+
+        // Assert
+        final verbo = tester.widget<Opacity>(
+          find.ancestor(
+            of: find.text('Agregar el centro'),
+            matching: find.byType(Opacity),
+          ),
+        );
+        expect(verbo.opacity, opacidad);
+      });
+    }
+
+    testWidgets('agrega el centro con su código y lo elegido, sin espacios '
+        'a los lados, cierra y da true', (tester) async {
+      // Arrange
+      final agregados = <(String, Map<String, Object?>)>[];
+      final agregado = await abrirUnoNuevo(
+        tester,
+        agregar: (codigo, datos) async =>
+            agregados.add((codigo, datos.aJson())),
+      );
+      await tester.enterText(_campo('Código'), ' CC-1930 ');
+      await tester.enterText(_campo('Nombre'), 'Licencias de software ');
+      await _elegir(
+        tester,
+        'Ninguno: es una unidad de negocio',
+        'CC-1600 · Tecnología',
+      );
+      await _elegir(tester, 'Elige su área', 'Tecnología');
+
+      // Act
+      await _tocar(tester, find.text('Agregar el centro'));
+
+      // Assert
+      final (codigo, datos) = agregados.single;
+      expect(codigo, 'CC-1930');
+      expect(datos, {
+        'nombre': 'Licencias de software',
+        'codigo_superior': 'CC-1600',
+        'tipo': 'ESPECIFICO',
+        'area_id': 'a0000000-0000-0000-0000-000000000003',
+      });
+      expect(await agregado, isTrue);
+    });
   });
 }
