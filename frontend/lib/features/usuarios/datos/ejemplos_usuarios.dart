@@ -12,33 +12,54 @@ const _responsable = {
   'nombre': 'Responsable de área',
 };
 
+/// Los usuarios de la demo, como los manda `GET /empresas/{e}/usuarios`.
+const List<Map<String, Object?>> usuariosDeEjemplo = [
+  {
+    'id': 'usr-analista',
+    'email': 'analista@ejemplo.edu',
+    'rol': _analista,
+    'areas': null,
+    'activo': true,
+  },
+  {
+    'id': 'usr-responsable',
+    'email': 'responsable@ejemplo.edu',
+    'rol': _responsable,
+    'areas': ['a0000000-0000-0000-0000-000000000003'],
+    'activo': true,
+  },
+  {
+    'id': 'usr-segundo-analista',
+    'email': 'segundo.analista@ejemplo.edu',
+    'rol': _analista,
+    'areas': null,
+    'activo': true,
+  },
+];
+
+/// Un correo de ejemplo que ya entra a otra empresa, para ver el aviso del
+/// alta sin la API (D131).
+const _correoDeOtraEmpresa = 'otra.empresa@ejemplo.edu';
+
+/// El falso responde por ruta: el GET no manda cuerpo y lee la lista; el
+/// POST del alta manda el usuario nuevo.
+Object _listarODarDeAlta(Object? cuerpo) => switch (cuerpo) {
+  null => usuariosDeEjemplo,
+  {'email': final String email} => {
+    'ya_tenia_cuenta': email == _correoDeOtraEmpresa,
+  },
+  _ => throw ArgumentError.value(cuerpo, 'cuerpo'),
+};
+
 /// Las respuestas de ejemplo de esta funcionalidad para `MP_CLIENTE=falso`:
 /// los usuarios de la semilla de la demo (`scripts/semilla_demo.py`) y los
-/// dos roles del sistema, con sus permisos (D52 y D131).
+/// dos roles del sistema, con sus permisos (D52 y D131). Cambiar el rol y
+/// dar de alta siempre funcionan, pero la lista de ejemplo no cambia.
 const ejemplosUsuarios = <String, Object?>{
-  '$_empresa/usuarios': [
-    {
-      'id': 'usr-analista',
-      'email': 'analista@ejemplo.edu',
-      'rol': _analista,
-      'areas': null,
-      'activo': true,
-    },
-    {
-      'id': 'usr-responsable',
-      'email': 'responsable@ejemplo.edu',
-      'rol': _responsable,
-      'areas': ['a0000000-0000-0000-0000-000000000003'],
-      'activo': true,
-    },
-    {
-      'id': 'usr-segundo-analista',
-      'email': 'segundo.analista@ejemplo.edu',
-      'rol': _analista,
-      'areas': null,
-      'activo': true,
-    },
-  ],
+  '$_empresa/usuarios/usr-analista': null,
+  '$_empresa/usuarios/usr-responsable': null,
+  '$_empresa/usuarios/usr-segundo-analista': null,
+  '$_empresa/usuarios': _listarODarDeAlta,
   '$_empresa/roles': [
     {
       ..._analista,

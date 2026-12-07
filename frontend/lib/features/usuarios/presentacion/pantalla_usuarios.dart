@@ -4,20 +4,31 @@ import 'package:maat_presupuesto/core/sesion/sesion.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/acciones_de_fila.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
 import 'package:maat_presupuesto/core/widgets/encabezado_de_tabla.dart';
 import 'package:maat_presupuesto/core/widgets/estado_de_la_tabla.dart';
+import 'package:maat_presupuesto/core/widgets/maat_banner.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/usuarios/aplicacion/usuarios_de_la_empresa.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/acciones_del_usuario.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/nuevo_usuario.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _permiso = 'usuarios.editar';
 const _titulo = 'Usuarios';
 const _separacion = 14.0;
 const _estiloResumen = TextStyle(fontSize: 12);
+const _rellenoDeLasAcciones = EdgeInsets.only(right: 8);
+const _rellenoDelAviso = EdgeInsets.fromLTRB(
+  MedidasMaat.margenLateral,
+  0,
+  MedidasMaat.margenLateral,
+  12,
+);
 
 typedef _Columna = (
   String titulo,
@@ -44,37 +55,70 @@ class PantallaUsuarios extends StatelessWidget {
       const ConEmpresa(pantalla: _Usuarios.new);
 }
 
-class _Usuarios extends ConsumerWidget {
+class _Usuarios extends ConsumerStatefulWidget {
   const _Usuarios(this.empresa);
 
   final EmpresaElegida empresa;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!empresa.tienePermiso(_permiso)) return const _SinPermiso();
-    final datos = ref.watch(usuariosDeLaEmpresaProvider(empresa.id));
+  ConsumerState<_Usuarios> createState() => _EstadoDeUsuarios();
+}
+
+class _EstadoDeUsuarios extends ConsumerState<_Usuarios> {
+  /// Lo que dejó dicho el último alta; null si no hay nada que avisar.
+  String? _aviso;
+
+  @override
+  Widget build(BuildContext context) {
+    final empresaId = widget.empresa.id;
+    if (!widget.empresa.tienePermiso(_permiso)) return const _SinPermiso();
+    final datos = ref.watch(usuariosDeLaEmpresaProvider(empresaId));
+    final aviso = _aviso;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MaatCabecera(titulo: _titulo, estado: _Resumen(datos.value)),
-        Expanded(
-          child: switch (datos) {
-            AsyncData(:final value) => _Tabla(value),
-            AsyncError(:final error) => FalloDeCarga(
-              titulo: 'No se pudieron cargar los usuarios',
-              error: error,
-              alReintentar: () =>
-                  ref.invalidate(usuariosDeLaEmpresaProvider(empresa.id)),
+        MaatCabecera(
+          titulo: _titulo,
+          estado: _Resumen(datos.value),
+          acciones: [
+            BotonDeNuevoUsuario(
+              empresaId: empresaId,
+              datos: datos.value,
+              alDarDeAlta: (aviso) => setState(() => _aviso = aviso),
             ),
-            _ => const Align(
-              alignment: Alignment.topCenter,
-              child: LinearProgressIndicator(),
-            ),
-          },
+          ],
         ),
+        if (aviso != null)
+          Padding(
+            padding: _rellenoDelAviso,
+            child: MaatBanner(tono: TonoDeBanner.contexto, mensaje: aviso),
+          ),
+        Expanded(child: _Contenido(datos, empresaId: empresaId)),
       ],
     );
   }
+}
+
+class _Contenido extends ConsumerWidget {
+  const _Contenido(this.datos, {required this.empresaId});
+
+  final AsyncValue<UsuariosDeLaEmpresa> datos;
+  final String empresaId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => switch (datos) {
+    AsyncData(:final value) => _Tabla(value, empresaId: empresaId),
+    AsyncError(:final error) => FalloDeCarga(
+      titulo: 'No se pudieron cargar los usuarios',
+      error: error,
+      alReintentar: () =>
+          ref.invalidate(usuariosDeLaEmpresaProvider(empresaId)),
+    ),
+    _ => const Align(
+      alignment: Alignment.topCenter,
+      child: LinearProgressIndicator(),
+    ),
+  };
 }
 
 class _Resumen extends StatelessWidget {
@@ -102,9 +146,10 @@ String _contar(int cuantos, String singular) =>
     cuantos == 1 ? '1 $singular' : '$cuantos ${singular}s';
 
 class _Tabla extends StatelessWidget {
-  const _Tabla(this.datos);
+  const _Tabla(this.datos, {required this.empresaId});
 
   final UsuariosDeLaEmpresa datos;
+  final String empresaId;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -117,7 +162,8 @@ class _Tabla extends StatelessWidget {
             horizontal: MedidasMaat.margenLateral,
           ),
           itemCount: datos.usuarios.length,
-          itemBuilder: (_, indice) => _Fila(datos, datos.usuarios[indice]),
+          itemBuilder: (_, indice) =>
+              _Fila(datos, datos.usuarios[indice], empresaId: empresaId),
         ),
       ),
     ],
@@ -132,27 +178,43 @@ class _Encabezado extends StatelessWidget {
     children: [
       for (final (titulo, ancho, _) in _columnas)
         _Celda(ancho: ancho, child: Text(titulo.toUpperCase())),
+      const SizedBox(width: MedidasMaat.accionesDeFila),
     ],
   );
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila(this.datos, this.usuario);
+  const _Fila(this.datos, this.usuario, {required this.empresaId});
 
   final UsuariosDeLaEmpresa datos;
   final Usuario usuario;
+  final String empresaId;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: MedidasMaat.filaLectura,
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: context.tokens.bordeVar)),
-    ),
-    child: Row(
-      children: [
-        for (final (_, ancho, celda) in _columnas)
-          _Celda(ancho: ancho, child: celda(datos, usuario)),
-      ],
+  Widget build(BuildContext context) => FilaConAcciones(
+    constructor: (opacidad) => Container(
+      height: MedidasMaat.filaLectura,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.tokens.bordeVar)),
+      ),
+      child: Row(
+        children: [
+          for (final (_, ancho, celda) in _columnas)
+            _Celda(ancho: ancho, child: celda(datos, usuario)),
+          Container(
+            width: MedidasMaat.accionesDeFila,
+            padding: _rellenoDeLasAcciones,
+            child: Opacity(
+              opacity: opacidad,
+              child: AccionesDelUsuario(
+                usuario,
+                empresaId: empresaId,
+                datos: datos,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

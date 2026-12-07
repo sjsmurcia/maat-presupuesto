@@ -5,6 +5,7 @@ import 'package:maat_presupuesto/app/barra_lateral.dart';
 import 'package:maat_presupuesto/app/destinos.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
+import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -332,4 +333,45 @@ void main() {
     expect(find.text(Destino.tablero.titulo), findsOneWidget);
     expect(find.byTooltip('Colapsar menú'), findsOneWidget);
   });
+
+  testWidgets('elegir «Cambiar contraseña» en el menú del usuario abre el '
+      'diálogo, manda las dos a la API y confirma', (tester) async {
+    // Arrange
+    final cliente = await montarPantalla(
+      tester,
+      _barraConSesion,
+      respuestas: ejemplosAcceso,
+    );
+    await tester.tap(find.text(_correo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cambiar contraseña'));
+    await tester.pumpAndSettle();
+    for (final (rotulo, texto) in [
+      ('CONTRASEÑA ACTUAL', 'la-de-hoy'),
+      ('CONTRASEÑA NUEVA', 'una-contraseña-nueva'),
+      ('REPITE LA NUEVA', 'una-contraseña-nueva'),
+    ]) {
+      await tester.enterText(_campoDelDialogo(rotulo), texto);
+    }
+    await tester.pump();
+
+    // Act
+    await tester.tap(find.text('Cambiar la contraseña'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect((enviado.metodo, enviado.ruta), ('POST', '/auth/password'));
+    expect(enviado.cuerpo, {
+      'actual': 'la-de-hoy',
+      'nueva': 'una-contraseña-nueva',
+    });
+    expect(find.text('Listo: cambiaste tu contraseña.'), findsOneWidget);
+  });
 }
+
+/// El campo de texto de un diálogo con ese rótulo.
+Finder _campoDelDialogo(String rotulo) => find.descendant(
+  of: find.widgetWithText(CampoDelDialogo, rotulo),
+  matching: find.byType(TextField),
+);

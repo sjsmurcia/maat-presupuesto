@@ -52,12 +52,12 @@ def test_semilla_corrida_dos_veces_deja_una_sola_empresa_demo(transaccion: Conne
     assert conteos == {
         "empresas": 1, "areas": 5, "cuentas": 15, "centros": 7,
         "usuarios": 3, "accesos": 3, "accesos_areas": 1,
-        "ejercicios": 1, "lineas": 9, "bases": 2, "reglas": 3, "cargas": 3, "cierres": 2,
-        "cierres_foto": 46,
+        "ejercicios": 1, "lineas": 9, "bases": 2, "reglas": 3, "cargas": 10, "cierres": 9,
+        "cierres_foto": 210,  # 23 por mes, más la de las alarmas en marzo, junio y septiembre
     }
 
 
-def test_semilla_deja_el_2026_aprobado_con_enero_y_febrero_cerrados_y_su_foto(
+def test_semilla_deja_el_2026_aprobado_con_enero_a_septiembre_cerrados_y_su_foto(
     transaccion: Connection,
 ) -> None:
     # Act
@@ -68,14 +68,21 @@ def test_semilla_deja_el_2026_aprobado_con_enero_y_febrero_cerrados_y_su_foto(
         {"e": EMPRESA_DEMO},
     ).one()
     fotos = transaccion.execute(text(SQL_FOTOS), {"e": EMPRESA_DEMO}).all()
-    assert tuple(ejercicio) == ("APROBADO", 2)
+    assert tuple(ejercicio) == ("APROBADO", 9)
     assert [tuple(foto) for foto in fotos] == [
         (1, Decimal("1307000.00"), Decimal("1102398.11")),
         (2, Decimal("1307000.00"), Decimal("1126212.79")),
+        (3, Decimal("1307000.00"), Decimal("1332488.15")),
+        (4, Decimal("1307000.00"), Decimal("1316459.84")),
+        (5, Decimal("1307000.00"), Decimal("1357349.00")),
+        (6, Decimal("1698000.00"), Decimal("1707163.84")),
+        (7, Decimal("1307000.00"), Decimal("1404920.54")),
+        (8, Decimal("1307000.00"), Decimal("1429271.51")),
+        (9, Decimal("1307000.00"), Decimal("1387698.31")),
     ]
 
 
-def test_semilla_deja_lo_real_de_enero_a_marzo_sin_las_lineas_de_balance(
+def test_semilla_deja_lo_real_de_enero_a_octubre_sin_las_lineas_de_balance(
     transaccion: Connection,
 ) -> None:
     # Act
@@ -86,6 +93,13 @@ def test_semilla_deja_lo_real_de_enero_a_marzo_sin_las_lineas_de_balance(
         (1, 9, 9, Decimal("1102398.11")),
         (2, 9, 9, Decimal("1126212.79")),
         (3, 10, 10, Decimal("1332488.15")),
+        (4, 9, 9, Decimal("1316459.84")),
+        (5, 9, 9, Decimal("1357349.00")),
+        (6, 10, 10, Decimal("1707163.84")),
+        (7, 9, 9, Decimal("1404920.54")),
+        (8, 9, 9, Decimal("1429271.51")),
+        (9, 10, 10, Decimal("1387698.31")),
+        (10, 9, 9, Decimal("1438634.72")),
     ]
 
 

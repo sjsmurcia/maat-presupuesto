@@ -4,6 +4,7 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/area_elegible.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/usuario_nuevo.dart';
 
 final usuariosApiProvider = Provider<UsuariosApi>(
   (ref) => UsuariosApi(ref.watch(clienteHttpProvider)),
@@ -35,6 +36,21 @@ class UsuariosApi {
     for (final json in await _listar('/empresas/$empresaId/areas'))
       AreaElegible.desdeJson(json),
   ];
+
+  /// Le da a [usuario] acceso a la empresa. Si el correo ya tenía cuenta,
+  /// la persona sigue entrando con su contraseña y la inicial no se usa
+  /// (D131): la pantalla lo avisa.
+  Future<({bool yaTeniaCuenta})> darDeAlta(
+    String empresaId,
+    UsuarioNuevo usuario,
+  ) async {
+    final respuesta = await _cliente.enviar(
+      '/empresas/$empresaId/usuarios',
+      cuerpo: usuario.aJson(),
+    );
+    final json = respuesta! as Map<String, Object?>;
+    return (yaTeniaCuenta: json['ya_tenia_cuenta']! as bool);
+  }
 
   /// Cambia el rol del usuario en la empresa y sus áreas, que van solo si
   /// el rol es por áreas (D131). Si no cabe, la API responde un 422 que

@@ -32,13 +32,14 @@ def _dar_acceso(conexion: Connection, empresa_id: uuid.UUID) -> uuid.UUID:
     )
 
 
-def test_usuarios_el_analista_tiene_los_nueve_permisos(conexion: Connection) -> None:
+def test_usuarios_el_analista_tiene_los_diez_permisos(conexion: Connection) -> None:
     # Act
     permisos = _permisos_del_rol(conexion, "analista")
     # Assert
     assert permisos == [
         "catalogo.editar", "cierre.ejecutar", "presupuesto.ajustar", "presupuesto.aprobar",
         "presupuesto.editar", "presupuesto.ver", "real.cargar", "reglas.editar", "tablero.ver",
+        "usuarios.editar",
     ]
 
 
@@ -47,6 +48,14 @@ def test_usuarios_el_responsable_solo_ve_presupuesto_y_tablero(conexion: Connect
     permisos = _permisos_del_rol(conexion, "responsable")
     # Assert
     assert permisos == ["presupuesto.ver", "tablero.ver"]
+
+
+def test_usuarios_solo_el_responsable_es_por_areas(conexion: Connection) -> None:
+    # Act
+    consulta = text("SELECT codigo, por_areas FROM roles ORDER BY codigo")
+    roles = [tuple(fila) for fila in conexion.execute(consulta)]
+    # Assert
+    assert roles == [("analista", False), ("responsable", True)]
 
 
 def test_usuarios_area_de_otra_empresa_en_un_acceso_lanza_error(conexion: Connection) -> None:

@@ -39,7 +39,7 @@ def cliente_de_prueba(cliente: TestClient) -> TestClient:
     return TestClient(app_de_prueba)
 
 
-def test_listar_empresas_del_analista_trae_su_rol_y_los_nueve_permisos(cliente: TestClient) -> None:
+def test_listar_empresas_del_analista_trae_su_rol_y_los_diez_permisos(cliente: TestClient) -> None:
     # Act
     respuesta = cliente.get("/api/empresas", headers=encabezado_de(ANALISTA))
     # Assert
@@ -51,7 +51,7 @@ def test_listar_empresas_del_analista_trae_su_rol_y_los_nueve_permisos(cliente: 
             "permisos": [
                 "catalogo.editar", "cierre.ejecutar", "presupuesto.ajustar",
                 "presupuesto.aprobar", "presupuesto.editar", "presupuesto.ver",
-                "real.cargar", "reglas.editar", "tablero.ver",
+                "real.cargar", "reglas.editar", "tablero.ver", "usuarios.editar",
             ],
             "areas": None,
             **SIN_EJERCICIOS,

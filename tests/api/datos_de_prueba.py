@@ -21,6 +21,7 @@ AREA_D = uuid.UUID("00000000-0000-0000-0000-0000000000d1")
 ADMINISTRACION = uuid.UUID("00000000-0000-0000-0000-0000000000c2")
 NOMINA = uuid.UUID("00000000-0000-0000-0000-0000000000c3")  # sub-área de Administración
 PASSWORD = "una-contraseña-de-prueba"  # noqa: S105
+CORREO_NUEVO = "nueva@ejemplo.edu"  # el que dan de alta los tests; la limpieza lo borra
 CONFIGURACION = Configuracion(jwt_secreto="secreto-de-los-tests-de-la-api-0123456789")
 # Argon2 barato: los parámetros de verdad pagan 64 MiB por hash.
 HASHER = crear_hasher(tiempo=1, memoria_kib=8, paralelismo=1)
