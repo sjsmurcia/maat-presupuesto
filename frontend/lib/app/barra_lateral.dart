@@ -33,6 +33,9 @@ const _estiloCorreo = TextStyle(
 );
 const _estiloRol = TextStyle(fontSize: 12, height: 1.3);
 const _estiloAccion = TextStyle(fontSize: 13);
+const _altoMarca = 52.0;
+const _ladoBotonColapsar = 30.0;
+const _iconoColapsar = 18.0;
 
 /// Una acción del menú del usuario, al pie de la barra.
 typedef _AccionDelUsuario = ({
@@ -53,8 +56,9 @@ Future<void> _cerrarSesion(BuildContext _, WidgetRef ref) =>
 
 /// La barra lateral de 236px: la marca, la empresa elegida, los destinos
 /// agrupados, con el activo marcado, y al pie quién tiene la sesión. Copia
-/// el artboard «Componente · Barra lateral».
-class BarraLateral extends StatelessWidget {
+/// el artboard «Componente · Barra lateral». Colapsada mide 60px y deja
+/// solo los íconos.
+class BarraLateral extends StatefulWidget {
   const BarraLateral({
     required this.activo,
     this.empresa,
@@ -69,56 +73,142 @@ class BarraLateral extends StatelessWidget {
   final String? correo;
 
   @override
+  State<BarraLateral> createState() => _EstadoDeLaBarra();
+}
+
+/// Colapsada o no se queda en memoria mientras la barra está montada: al
+/// recargar vuelve expandida, porque la pestaña solo recuerda la empresa
+/// (D129).
+class _EstadoDeLaBarra extends State<BarraLateral> {
+  var _estaColapsada = false;
+
+  void _alternar() => setState(() => _estaColapsada = !_estaColapsada);
+
+  @override
   Widget build(BuildContext context) {
-    final elegida = empresa;
-    final quien = correo;
+    final quien = widget.correo;
     return SizedBox(
-      width: MedidasMaat.barraExpandida,
+      width: _estaColapsada
+          ? MedidasMaat.barraColapsada
+          : MedidasMaat.barraExpandida,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                const _Marca(),
-                if (elegida != null) _Empresa(empresa: elegida),
-                for (final grupo in GrupoDeMenu.values)
-                  _Grupo(grupo: grupo, activo: activo),
-              ],
+            child: _MarcaEmpresaYDestinos(
+              activo: widget.activo,
+              empresa: widget.empresa,
+              estaColapsada: _estaColapsada,
+              alAlternar: _alternar,
             ),
           ),
-          if (quien != null) _Usuario(correo: quien, rol: elegida?.rol),
+          if (quien != null)
+            _Usuario(
+              correo: quien,
+              rol: widget.empresa?.rol,
+              estaColapsada: _estaColapsada,
+            ),
         ],
       ),
     );
   }
 }
 
-class _Marca extends StatelessWidget {
-  const _Marca();
+/// Lo que se desplaza si no cabe: el usuario queda siempre al pie.
+class _MarcaEmpresaYDestinos extends StatelessWidget {
+  const _MarcaEmpresaYDestinos({
+    required this.activo,
+    required this.empresa,
+    required this.estaColapsada,
+    required this.alAlternar,
+  });
+
+  final Destino? activo;
+  final EmpresaElegida? empresa;
+  final bool estaColapsada;
+  final VoidCallback alAlternar;
 
   @override
   Widget build(BuildContext context) {
+    final elegida = empresa;
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        _Marca(estaColapsada: estaColapsada, alAlternar: alAlternar),
+        if (elegida != null && !estaColapsada) _Empresa(empresa: elegida),
+        for (final grupo in GrupoDeMenu.values)
+          _Grupo(grupo: grupo, activo: activo, estaColapsada: estaColapsada),
+      ],
+    );
+  }
+}
+
+/// Colapsada, de la marca queda solo el botón para volver a expandirla.
+class _Marca extends StatelessWidget {
+  const _Marca({required this.estaColapsada, required this.alAlternar});
+
+  final bool estaColapsada;
+  final VoidCallback alAlternar;
+
+  @override
+  Widget build(BuildContext context) {
+    final boton = _BotonColapsar(
+      estaColapsada: estaColapsada,
+      alTocar: alAlternar,
+    );
     return SizedBox(
-      height: 52,
-      child: Row(
-        spacing: 10,
-        children: [
-          const SizedBox(width: 6),
-          const Text(
-            'Maat',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          Flexible(
-            child: Text(
-              'Presupuesto',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: context.tokens.tenue),
+      height: _altoMarca,
+      child: estaColapsada
+          ? Center(child: boton)
+          : Row(
+              spacing: 10,
+              children: [
+                const SizedBox(width: 6),
+                const Text(
+                  'Maat',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                Expanded(
+                  child: Text(
+                    'Presupuesto',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: context.tokens.tenue),
+                  ),
+                ),
+                boton,
+              ],
             ),
-          ),
-        ],
+    );
+  }
+}
+
+class _BotonColapsar extends StatelessWidget {
+  const _BotonColapsar({required this.estaColapsada, required this.alTocar});
+
+  final bool estaColapsada;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: alTocar,
+      tooltip: estaColapsada ? 'Expandir menú' : 'Colapsar menú',
+      icon: Icon(
+        estaColapsada ? Symbols.left_panel_open : Symbols.left_panel_close,
+      ),
+      iconSize: _iconoColapsar,
+      color: context.tokens.tenue,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MedidasMaat.radio),
+        ),
+      ),
+      constraints: const BoxConstraints.tightFor(
+        width: _ladoBotonColapsar,
+        height: _ladoBotonColapsar,
       ),
     );
   }
@@ -222,11 +312,17 @@ class _MesAbierto extends StatelessWidget {
   }
 }
 
+/// Colapsado, el grupo pierde su título y se separa solo por el espacio.
 class _Grupo extends StatelessWidget {
-  const _Grupo({required this.grupo, required this.activo});
+  const _Grupo({
+    required this.grupo,
+    required this.activo,
+    required this.estaColapsada,
+  });
 
   final GrupoDeMenu grupo;
   final Destino? activo;
+  final bool estaColapsada;
 
   @override
   Widget build(BuildContext context) {
@@ -236,46 +332,60 @@ class _Grupo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-            child: Text(
-              grupo.titulo.toUpperCase(),
-              style: TipografiaMaat.encabezado.copyWith(
-                color: context.tokens.tenue,
+          if (!estaColapsada)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+              child: Text(
+                grupo.titulo.toUpperCase(),
+                style: TipografiaMaat.encabezado.copyWith(
+                  color: context.tokens.tenue,
+                ),
               ),
             ),
-          ),
           for (final destino in destinos)
-            _Item(destino: destino, esActivo: destino == activo),
+            _Item(
+              destino: destino,
+              esActivo: destino == activo,
+              estaColapsada: estaColapsada,
+            ),
         ],
       ),
     );
   }
 }
 
+/// Colapsado, el ítem es solo su ícono, y su título va en el tooltip.
 class _Item extends StatelessWidget {
-  const _Item({required this.destino, required this.esActivo});
+  const _Item({
+    required this.destino,
+    required this.esActivo,
+    required this.estaColapsada,
+  });
 
   final Destino destino;
   final bool esActivo;
+  final bool estaColapsada;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final item = InkWell(
+      onTap: () => context.go(destino.ruta),
+      child: Container(
+        height: MedidasMaat.itemBarraAlto,
+        decoration: BoxDecoration(
+          color: esActivo ? tokens.surface : null,
+          borderRadius: BorderRadius.circular(MedidasMaat.radio),
+        ),
+        child: _contenido(tokens),
+      ),
+    );
     return Semantics(
       selected: esActivo,
       button: true,
-      child: InkWell(
-        onTap: () => context.go(destino.ruta),
-        child: Container(
-          height: MedidasMaat.itemBarraAlto,
-          decoration: BoxDecoration(
-            color: esActivo ? tokens.surface : null,
-            borderRadius: BorderRadius.circular(MedidasMaat.radio),
-          ),
-          child: _contenido(tokens),
-        ),
-      ),
+      child: estaColapsada
+          ? Tooltip(message: destino.titulo, child: item)
+          : item,
     );
   }
 
@@ -289,27 +399,34 @@ class _Item extends StatelessWidget {
       ),
       Icon(destino.icono, size: MedidasMaat.iconoBarra),
       // Un título largo se corta con «…» en vez de desbordar.
-      Expanded(
-        child: Text(
-          destino.titulo,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: esActivo ? FontWeight.w500 : FontWeight.w400,
+      if (!estaColapsada)
+        Expanded(
+          child: Text(
+            destino.titulo,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: esActivo ? FontWeight.w500 : FontWeight.w400,
+            ),
           ),
         ),
-      ),
     ],
   );
 }
 
 /// Quién tiene la sesión, al pie de la barra: tocarlo abre su menú.
+/// Colapsado, queda solo el ícono, con el mismo menú.
 class _Usuario extends ConsumerWidget {
-  const _Usuario({required this.correo, required this.rol});
+  const _Usuario({
+    required this.correo,
+    required this.rol,
+    required this.estaColapsada,
+  });
 
   final String correo;
   final String? rol;
+  final bool estaColapsada;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -334,7 +451,9 @@ class _Usuario extends ConsumerWidget {
               child: _Accion(accion: accion),
             ),
         ],
-        child: _CorreoYRol(correo: correo, rol: rol),
+        child: estaColapsada
+            ? const _SoloElIcono()
+            : _CorreoYRol(correo: correo, rol: rol),
       ),
     );
   }
@@ -370,6 +489,23 @@ class _CorreoYRol extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El ícono va al centro, como los de los destinos de la barra colapsada.
+class _SoloElIcono extends StatelessWidget {
+  const _SoloElIcono();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: _paddingUsuario,
+    child: Center(
+      child: Icon(
+        Symbols.person,
+        size: _iconoUsuario,
+        color: context.tokens.tenue,
+      ),
+    ),
+  );
 }
 
 /// Un correo o un rol largo se corta con «…» en vez de desbordar.
