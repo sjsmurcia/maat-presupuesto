@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/features/centros/datos/centros_api.dart';
+import 'package:maat_presupuesto/features/centros/datos/datos_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
 
 const _empresa = '/empresas/emp-1';
@@ -85,4 +86,91 @@ void main() {
       expect(enviado.cuerpo, {'archivo': 'centros.xlsx'});
     });
   }
+
+  for (final (caso, superior) in [
+    ('con su superior', 'CC-1000'),
+    ('en el primer nivel', null),
+  ]) {
+    test('cambiarCentro manda todo lo que puede cambiar, $caso, a la ruta '
+        'de su código', () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({'$_empresa/centros/CC-1920': null});
+      final datos = DatosDelCentro(
+        nombre: 'Licencias de software',
+        codigoSuperior: superior,
+        tipo: 'GENERICO',
+        areaId: 'area-ti',
+      );
+
+      // Act
+      await CentrosApi(cliente).cambiarCentro('emp-1', 'CC-1920', datos);
+
+      // Assert
+      final enviado = cliente.enviados.single;
+      expect(enviado.metodo, 'PATCH');
+      expect(enviado.cuerpo, {
+        'nombre': 'Licencias de software',
+        'codigo_superior': superior,
+        'tipo': 'GENERICO',
+        'area_id': 'area-ti',
+      });
+    });
+  }
+
+  test('inactivarCentro lo pide a la ruta de su código, sin cuerpo', () async {
+    // Arrange
+    const ruta = '$_empresa/centros/CC-1920/inactivar';
+    final cliente = ClienteHttpFalso({ruta: null});
+
+    // Act
+    await CentrosApi(cliente).inactivarCentro('emp-1', 'CC-1920');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'POST');
+    expect(enviado.ruta, ruta);
+    expect(enviado.cuerpo, isNull);
+  });
+
+  test('un código con un carácter de URL va codificado en la ruta', () async {
+    // Arrange
+    const ruta = '$_empresa/centros/CC%2F19/inactivar';
+    final cliente = ClienteHttpFalso({ruta: null});
+
+    // Act
+    await CentrosApi(cliente).inactivarCentro('emp-1', 'CC/19');
+
+    // Assert
+    expect(cliente.enviados.single.ruta, ruta);
+  });
+
+  test('renombrarArea manda solo el nombre nuevo a la ruta de su id', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_empresa/areas/area-ti': null});
+
+    // Act
+    await CentrosApi(
+      cliente,
+    ).renombrarArea('emp-1', 'area-ti', nombre: 'Tecnología');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'PATCH');
+    expect(enviado.cuerpo, {'nombre': 'Tecnología'});
+  });
+
+  test('inactivarArea lo pide a la ruta de su id, sin cuerpo', () async {
+    // Arrange
+    const ruta = '$_empresa/areas/area-ti/inactivar';
+    final cliente = ClienteHttpFalso({ruta: null});
+
+    // Act
+    await CentrosApi(cliente).inactivarArea('emp-1', 'area-ti');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'POST');
+    expect(enviado.ruta, ruta);
+    expect(enviado.cuerpo, isNull);
+  });
 }

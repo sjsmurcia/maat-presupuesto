@@ -6,6 +6,7 @@ import 'package:maat_presupuesto/core/archivos/elegir_archivo.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/features/centros/datos/area.dart';
 import 'package:maat_presupuesto/features/centros/datos/centro.dart';
+import 'package:maat_presupuesto/features/centros/datos/datos_del_centro.dart';
 import 'package:maat_presupuesto/features/centros/datos/vista_previa_del_arbol.dart';
 
 final centrosApiProvider = Provider<CentrosApi>(
@@ -66,6 +67,36 @@ class CentrosApi {
     bytes: archivo.bytes,
   );
 
+  /// Cambia el nombre, el superior, el tipo o el área de un centro, nunca su
+  /// código (D125). Si el cambio no cabe, la API responde un 422 que dice
+  /// por qué.
+  Future<void> cambiarCentro(
+    String empresaId,
+    String codigo,
+    DatosDelCentro datos,
+  ) => _cliente.actualizar(_centro(empresaId, codigo), cuerpo: datos.aJson());
+
+  /// Lo inactiva sin borrarlo (D39). Si una regla vigente o una línea lo
+  /// usa, o tiene centros activos debajo, la API responde un 409 que los
+  /// nombra (D123 y D124).
+  Future<void> inactivarCentro(String empresaId, String codigo) =>
+      _cliente.enviar('${_centro(empresaId, codigo)}/inactivar');
+
+  /// El área cambia de nombre; su código no (D49).
+  Future<void> renombrarArea(
+    String empresaId,
+    String areaId, {
+    required String nombre,
+  }) => _cliente.actualizar(
+    '${_ruta(empresaId, Arbol.areas)}/$areaId',
+    cuerpo: {'nombre': nombre},
+  );
+
+  /// La inactiva sin borrarla: sus líneas se quedan (D58). Con centros o
+  /// sub-áreas activos, la API responde un 409 que los nombra (D123).
+  Future<void> inactivarArea(String empresaId, String areaId) =>
+      _cliente.enviar('${_ruta(empresaId, Arbol.areas)}/$areaId/inactivar');
+
   Future<List<Map<String, Object?>>> _listar(String ruta) async {
     final respuesta = await _cliente.obtener(ruta);
     return (respuesta! as List<Object?>).cast<Map<String, Object?>>();
@@ -73,4 +104,7 @@ class CentrosApi {
 
   String _ruta(String empresaId, Arbol arbol) =>
       '/empresas/$empresaId/${arbol.name}';
+
+  String _centro(String empresaId, String codigo) =>
+      '${_ruta(empresaId, Arbol.centros)}/${Uri.encodeComponent(codigo)}';
 }
