@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:maat_presupuesto/features/reglas/datos/bases_api.dart';
+import 'package:maat_presupuesto/features/reglas/datos/receptor.dart';
 import 'package:maat_presupuesto/features/reglas/datos/regla.dart';
 import 'package:maat_presupuesto/features/reglas/datos/reglas_api.dart';
 
@@ -47,6 +48,14 @@ reglasDelEjercicioProvider = FutureProvider.autoDispose
         nombresDeBases: {for (final base in bases) base.id: base.nombre},
       );
     });
+
+/// Los centros que pueden recibir de una regla, para el editor (D81 y D86).
+final FutureProviderFamily<List<Receptor>, String> receptoresProvider =
+    FutureProvider.autoDispose.family<List<Receptor>, String>(
+      (ref, empresaId) =>
+          ref.watch(reglasApiProvider).listarReceptores(empresaId),
+      retry: (_, _) => null,
+    );
 
 /// Junta las versiones de cada genérico y cuenta, en el orden en que llegan.
 List<ReglaDeUnGasto> agruparPorGasto(List<VersionDeRegla> versiones) {
