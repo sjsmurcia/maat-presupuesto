@@ -76,4 +76,45 @@ void main() {
     expect(enviado.ruta, '$_ruta/archivo');
     expect(enviado.cuerpo, {'archivo': 'cuentas.xlsx'});
   });
+
+  test('renombrar manda solo el nombre nuevo a la ruta de la cuenta', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_ruta/5208': null});
+
+    // Act
+    await CuentasApi(
+      cliente,
+    ).renombrar('emp-1', '5208', nombre: 'Licencias de software');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'PATCH');
+    expect(enviado.ruta, '$_ruta/5208');
+    expect(enviado.cuerpo, {'nombre': 'Licencias de software'});
+  });
+
+  test('inactivar lo pide a la ruta de la cuenta, sin cuerpo', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_ruta/5208/inactivar': null});
+
+    // Act
+    await CuentasApi(cliente).inactivar('emp-1', '5208');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect(enviado.metodo, 'POST');
+    expect(enviado.ruta, '$_ruta/5208/inactivar');
+    expect(enviado.cuerpo, isNull);
+  });
+
+  test('un código con un carácter de URL va codificado en la ruta', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_ruta/52%3F01/inactivar': null});
+
+    // Act
+    await CuentasApi(cliente).inactivar('emp-1', '52?01');
+
+    // Assert
+    expect(cliente.enviados.single.ruta, '$_ruta/52%3F01/inactivar');
+  });
 }

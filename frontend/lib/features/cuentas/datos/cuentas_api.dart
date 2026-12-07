@@ -57,5 +57,26 @@ class CuentasApi {
         bytes: archivo.bytes,
       );
 
+  /// Cambia solo el nombre: con el código se amarran lo real y las líneas,
+  /// así que no cambia (D70).
+  Future<void> renombrar(
+    String empresaId,
+    String codigo, {
+    required String nombre,
+  }) => _cliente.actualizar(
+    _cuenta(empresaId, codigo),
+    cuerpo: {'nombre': nombre},
+  );
+
+  /// La inactiva sin borrarla: sus líneas se quedan (D58). Con cuentas
+  /// activas debajo, la API la rechaza con un 409 que las nombra (D123).
+  Future<void> inactivar(String empresaId, String codigo) =>
+      _cliente.enviar('${_cuenta(empresaId, codigo)}/inactivar');
+
   String _cuentas(String empresaId) => '/empresas/$empresaId/cuentas';
+
+  /// El código va codificado: puede traer un carácter que la URL no deja
+  /// pasar tal cual.
+  String _cuenta(String empresaId, String codigo) =>
+      '${_cuentas(empresaId)}/${Uri.encodeComponent(codigo)}';
 }
