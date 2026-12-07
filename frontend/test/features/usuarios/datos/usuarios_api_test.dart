@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/features/usuarios/datos/definicion_de_rol.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuario_nuevo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/usuarios_api.dart';
 
@@ -14,6 +15,12 @@ Map<String, Object?> _usuario({List<String>? areas, bool activo = true}) => {
   'areas': areas,
   'activo': activo,
 };
+
+const _auditor = DefinicionDeRol(
+  nombre: 'Auditor',
+  porAreas: true,
+  permisos: {'tablero.ver', 'presupuesto.ver'},
+);
 
 const _nuevo = UsuarioNuevo(
   email: 'nueva@ejemplo.edu',
@@ -253,6 +260,68 @@ void main() {
     // Act y Assert
     await expectLater(
       api.cambiarRolYAreas('emp-1', 'u-1', rolId: 'r-2', areas: []),
+      throwsA(isA<ErrorDeApi>().having((e) => e.mensaje, 'mensaje', mensaje)),
+    );
+  });
+
+  test('crearRol manda el código y lo que define el rol por POST, con los '
+      'permisos por código', () async {
+    // Arrange
+    final cliente = ClienteHttpFalso({'$_empresa/roles': null});
+    final api = UsuariosApi(cliente);
+
+    // Act
+    await api.crearRol('emp-1', codigo: 'auditor', definicion: _auditor);
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect((enviado.metodo, enviado.ruta), ('POST', '$_empresa/roles'));
+    expect(enviado.cuerpo, {
+      'codigo': 'auditor',
+      'nombre': 'Auditor',
+      'por_areas': true,
+      'permisos': ['presupuesto.ver', 'tablero.ver'],
+    });
+  });
+
+  test(
+    'editarRol manda lo que define el rol por PATCH, sin el código',
+    () async {
+      // Arrange
+      final cliente = ClienteHttpFalso({'$_empresa/roles/r-3': null});
+      final api = UsuariosApi(cliente);
+
+      // Act
+      await api.editarRol('emp-1', 'r-3', _auditor);
+
+      // Assert
+      final enviado = cliente.enviados.single;
+      expect((enviado.metodo, enviado.ruta), ('PATCH', '$_empresa/roles/r-3'));
+      expect(enviado.cuerpo, {
+        'nombre': 'Auditor',
+        'por_areas': true,
+        'permisos': ['presupuesto.ver', 'tablero.ver'],
+      });
+    },
+  );
+
+  test('crearRol con un 409 sube el mensaje de la API', () async {
+    // Arrange
+    const mensaje = 'Ya hay un rol con el código auditor en esta empresa';
+    final api = UsuariosApi(
+      ClienteHttpFalso({'$_empresa/roles': const ErrorDeApi(409, mensaje)}),
+    );
+
+    // Act
+    final crear = api.crearRol(
+      'emp-1',
+      codigo: 'auditor',
+      definicion: _auditor,
+    );
+
+    // Assert
+    await expectLater(
+      crear,
       throwsA(isA<ErrorDeApi>().having((e) => e.mensaje, 'mensaje', mensaje)),
     );
   });
