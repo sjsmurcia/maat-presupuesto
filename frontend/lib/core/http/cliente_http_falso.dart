@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 
 typedef RespuestaSegunCuerpo = Object? Function(Object? cuerpo);
@@ -53,6 +55,13 @@ class ClienteHttpFalso implements ClienteHttp {
     required List<int> bytes,
     Map<String, String> campos = const {},
   }) async => _registrar('POST', ruta, {...campos, 'archivo': nombre});
+
+  /// El ejemplo de la ruta son los bytes del archivo.
+  @override
+  Future<Uint8List> descargar(String ruta) async {
+    leidas.add(ruta);
+    return Uint8List.fromList(_respuestaDe(ruta)! as List<int>);
+  }
 
   /// Con `/auth/refresh` entre los ejemplos, la sesión se renueva con su token
   /// y su correo; sin él no hay sesión, como en un navegador sin la cookie.

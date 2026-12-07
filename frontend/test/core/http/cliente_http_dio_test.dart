@@ -6,7 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 
-/// Responde siempre lo mismo, sin red: la frontera que se reemplaza.
+/// Responde siempre lo mismo, sin red: la frontera que se reemplaza. Un
+/// cuerpo en bytes sale tal cual, como un archivo; otro, como JSON.
 class _AdaptadorFalso implements HttpClientAdapter {
   _AdaptadorFalso(this._codigo, this._cuerpo);
 
@@ -24,8 +25,10 @@ class _AdaptadorFalso implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     pedido = options;
+    final cuerpo = _cuerpo;
+    if (cuerpo is Uint8List) return ResponseBody.fromBytes(cuerpo, _codigo);
     return ResponseBody.fromString(
-      jsonEncode(_cuerpo),
+      jsonEncode(cuerpo),
       _codigo,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -445,6 +448,36 @@ void main() {
       throwsA(isA<DioException>()),
     );
   });
+
+  test('descargar con un 200 devuelve los bytes del archivo', () async {
+    // Arrange: los primeros bytes de un XLSX, que es un ZIP.
+    final archivo = Uint8List.fromList([0x50, 0x4B, 0x03, 0x04]);
+    final cliente = _cliente(200, archivo);
+
+    // Act
+    final bytes = await cliente.descargar('/empresas/e1/cuentas/plantilla');
+
+    // Assert
+    expect(bytes, archivo);
+  });
+
+  test(
+    'descargar con un 404 que trae mensaje lanza ErrorDeApi con ese mensaje',
+    () {
+      // Arrange: la respuesta llega en bytes, porque se pidió un archivo.
+      final cliente = _cliente(404, {'mensaje': 'No existe el ejercicio'});
+
+      // Act y Assert
+      expect(
+        () => cliente.descargar('/empresas/e1/ejercicios/2030/plantilla'),
+        throwsA(
+          isA<ErrorDeApi>()
+              .having((e) => e.codigo, 'codigo', 404)
+              .having((e) => e.mensaje, 'mensaje', 'No existe el ejercicio'),
+        ),
+      );
+    },
+  );
 
   test('con sesión, cada llamada lleva el token como Bearer', () async {
     // Arrange
