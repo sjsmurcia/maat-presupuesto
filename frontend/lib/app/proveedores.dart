@@ -4,6 +4,7 @@ import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/navegador/navegador.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
+import 'package:maat_presupuesto/features/bases/datos/ejemplos_bases.dart';
 import 'package:maat_presupuesto/features/centros/datos/ejemplos_centros.dart';
 import 'package:maat_presupuesto/features/cierre/datos/ejemplos_cierre.dart';
 import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
@@ -42,6 +43,7 @@ final List<Map<String, Object?>> _ejemplos = [
   ejemplosCuentas,
   ejemplosCentros,
   ejemplosReglas,
+  ejemplosBases,
   ejemplosPresupuesto,
   ejemplosReal,
   ejemplosCierre,
