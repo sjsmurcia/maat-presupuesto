@@ -44,9 +44,12 @@ def _valores_sql(valores: tuple[str, ...]) -> str:
 def _id() -> MappedColumn[uuid.UUID]:
     """El id lo genera Python, y la base guarda el suyo para el SQL a mano.
 
-    Si solo lo generara la base, el ORM lo leería de vuelta y mandaría un INSERT por fila.
+    Como centinela, el ORM empareja cada fila de un lote con lo que devuelve la base;
+    sin él, o con el id solo en la base, manda un INSERT por fila.
     """
-    return mapped_column(primary_key=True, default=uuid.uuid4, server_default=UUID_NUEVO)
+    return mapped_column(
+        primary_key=True, default=uuid.uuid4, server_default=UUID_NUEVO, insert_sentinel=True
+    )
 
 
 class Base(DeclarativeBase):
