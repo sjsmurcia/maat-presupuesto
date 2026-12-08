@@ -33,7 +33,7 @@ DESTINOS = ("DIRECTO", "DISTRIBUIDO", "CENTRALIZADO")  # los de presupuesto.clas
 MOTIVOS = ("SIN_REGLA", "NO_ALCANZA_PARA_LOS_FIJOS", "BASE_SIN_VALORES")
 TIPOS_DE_AJUSTE = ("TRASLADO", "AUMENTO", "REBAJA")  # los de presupuesto.ajustes
 ESTADOS_DEL_AJUSTE = ("PENDIENTE", "APROBADO", "RECHAZADO")
-CODIGOS_DEL_SISTEMA = ("analista", "responsable")  # los roles que siembra la 0002
+CODIGOS_DEL_SISTEMA = ("analista", "responsable", "administrador")  # los de la 0002 y la 0013
 UUID_NUEVO = text("gen_random_uuid()")
 
 

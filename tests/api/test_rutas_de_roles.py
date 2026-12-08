@@ -27,6 +27,7 @@ DEL_ANALISTA = [
     "presupuesto.editar", "presupuesto.ver", "real.cargar", "reglas.editar", "tablero.ver",
     "usuarios.editar",
 ]
+DEL_ADMINISTRADOR = sorted([*DEL_ANALISTA, "empresas.crear"])  # decisión 135
 
 
 @pytest.fixture
@@ -40,13 +41,14 @@ def con_un_rol_inactivo(cliente: TestClient, motor: Engine) -> Iterator[TestClie
     ejecutar_sql(motor, "DELETE FROM roles WHERE codigo = 'auditor'")
 
 
-def test_listar_roles_trae_los_dos_de_la_v1_con_sus_permisos(cliente: TestClient) -> None:
+def test_listar_roles_trae_los_tres_del_sistema_con_sus_permisos(cliente: TestClient) -> None:
     # Act
     roles = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
     # Assert: el responsable es el único por áreas (decisión 131)
     assert [
         (r["codigo"], r["nombre"], r["es_sistema"], r["por_areas"], r["permisos"]) for r in roles
     ] == [
+        ("administrador", "Administrador", True, False, DEL_ADMINISTRADOR),
         ("analista", "Analista de presupuesto", True, False, DEL_ANALISTA),
         ("responsable", "Responsable de área", True, True, ["presupuesto.ver", "tablero.ver"]),
     ]
@@ -56,7 +58,7 @@ def test_listar_roles_no_trae_uno_inactivo(con_un_rol_inactivo: TestClient) -> N
     # Act
     roles = con_un_rol_inactivo.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
     # Assert
-    assert [rol["codigo"] for rol in roles] == ["analista", "responsable"]
+    assert [rol["codigo"] for rol in roles] == ["administrador", "analista", "responsable"]
 
 
 def test_listar_roles_trae_los_del_sistema_y_los_propios_de_la_empresa(
@@ -69,6 +71,7 @@ def test_listar_roles_trae_los_del_sistema_y_los_propios_de_la_empresa(
     roles = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
     # Assert: el de D no se ve desde C
     assert [(r["nombre"], r["es_sistema"], r["permisos"]) for r in roles] == [
+        ("Administrador", True, DEL_ADMINISTRADOR),
         ("Analista de presupuesto", True, DEL_ANALISTA),
         ("Auditor de C", False, ["tablero.ver"]),
         ("Responsable de área", True, ["presupuesto.ver", "tablero.ver"]),
@@ -99,13 +102,13 @@ def test_listar_roles_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> N
     assert respuesta.json() == {"mensaje": "Te falta el permiso usuarios.editar en esta empresa"}
 
 
-def test_listar_permisos_trae_los_diez_por_codigo_con_su_nombre(cliente: TestClient) -> None:
+def test_listar_permisos_trae_los_once_por_codigo_con_su_nombre(cliente: TestClient) -> None:
     # Act
     permisos = cliente.get(
         f"/api/empresas/{EMPRESA_C}/permisos", headers=encabezado_de(ANALISTA)
     ).json()
-    # Assert: los mismos que lleva el analista (decisión 131)
-    assert [permiso["codigo"] for permiso in permisos] == DEL_ANALISTA
+    # Assert: los mismos que lleva el administrador (decisiones 131 y 135)
+    assert [permiso["codigo"] for permiso in permisos] == DEL_ADMINISTRADOR
     assert permisos[-1] == {
         "codigo": "usuarios.editar", "nombre": "Administrar los usuarios y sus roles"
     }
@@ -197,7 +200,7 @@ def test_crear_rol_con_el_codigo_de_uno_de_otra_empresa_lo_crea(
     assert respuesta.status_code == 201
 
 
-@pytest.mark.parametrize("codigo", ["analista", "responsable"])
+@pytest.mark.parametrize("codigo", ["analista", "responsable", "administrador"])
 def test_crear_rol_con_el_codigo_de_uno_del_sistema_devuelve_409(
     cliente: TestClient, codigo: str
 ) -> None:
@@ -297,6 +300,7 @@ def test_editar_rol_guarda_los_permisos_que_entran_y_borra_los_que_salen(
     # Assert: los del sistema no pierden los que salen de este
     roles = cliente.get(RUTA_C, headers=encabezado_de(ANALISTA)).json()
     assert [(r["codigo"], r["permisos"]) for r in roles] == [
+        ("administrador", DEL_ADMINISTRADOR),
         ("analista", DEL_ANALISTA),
         ("auditor_de_c", ["cierre.ejecutar", "tablero.ver"]),
         ("responsable", ["presupuesto.ver", "tablero.ver"]),
