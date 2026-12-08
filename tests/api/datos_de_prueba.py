@@ -61,6 +61,16 @@ def crear_rol_propio(
     )
 
 
+def hacer_administrador(motor: Engine, usuario_id: uuid.UUID, empresa_id: uuid.UUID) -> None:
+    """Le da el rol Administrador en esa empresa; si no tenía acceso, se lo crea (135)."""
+    ejecutar_sql(
+        motor,
+        "INSERT INTO accesos (usuario_id, empresa_id, rol_id)"
+        " SELECT :u, :e, id FROM roles WHERE codigo = 'administrador' AND empresa_id IS NULL"
+        " ON CONFLICT (usuario_id, empresa_id) DO UPDATE SET rol_id = EXCLUDED.rol_id",
+        u=usuario_id, e=empresa_id,
+    )
+
 def cerrar_hasta(motor: Engine, mes: int) -> None:
     """Cierra hasta ese mes el ejercicio 2027 de la empresa C, que ya está aprobado (95)."""
     ejecutar_sql(

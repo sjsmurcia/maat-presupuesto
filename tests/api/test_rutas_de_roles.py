@@ -110,7 +110,8 @@ def test_listar_permisos_trae_los_once_por_codigo_con_su_nombre(cliente: TestCli
     # Assert: los mismos que lleva el administrador (decisiones 131 y 135)
     assert [permiso["codigo"] for permiso in permisos] == DEL_ADMINISTRADOR
     assert permisos[-1] == {
-        "codigo": "usuarios.editar", "nombre": "Administrar los usuarios y sus roles"
+        "codigo": "usuarios.editar", "nombre": "Administrar los usuarios y sus roles",
+        "es_solo_del_sistema": False,
     }
 
 

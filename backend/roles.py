@@ -1,7 +1,7 @@
 """Los roles que se le pueden dar a un usuario, con sus permisos (decisiones 30 y 52)."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from fastapi import APIRouter
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from backend.catalogos_a_mano import Codigo, Nombre
 from backend.db.modelos import Acceso, Permiso, Rol, RolPermiso
 from backend.errores import ErrorDeLaApi
-from backend.usuarios import ADMINISTRA, UsuariosEditar, queda_quien_administre
+from backend.usuarios import ADMINISTRA, CREA_EMPRESAS, UsuariosEditar, queda_quien_administre
 
 # Si el código ya es de un rol del sistema o no, por qué no se repite: de otra empresa sí
 # se puede (complemento de la 131, Jira MP-1, comentario 10381).
@@ -26,6 +26,9 @@ POR_AREAS_CON_USUARIOS = {
     True: "El rol {} lo tiene 1 usuario: cámbiale el rol antes de cambiar si es por áreas",
     False: "El rol {} lo tienen {} usuarios: cámbiales el rol antes de cambiar si es por áreas",
 }
+# Los permisos que lleva solo un rol del sistema, y cuál: los roles viven en cada empresa, y
+# uno propio que creara empresas pondría a la empresa por encima de las demás (decisión 135).
+SOLO_DEL_SISTEMA = {CREA_EMPRESAS: "Administrador"}
 SIN_QUIEN_ADMINISTRE = (
     "Sin este permiso, nadie administraría los usuarios de esta empresa: dale usuarios.editar"
     " a otro rol con usuarios activos antes"
@@ -77,6 +80,7 @@ def crear_rol(empresa_id: uuid.UUID, datos: RolNuevo, sesion: UsuariosEditar) ->
     """Uno propio de la empresa de la ruta, que solo ve ella (complemento de la 131, Jira MP-1)."""
     _exigir_codigo_libre(sesion, datos.codigo)
     permisos = _ids_de_los_permisos(sesion, set(datos.permisos))
+    _exigir_permisos_de_un_rol_propio(permisos.keys())
     rol = Rol(
         id=uuid.uuid4(), codigo=datos.codigo, nombre=datos.nombre, es_sistema=False, activo=True,
         por_areas=datos.por_areas, empresa_id=empresa_id,
@@ -99,6 +103,7 @@ def editar_rol(
     permisos = _ids_de_los_permisos(
         sesion, actuales if datos.permisos is None else set(datos.permisos)
     )
+    _exigir_permisos_de_un_rol_propio(permisos.keys())
     cambia_por_areas = datos.por_areas is not None and datos.por_areas != rol.por_areas
     if cambia_por_areas:
         _exigir_sin_usuarios(sesion, rol)
@@ -162,6 +167,16 @@ def _exigir_codigo_libre(sesion: Session, codigo: str) -> None:
         raise ErrorDeLaApi(409, CODIGO_QUE_YA_EXISTE[es_del_sistema].format(codigo))
 
 
+def _exigir_permisos_de_un_rol_propio(codigos: Iterable[str]) -> None:
+    del_sistema = sorted(set(codigos) & SOLO_DEL_SISTEMA.keys())
+    if del_sistema:
+        codigo = del_sistema[0]
+        raise ErrorDeLaApi(
+            409, f"El permiso {codigo} es solo del rol {SOLO_DEL_SISTEMA[codigo]}: un rol propio"
+            " no lo lleva"
+        )
+
+
 def _ids_de_los_permisos(sesion: Session, codigos: set[str]) -> dict[str, uuid.UUID]:
     consulta = select(Permiso.codigo, Permiso.id).where(Permiso.codigo.in_(codigos))
     ids = {codigo: permiso for codigo, permiso in sesion.execute(consulta)}
@@ -172,11 +187,17 @@ def _ids_de_los_permisos(sesion: Session, codigos: set[str]) -> dict[str, uuid.U
 
 
 @rutas_de_permisos.get("")
-def listar_permisos(sesion: UsuariosEditar) -> list[dict[str, str]]:
-    """Todos los que puede llevar un rol, por código. Son de todas las empresas, como los
-    roles del sistema."""
+def listar_permisos(sesion: UsuariosEditar) -> list[dict[str, Any]]:
+    """Todos, por código, y cuáles lleva solo un rol del sistema. Son de todas las empresas,
+    como los roles del sistema."""
     permisos = sesion.scalars(select(Permiso).order_by(Permiso.codigo)).all()
-    return [{"codigo": permiso.codigo, "nombre": permiso.nombre} for permiso in permisos]
+    return [
+        {
+            "codigo": permiso.codigo, "nombre": permiso.nombre,
+            "es_solo_del_sistema": permiso.codigo in SOLO_DEL_SISTEMA,
+        }
+        for permiso in permisos
+    ]
 
 
 def permisos_por_rol(sesion: Session, roles: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[str]]:

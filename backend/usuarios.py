@@ -10,17 +10,21 @@ from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.orm import Session
 
+from backend.auth import UsuarioActual
 from backend.catalogos_por_archivo import areas_de
 from backend.configuracion import hasher_de_la_api
 from backend.db.modelos import Acceso, AccesoArea, Permiso, Rol, RolPermiso, Usuario
 from backend.errores import ErrorDeLaApi
-from backend.permisos import requiere_permiso
+from backend.permisos import requiere_permiso, tiene_permiso
 from backend.seguridad import LARGO_MINIMO_DE_LA_PASSWORD, hashear_password
 
 ADMINISTRA = "usuarios.editar"
+CREA_EMPRESAS = "empresas.crear"  # solo lo lleva el rol Administrador (decisión 135)
 UsuariosEditar = Annotated[Session, Depends(requiere_permiso(ADMINISTRA))]
 Hasher = Annotated[PasswordHash, Depends(hasher_de_la_api)]
 INICIAL_CORTA = f"La contraseña inicial necesita {LARGO_MINIMO_DE_LA_PASSWORD} caracteres o más."
+# El rol que crea empresas solo lo da quien también las crea en esta empresa (135).
+SOLO_UN_ADMINISTRADOR = "Solo un administrador da el rol {}"
 ULTIMO_QUE_ADMINISTRA = (
     "Es el último que administra los usuarios de esta empresa: dale el permiso a otro antes"
 )
@@ -97,13 +101,15 @@ def areas_por_acceso(
 
 @rutas_de_usuarios.post("", status_code=201)
 def dar_de_alta(
-    empresa_id: uuid.UUID, datos: UsuarioNuevo, sesion: UsuariosEditar, hasher: Hasher
+    empresa_id: uuid.UUID, datos: UsuarioNuevo, sesion: UsuariosEditar, hasher: Hasher,
+    usuario_actual: UsuarioActual,
 ) -> dict[str, Any]:
     """Le da acceso a la empresa. Un correo que ya tiene cuenta sigue con su contraseña: la
     inicial no se usa, y el administrador de una empresa no le cambia la cuenta (131)."""
     if len(datos.password) < LARGO_MINIMO_DE_LA_PASSWORD:
         raise ErrorDeLaApi(422, INICIAL_CORTA)
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
+    exigir_quien_da_el_rol(sesion, empresa_id, usuario_actual, rol)
     email = datos.email.strip().lower()
     usuario = sesion.scalar(select(Usuario).where(Usuario.email == email))
     existente = _acceso_existente(sesion, empresa_id, usuario.id) if usuario else None
@@ -131,13 +137,16 @@ def _crear_cuenta(sesion: Session, hasher: PasswordHash, email: str, password: s
 
 @rutas_de_usuarios.patch("/{usuario_id}")
 def cambiar_rol_y_areas(
-    empresa_id: uuid.UUID, usuario_id: uuid.UUID, datos: RolYAreas, sesion: UsuariosEditar
+    empresa_id: uuid.UUID, usuario_id: uuid.UUID, datos: RolYAreas, sesion: UsuariosEditar,
+    usuario_actual: UsuarioActual,
 ) -> dict[str, Any]:
     """Cambia el acceso a la empresa; el usuario y su contraseña no se tocan."""
     acceso = _acceso_de(sesion, empresa_id, usuario_id)
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
+    exigir_quien_da_el_rol(sesion, empresa_id, usuario_actual, rol)
     otros = Acceso.id != acceso.id
-    if not _administra(sesion, rol.id) and not queda_quien_administre(sesion, empresa_id, otros):
+    rol_nuevo_administra = rol_tiene(sesion, rol.id, ADMINISTRA)
+    if not rol_nuevo_administra and not queda_quien_administre(sesion, empresa_id, otros):
         raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
     acceso.rol_id = rol.id
     _reemplazar_areas(sesion, acceso, set(datos.areas))
@@ -194,14 +203,25 @@ def _acceso_existente(
     )
 
 
-def _administra(sesion: Session, rol_id: uuid.UUID) -> bool:
-    """Si el rol lleva el permiso que administra los usuarios."""
+def rol_tiene(sesion: Session, rol_id: uuid.UUID, permiso: str) -> bool:
+    """Si el rol lleva ese permiso."""
     consulta = (
         select(RolPermiso.id)
         .join(Permiso, Permiso.id == RolPermiso.permiso_id)
-        .where(RolPermiso.rol_id == rol_id, Permiso.codigo == ADMINISTRA)
+        .where(RolPermiso.rol_id == rol_id, Permiso.codigo == permiso)
     )
     return sesion.scalar(consulta) is not None
+
+
+def exigir_quien_da_el_rol(
+    sesion: Session, empresa_id: uuid.UUID, usuario_id: uuid.UUID, rol: Rol
+) -> None:
+    """El rol que crea empresas lo da solo quien las crea con su acceso a esta empresa: los
+    roles viven en cada empresa (decisiones 30 y 135)."""
+    if not rol_tiene(sesion, rol.id, CREA_EMPRESAS):
+        return
+    if not tiene_permiso(sesion, usuario_id, empresa_id, (CREA_EMPRESAS,)):
+        raise ErrorDeLaApi(403, SOLO_UN_ADMINISTRADOR.format(rol.nombre))
 
 
 def queda_quien_administre(
