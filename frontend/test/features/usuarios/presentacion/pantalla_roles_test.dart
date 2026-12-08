@@ -4,6 +4,7 @@ import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
 import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/ejemplos_usuarios.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/explicacion_de_permisos.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_roles.dart';
 
 import '../../../core/montar_pantalla.dart';
@@ -137,6 +138,46 @@ void main() {
     expect(find.text('RESPONSABLE DE ÁREA'), findsOneWidget);
     expect(find.text('Administrar los usuarios y sus roles'), findsOneWidget);
     expect(find.text('usuarios.editar'), findsOneWidget);
+  });
+
+  testWidgets('cada permiso dice qué deja hacer', (tester) async {
+    // Arrange y Act
+    await _montar(tester);
+
+    // Assert
+    for (final explicacion in explicacionDelPermiso.values) {
+      expect(find.text(explicacion), findsOneWidget);
+    }
+  });
+
+  testWidgets('la fila de las áreas dice qué limita', (tester) async {
+    // Arrange y Act
+    await _montar(tester);
+
+    // Assert
+    expect(
+      find.text(
+        'Lo que dejan ver sus permisos, solo de sus áreas y sub-áreas; sin '
+        'marcar, ve todas.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('un permiso sin explicación se ve sin ella', (tester) async {
+    // Arrange y Act
+    await _montar(
+      tester,
+      otras: {
+        '$_empresa/permisos': [
+          {'codigo': 'nuevo.permiso', 'nombre': 'Un permiso nuevo'},
+        ],
+      },
+    );
+
+    // Assert
+    expect(find.text('Un permiso nuevo'), findsOneWidget);
+    expect(find.text('nuevo.permiso'), findsOneWidget);
   });
 
   testWidgets('la cabecera dice cuántos roles hay', (tester) async {

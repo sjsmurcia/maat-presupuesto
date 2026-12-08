@@ -7,6 +7,7 @@ import 'package:maat_presupuesto/features/usuarios/datos/ejemplos_usuarios.dart'
 import 'package:maat_presupuesto/features/usuarios/datos/permiso.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/dialogo_de_rol_propio.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/explicacion_de_permisos.dart';
 
 import '../../../core/widgets/montar.dart';
 
@@ -136,6 +137,36 @@ void main() {
       'permisos': ['presupuesto.ver', 'tablero.ver'],
     });
     expect(await creado, isTrue);
+  });
+
+  testWidgets('cada casilla dice qué deja hacer su permiso', (tester) async {
+    // Act
+    await _abrir(tester);
+
+    // Assert
+    for (final permiso in _permisos) {
+      expect(
+        find.descendant(
+          of: _casilla(permiso.nombre),
+          matching: find.text(explicacionDelPermiso[permiso.codigo]!),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('la casilla de las áreas dice qué limita', (tester) async {
+    // Act
+    await _abrir(tester);
+
+    // Assert
+    expect(
+      find.descendant(
+        of: _casilla(_porAreas),
+        matching: find.text(explicacionDePorAreas),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('editar abre con lo que tiene el rol y el código no se '
