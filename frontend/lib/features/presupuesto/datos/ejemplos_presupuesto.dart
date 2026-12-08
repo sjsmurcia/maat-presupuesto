@@ -162,6 +162,17 @@ final ejemplosPresupuesto = <String, Object?>{
   '$_ejercicio/presupuesto': _vista,
   '$_ejercicio/ajustes': _ajustes,
   '/empresas/$idEmpresaDemo/areas': areasDemo,
+  '/empresas/$idEmpresaDemo/ejercicios': _ejercicioEn('BORRADOR'),
+  '$_ejercicio/aprobar': _ejercicioEn('APROBADO'),
+};
+
+/// Lo que responden crear el ejercicio y aprobarlo, recién hechos y sin
+/// meses cerrados.
+Map<String, Object?> _ejercicioEn(String estado) => {
+  'id': 'e0000000-0000-0000-0000-000000002026',
+  'anio': anioDemo,
+  'estado': estado,
+  'ultimo_mes_cerrado': 0,
 };
 
 /// Aprobado y con octubre abierto, como la demo: cerrar un mes pide el
