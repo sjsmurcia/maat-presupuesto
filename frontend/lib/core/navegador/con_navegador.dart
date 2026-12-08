@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:maat_presupuesto/core/navegador/memoria_de_la_pestana.dart';
@@ -51,4 +52,41 @@ extension type _Almacen._(JSObject _) implements JSObject {
   external String? getItem(String clave);
   external void setItem(String clave, String valor);
   external void removeItem(String clave);
+}
+
+/// Lo que dice el navegador de la red al escucharlo, y después cada cambio
+/// (D134). Al dejar de escuchar, se quitan los oyentes de la ventana.
+Stream<bool> cambiosDeLaRed() {
+  late final StreamController<bool> cambios;
+  final conRed = ((JSAny? _) => cambios.add(true)).toJS;
+  final sinRed = ((JSAny? _) => cambios.add(false)).toJS;
+  cambios = StreamController<bool>(
+    onListen: () {
+      cambios.add(_navegador.onLine);
+      _ventana
+        ..addEventListener('online', conRed)
+        ..addEventListener('offline', sinRed);
+    },
+    onCancel: () {
+      _ventana
+        ..removeEventListener('online', conRed)
+        ..removeEventListener('offline', sinRed);
+    },
+  );
+  return cambios.stream;
+}
+
+@JS('navigator')
+external _Navegador get _navegador;
+
+extension type _Navegador._(JSObject _) implements JSObject {
+  external bool get onLine;
+}
+
+@JS('window')
+external _Ventana get _ventana;
+
+extension type _Ventana._(JSObject _) implements JSObject {
+  external void addEventListener(String evento, JSFunction oyente);
+  external void removeEventListener(String evento, JSFunction oyente);
 }
