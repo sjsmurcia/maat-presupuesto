@@ -46,6 +46,7 @@ enum Destino {
     '/reglas',
     GrupoDeMenu.catalogos,
   ),
+  bases('Bases de reparto', Symbols.scale, '/bases', GrupoDeMenu.catalogos),
   usuarios(
     'Usuarios',
     Symbols.manage_accounts,
