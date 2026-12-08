@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/sesion/sesion.dart';
+import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -9,9 +10,9 @@ final cicloApiProvider = Provider<CicloApi>(
   (ref) => CicloApi(ref.watch(clienteHttpProvider)),
 );
 
-/// El ciclo del año: crear el ejercicio y aprobar su presupuesto (D55 y
-/// D31). Un error sube como `ErrorDeApi`, sin tocarlo, para que la pantalla
-/// muestre su mensaje tal cual.
+/// El ciclo del año: crear el ejercicio, definir sus períodos y aprobar su
+/// presupuesto (D55, D33 y D31). Un error sube como `ErrorDeApi`, sin
+/// tocarlo, para que la pantalla muestre su mensaje tal cual.
 class CicloApi {
   const CicloApi(this._cliente);
 
@@ -36,6 +37,24 @@ class CicloApi {
       estadoPresupuesto: fila['estado_presupuesto'] as String?,
     );
   }
+
+  /// Reemplaza los períodos del borrador con una opción rápida o con los
+  /// propios, uno de los dos: los rangos de la opción los arma la API (D33).
+  Future<void> definirPeriodos({
+    required String empresaId,
+    required int anio,
+    String? opcion,
+    List<Periodo>? propios,
+  }) => _cliente.reemplazar(
+    '/empresas/$empresaId/ejercicios/$anio/periodos',
+    cuerpo: {
+      'opcion': ?opcion,
+      if (propios != null)
+        'periodos': [
+          for (final periodo in propios) [periodo.desde, periodo.hasta],
+        ],
+    },
+  );
 
   /// Rechaza un ejercicio sin líneas o sin sus períodos (D60).
   Future<void> aprobar({required String empresaId, required int anio}) =>
