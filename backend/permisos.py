@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Callable, Iterator
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text, true
 from sqlalchemy.orm import Session
 
 from backend.auth import SesionApi, UsuarioActual
@@ -39,8 +39,23 @@ def tiene_permiso(
     sesion: Session, usuario_id: uuid.UUID, empresa_id: uuid.UUID, codigos: tuple[str, ...]
 ) -> bool:
     """Un acceso activo a la empresa y, si hay códigos, que su rol tenga alguno."""
+    return _tiene_acceso(sesion, usuario_id, codigos, Acceso.empresa_id == empresa_id)
+
+
+def tiene_permiso_en_alguna(sesion: Session, usuario_id: uuid.UUID, codigo: str) -> bool:
+    """Un acceso activo a cualquier empresa con ese permiso, para lo que no es de una empresa,
+    como crear otra (decisión 135)."""
+    return _tiene_acceso(sesion, usuario_id, (codigo,), true())
+
+
+def _tiene_acceso(
+    sesion: Session,
+    usuario_id: uuid.UUID,
+    codigos: tuple[str, ...],
+    de_la_empresa: ColumnElement[bool],
+) -> bool:
     consulta = select(func.count()).select_from(Acceso).where(
-        Acceso.usuario_id == usuario_id, Acceso.empresa_id == empresa_id, Acceso.activo
+        Acceso.usuario_id == usuario_id, de_la_empresa, Acceso.activo
     )
     if codigos:
         consulta = (
