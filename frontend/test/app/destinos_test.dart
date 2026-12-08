@@ -31,7 +31,12 @@ void main() {
     );
 
     // Assert
-    expect(catalogos, [Destino.cuentas, Destino.centros, Destino.reglas]);
+    expect(catalogos, [
+      Destino.cuentas,
+      Destino.centros,
+      Destino.reglas,
+      Destino.bases,
+    ]);
     expect(administracion, isEmpty);
   });
 

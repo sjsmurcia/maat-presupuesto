@@ -7,6 +7,7 @@ import 'package:maat_presupuesto/app/destinos.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/pantalla_empresa.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/pantalla_login.dart';
+import 'package:maat_presupuesto/features/bases/presentacion/pantalla_bases.dart';
 import 'package:maat_presupuesto/features/centros/presentacion/pantalla_centros.dart';
 import 'package:maat_presupuesto/features/cierre/presentacion/pantalla_cierre.dart';
 import 'package:maat_presupuesto/features/cuentas/presentacion/pantalla_cuentas.dart';
@@ -26,6 +27,7 @@ const _pantallas = <Destino, Widget>{
   Destino.cuentas: PantallaCuentas(),
   Destino.centros: PantallaCentros(),
   Destino.reglas: PantallaReglas(),
+  Destino.bases: PantallaBases(),
   Destino.usuarios: PantallaUsuarios(),
   Destino.roles: PantallaRoles(),
 };
