@@ -84,6 +84,23 @@ class LineasAManoApi {
     );
   }
 
+  /// Reemplaza los 12 meses, por ejemplo para llevar el décimo cuarto a
+  /// junio (D56).
+  Future<void> moverMeses(
+    EjercicioDeLasLineas ejercicio,
+    String lineaId,
+    List<Decimal> montos,
+  ) => _cliente.reemplazar(
+    '${_lineas(ejercicio)}/$lineaId/montos',
+    cuerpo: {
+      'montos': [for (final m in montos) m.toString()],
+    },
+  );
+
+  /// Con sus montos: en el borrador, la captura es para corregir (D59).
+  Future<void> borrar(EjercicioDeLasLineas ejercicio, String lineaId) =>
+      _cliente.borrar('${_lineas(ejercicio)}/$lineaId');
+
   Future<List<_Json>> _lista(String ruta) async =>
       ((await _cliente.obtener(ruta))! as List<Object?>).cast<_Json>();
 

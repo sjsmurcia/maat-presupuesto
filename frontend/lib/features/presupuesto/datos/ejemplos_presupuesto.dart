@@ -162,6 +162,11 @@ final ejemplosPresupuesto = <String, Object?>{
   '$_ejercicio/presupuesto': _vista,
   '$_ejercicio/ajustes': _ajustes,
   '/empresas/$idEmpresaDemo/areas': areasDemo,
+  // Mover los meses y borrar, para la demo con el ejercicio en borrador.
+  for (final linea in _deLaSemilla) ...{
+    '$_ejercicio/lineas/${linea.$1}': null,
+    '$_ejercicio/lineas/${linea.$1}/montos': _aJson(linea),
+  },
 };
 
 /// Aprobado y con octubre abierto, como la demo: cerrar un mes pide el
