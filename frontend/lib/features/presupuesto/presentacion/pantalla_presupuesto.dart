@@ -17,9 +17,11 @@ import 'package:maat_presupuesto/features/presupuesto/presentacion/acciones_de_l
 import 'package:maat_presupuesto/features/presupuesto/presentacion/agregar_linea.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/ciclo_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/importar_lineas.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/periodos_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/plantilla_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -73,7 +75,12 @@ class _Presupuesto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final anio = empresa.ejercicioActual;
     if (!empresa.tienePermiso(_permisoVer)) return const _Aviso(_sinPermiso);
-    if (anio == null) return const _Aviso(_sinEjercicio);
+    if (anio == null) {
+      return _Aviso(
+        _sinEjercicio,
+        acciones: [BotonDeCrearEjercicio(empresa: empresa)],
+      );
+    }
     final clave = (empresaId: empresa.id, anio: anio);
     return ref
         .watch(presupuestoProvider(clave))
@@ -206,6 +213,12 @@ class _EstadoDelContenido extends State<_Contenido> {
         ),
         BotonDeImportar(ejercicio: ejercicio, empresa: widget.empresa),
         BotonDeAgregarLinea(ejercicio: ejercicio, empresa: widget.empresa),
+        BotonDePeriodos(
+          ejercicio: ejercicio,
+          periodos: vista.periodos,
+          empresa: widget.empresa,
+        ),
+        BotonDeAprobar(ejercicio: ejercicio, empresa: widget.empresa),
       ],
     ];
   }
