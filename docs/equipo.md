@@ -13,10 +13,10 @@ Lee `CLAUDE.md` y `docs/decisiones.md`. Mandan sobre todo lo demás, también so
    ```
    git clone https://github.com/sjsmurcia/maat-presupuesto.git
    cd maat-presupuesto
-   python -m pip install pytest
+   python -m pip install -r requirements-dev.txt
    python -m pytest -q
    ```
-   Tienes que ver todos los tests en verde.
+   Tienes que ver los tests en verde. Sin la variable `DATABASE_URL_PRUEBAS`, que apunta a un PostgreSQL, los de la base y de la API salen como saltados (`skipped`); los del dominio corren igual.
 3. Tu rol es un issue en Jira, bajo el Epic MP-1. Parte el trabajo en subtareas de ese issue, una por PR, y pasa a «En curso» la que vas a hacer.
 4. Crea tu rama desde `main` al día, con el tema del issue:
    ```
@@ -30,7 +30,7 @@ Lee `CLAUDE.md` y `docs/decisiones.md`. Mandan sobre todo lo demás, también so
    git push -u origin paso/<tema>
    ```
    La plantilla del PR te pide el issue, la decisión que aplica, qué hizo la IA y qué hiciste tú, y los tests.
-7. jm revisa todos los PR. El tuyo entra cuando jm lo aprueba y el check `pruebas` está en verde. Si pide cambios, súbelos a la misma rama.
+7. jm revisa todos los PR. El tuyo entra cuando jm lo aprueba y los checks `pruebas` y `flutter` están en verde. Si pide cambios, súbelos a la misma rama.
 
 ## Reglas del grupo
 
@@ -60,4 +60,4 @@ Lee `CLAUDE.md` y `docs/decisiones.md`. Mandan sobre todo lo demás, también so
 python -m pytest -q
 ```
 
-Los comandos de Flutter se agregan aquí en el PR que cree la app.
+Los comandos de Flutter están en [`frontend/README.md`](../frontend/README.md).
