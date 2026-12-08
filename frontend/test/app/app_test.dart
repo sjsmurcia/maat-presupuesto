@@ -7,6 +7,7 @@ import 'package:maat_presupuesto/app/app.dart';
 import 'package:maat_presupuesto/app/proveedores.dart';
 import 'package:maat_presupuesto/core/http/cliente_http.dart';
 import 'package:maat_presupuesto/core/http/cliente_http_falso.dart';
+import 'package:maat_presupuesto/core/navegador/hay_red.dart';
 import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/ejemplos_acceso.dart';
 
@@ -25,6 +26,15 @@ Widget _app(Map<String, Object?> respuestas) =>
 
 Widget _appCon(ClienteHttp cliente) => ProviderScope(
   overrides: [clienteHttpProvider.overrideWithValue(cliente)],
+  child: const AppMaatPresupuesto(),
+);
+
+/// La app con la red que el test le va dando.
+Widget _appConRed(Stream<bool> red) => ProviderScope(
+  overrides: [
+    clienteHttpProvider.overrideWithValue(ClienteHttpFalso(ejemplosAcceso)),
+    hayRedProvider.overrideWith((ref) => red),
+  ],
   child: const AppMaatPresupuesto(),
 );
 
@@ -98,5 +108,34 @@ void main() {
 
     // Assert
     expect(find.text('Iniciar sesión'), findsOneWidget);
+  });
+
+  testWidgets('sin red, la app abre y avisa que no hay conexión', (
+    tester,
+  ) async {
+    // Act
+    await tester.pumpWidget(_appConRed(Stream.value(false)));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Sin conexión'), findsOneWidget);
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+  });
+
+  testWidgets('cuando vuelve la red, el aviso se va', (tester) async {
+    // Arrange
+    final red = StreamController<bool>();
+    addTearDown(red.close);
+    await tester.pumpWidget(_appConRed(red.stream));
+    red.add(false);
+    await tester.pumpAndSettle();
+    expect(find.text('Sin conexión'), findsOneWidget);
+
+    // Act
+    red.add(true);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Sin conexión'), findsNothing);
   });
 }
