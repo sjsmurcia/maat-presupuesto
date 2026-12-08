@@ -165,6 +165,11 @@ final ejemplosPresupuesto = <String, Object?>{
   '/empresas/$idEmpresaDemo/ejercicios': _ejercicioEn('BORRADOR'),
   '$_ejercicio/aprobar': _ejercicioEn('APROBADO'),
   '$_ejercicio/periodos': _vista['periodos'],
+  // Mover los meses y borrar, para la demo con el ejercicio en borrador.
+  for (final linea in _deLaSemilla) ...{
+    '$_ejercicio/lineas/${linea.$1}': null,
+    '$_ejercicio/lineas/${linea.$1}/montos': _aJson(linea),
+  },
 };
 
 /// Lo que responden crear el ejercicio y aprobarlo, recién hechos y sin

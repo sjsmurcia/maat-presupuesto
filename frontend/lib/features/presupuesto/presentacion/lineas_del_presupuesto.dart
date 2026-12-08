@@ -26,10 +26,15 @@ class LineasDelPresupuesto extends StatelessWidget {
   const LineasDelPresupuesto({
     required this.lineas,
     required this.areas,
+    this.accionesDe,
     super.key,
   });
 
   final List<LineaDeLaVista> lineas;
+
+  /// Las acciones de cada línea, junto a su nombre; null en un ejercicio que
+  /// ya no se edita.
+  final Widget Function(LineaDeDetalle linea)? accionesDe;
 
   /// El nombre de cada área por su id.
   final Map<String, String> areas;
@@ -45,7 +50,11 @@ class LineasDelPresupuesto extends StatelessWidget {
         children: [
           const _Encabezado(),
           for (final linea in lineas)
-            _Linea(linea, responsable: areas[linea.linea.areaId] ?? ''),
+            _Linea(
+              linea,
+              responsable: areas[linea.linea.areaId] ?? '',
+              acciones: accionesDe?.call(linea.linea),
+            ),
         ],
       ),
     );
@@ -129,10 +138,11 @@ class _Encabezado extends StatelessWidget {
 }
 
 class _Linea extends StatelessWidget {
-  const _Linea(this.linea, {required this.responsable});
+  const _Linea(this.linea, {required this.responsable, this.acciones});
 
   final LineaDeLaVista linea;
   final String responsable;
+  final Widget? acciones;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +150,7 @@ class _Linea extends StatelessWidget {
     return Column(
       children: [
         _Fila(
-          concepto: _NombreDeLaLinea(linea.linea),
+          concepto: _NombreDeLaLinea(linea.linea, acciones: acciones),
           responsable: Text(
             responsable,
             style: TipografiaMaat.celda,
@@ -168,9 +178,10 @@ List<List<AjusteDeLaLinea>> _porAjuste(List<AjusteDeLaLinea> ajustes) {
 }
 
 class _NombreDeLaLinea extends StatelessWidget {
-  const _NombreDeLaLinea(this.linea);
+  const _NombreDeLaLinea(this.linea, {this.acciones});
 
   final LineaDeDetalle linea;
+  final Widget? acciones;
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +206,7 @@ class _NombreDeLaLinea extends StatelessWidget {
           ),
           if (generico != null)
             MaatChip.conTexto(generico, TonoDeChip.contornoAccion),
+          ?acciones,
         ],
       ),
     );
