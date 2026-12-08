@@ -12,6 +12,7 @@ import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/usuarios/aplicacion/roles_de_la_empresa.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/permiso.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/acciones_de_roles.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _permiso = 'usuarios.editar';
@@ -55,7 +56,8 @@ List<_Renglon> _renglones(List<Permiso> permisos) => [
 
 /// Qué deja hacer cada rol: los permisos en filas y los roles en columnas,
 /// porque un rol es un juego de permisos (D30). La ve quien tiene
-/// `usuarios.editar` (D131), y por ahora solo se lee.
+/// `usuarios.editar` (D131), que aquí crea y edita los roles propios de la
+/// empresa; los del sistema no se editan (MP-1, comentario 10379).
 class PantallaRoles extends StatelessWidget {
   const PantallaRoles({super.key});
 
@@ -76,7 +78,14 @@ class _Roles extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MaatCabecera(titulo: 'Roles', estado: _Resumen(datos?.value)),
+        MaatCabecera(
+          titulo: 'Roles',
+          estado: _Resumen(datos?.value),
+          acciones: [
+            if (datos != null)
+              BotonDeNuevoRol(empresaId: empresa.id, datos: datos.value),
+          ],
+        ),
         Expanded(
           child: datos == null
               ? _sinPermiso
@@ -111,7 +120,7 @@ class _Carga extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => switch (datos) {
-    AsyncData(:final value) => _Matriz(value),
+    AsyncData(:final value) => _Matriz(value, empresaId: empresaId),
     AsyncError(:final error) => FalloDeCarga(
       titulo: 'No se pudieron cargar los roles',
       error: error,
@@ -125,9 +134,10 @@ class _Carga extends ConsumerWidget {
 }
 
 class _Matriz extends StatelessWidget {
-  const _Matriz(this.datos);
+  const _Matriz(this.datos, {required this.empresaId});
 
   final RolesDeLaEmpresa datos;
+  final String empresaId;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +149,13 @@ class _Matriz extends StatelessWidget {
           children: [
             const _DelPermiso(Text('PERMISO')),
             for (final rol in roles)
-              _DelRol(_Truncado(rol.nombre.toUpperCase())),
+              _DelRol(
+                _TituloDelRol(
+                  rol,
+                  empresaId: empresaId,
+                  permisos: datos.permisos,
+                ),
+              ),
           ],
         ),
         Expanded(
@@ -184,6 +200,33 @@ class _Fila extends StatelessWidget {
           ),
       ],
     ),
+  );
+}
+
+/// El nombre del rol y, si es propio, el lápiz para editarlo.
+class _TituloDelRol extends StatelessWidget {
+  const _TituloDelRol(
+    this.rol, {
+    required this.empresaId,
+    required this.permisos,
+  });
+
+  final Rol rol;
+  final String empresaId;
+  final List<Permiso> permisos;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(child: _Truncado(rol.nombre.toUpperCase())),
+      if (!rol.esSistema)
+        BotonDeEditarRol(
+          empresaId: empresaId,
+          rol: rol,
+          permisos: permisos,
+        ),
+    ],
   );
 }
 
