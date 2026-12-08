@@ -36,6 +36,23 @@ class EmpresaElegida {
 
   /// La pantalla pregunta por el permiso, nunca por el nombre del rol.
   bool tienePermiso(String codigo) => permisos.contains(codigo);
+
+  /// La misma empresa con el ejercicio actual que trae otra vez
+  /// `GET /empresas`, como después de crearlo (D61).
+  EmpresaElegida conEjercicio({
+    required int? ejercicioActual,
+    required int? mesAbierto,
+    required String? estadoPresupuesto,
+  }) => EmpresaElegida(
+    id: id,
+    nombre: nombre,
+    rol: rol,
+    permisos: permisos,
+    areas: areas,
+    ejercicioActual: ejercicioActual,
+    mesAbierto: mesAbierto,
+    estadoPresupuesto: estadoPresupuesto,
+  );
 }
 
 /// Quién entró y en qué empresa trabaja. El token vive solo en memoria: al
