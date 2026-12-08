@@ -15,7 +15,7 @@ import 'package:maat_presupuesto/features/bases/presentacion/version_de_la_base.
 import 'package:material_symbols_icons/symbols.dart';
 
 const _permisoEditar = 'reglas.editar';
-const _permisosQueVen = [_permisoEditar, 'tablero.ver'];
+const List<String> _permisosQueVen = [_permisoEditar, 'tablero.ver'];
 const _estiloDelNombre = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
 const _rellenoDeLaBase = EdgeInsets.only(top: 18, bottom: 6);
 
