@@ -127,7 +127,7 @@ class MontoYMotivo extends StatelessWidget {
           width: _anchoDelMonto,
           child: CampoDelDialogo(
             rotulo: 'Monto (L)',
-            child: _Monto(monto, alCambiar: alCambiar),
+            child: CampoDeMonto(monto, alCambiar: alCambiar),
           ),
         ),
         Expanded(
@@ -146,8 +146,9 @@ class MontoYMotivo extends StatelessWidget {
   }
 }
 
-class _Monto extends StatelessWidget {
-  const _Monto(this.monto, {required this.alCambiar});
+/// Un monto en lempiras: solo cifras, comas y puntos, nunca un signo (D127).
+class CampoDeMonto extends StatelessWidget {
+  const CampoDeMonto(this.monto, {required this.alCambiar, super.key});
 
   final TextEditingController monto;
   final VoidCallback alCambiar;

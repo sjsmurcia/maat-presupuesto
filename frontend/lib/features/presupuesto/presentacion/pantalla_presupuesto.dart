@@ -13,6 +13,7 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/agregar_linea.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/ciclo_del_ejercicio.dart';
@@ -190,8 +191,8 @@ class _EstadoDelContenido extends State<_Contenido> {
   };
 
   /// Lo aprobado ya no se edita: cambia con ajustes (D32 y D59), y sin
-  /// líneas no hay qué ajustar. El borrador también se arma por archivo, con
-  /// su plantilla (D35 y D36).
+  /// líneas no hay qué ajustar. El borrador se arma por archivo, con su
+  /// plantilla, y a mano (D35 y D36).
   List<Widget> _acciones() {
     final vista = widget.presupuesto.vista;
     final ejercicio = (empresaId: widget.empresa.id, anio: vista.anio);
@@ -210,6 +211,7 @@ class _EstadoDelContenido extends State<_Contenido> {
           },
         ),
         BotonDeImportar(ejercicio: ejercicio, empresa: widget.empresa),
+        BotonDeAgregarLinea(ejercicio: ejercicio, empresa: widget.empresa),
         BotonDePeriodos(
           ejercicio: ejercicio,
           periodos: vista.periodos,
