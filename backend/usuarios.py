@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.orm import Session
 
 from backend.catalogos_por_archivo import areas_de
@@ -136,7 +136,8 @@ def cambiar_rol_y_areas(
     """Cambia el acceso a la empresa; el usuario y su contraseña no se tocan."""
     acceso = _acceso_de(sesion, empresa_id, usuario_id)
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
-    if not _administra(sesion, rol.id) and not _otro_administra(sesion, acceso):
+    otros = Acceso.id != acceso.id
+    if not _administra(sesion, rol.id) and not queda_quien_administre(sesion, empresa_id, otros):
         raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
     acceso.rol_id = rol.id
     _reemplazar_areas(sesion, acceso, set(datos.areas))
@@ -152,7 +153,7 @@ def inactivar(
     """Ya no entra a esta empresa. Su rol y sus áreas se quedan en el acceso, y su cuenta
     también, porque puede entrar a otras."""
     acceso = _acceso_de(sesion, empresa_id, usuario_id)
-    if not _otro_administra(sesion, acceso):
+    if not queda_quien_administre(sesion, empresa_id, Acceso.id != acceso.id):
         raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
     acceso.activo = False
     sesion.flush()
@@ -203,18 +204,17 @@ def _administra(sesion: Session, rol_id: uuid.UUID) -> bool:
     return sesion.scalar(consulta) is not None
 
 
-def _otro_administra(sesion: Session, acceso: Acceso) -> bool:
-    """Si otro acceso activo de la empresa administra los usuarios: la empresa no se queda
-    sin nadie que los administre (complemento de la 131, Jira MP-1)."""
+def queda_quien_administre(
+    sesion: Session, empresa_id: uuid.UUID, otros: ColumnElement[bool]
+) -> bool:
+    """Si uno de los [otros] accesos activos de la empresa administra los usuarios: la empresa
+    no se queda sin nadie que los administre (complemento de la 131, Jira MP-1, 10377)."""
     consulta = (
         select(Acceso.id)
         .join(RolPermiso, RolPermiso.rol_id == Acceso.rol_id)
         .join(Permiso, Permiso.id == RolPermiso.permiso_id)
         .where(
-            Acceso.empresa_id == acceso.empresa_id,
-            Acceso.activo,
-            Acceso.id != acceso.id,
-            Permiso.codigo == ADMINISTRA,
+            Acceso.empresa_id == empresa_id, Acceso.activo, otros, Permiso.codigo == ADMINISTRA
         )
         .limit(1)
     )
