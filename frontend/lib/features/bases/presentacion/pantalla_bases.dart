@@ -10,10 +10,12 @@ import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/bases/aplicacion/bases_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/bases/datos/base_de_reparto.dart';
+import 'package:maat_presupuesto/features/bases/presentacion/acciones_de_bases.dart';
 import 'package:maat_presupuesto/features/bases/presentacion/version_de_la_base.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-const _permisosQueVen = ['reglas.editar', 'tablero.ver'];
+const _permisoEditar = 'reglas.editar';
+const List<String> _permisosQueVen = [_permisoEditar, 'tablero.ver'];
 const _estiloDelNombre = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
 const _rellenoDeLaBase = EdgeInsets.only(top: 18, bottom: 6);
 
@@ -59,19 +61,26 @@ class _Bases extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final puedeVer = _permisosQueVen.any(empresa.tienePermiso);
-    final anio = empresa.ejercicioActual;
+    final ejercicio = switch (empresa.ejercicioActual) {
+      final int anio => (empresaId: empresa.id, anio: anio),
+      null => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MaatCabecera(titulo: 'Bases de reparto'),
+        MaatCabecera(
+          titulo: 'Bases de reparto',
+          acciones: [
+            // Quien no edita las bases solo las consulta (D83 y D87).
+            if (ejercicio != null && empresa.tienePermiso(_permisoEditar))
+              BotonDeNuevaBase(ejercicio),
+          ],
+        ),
         Expanded(
-          child: switch ((puedeVer, anio)) {
+          child: switch ((puedeVer, ejercicio)) {
             (false, _) => _sinPermiso,
             (true, null) => _sinEjercicio,
-            (true, final int anio) => _Carga((
-              empresaId: empresa.id,
-              anio: anio,
-            )),
+            (true, final ejercicio?) => _Carga(empresa, ejercicio),
           },
         ),
       ],
@@ -80,8 +89,9 @@ class _Bases extends StatelessWidget {
 }
 
 class _Carga extends ConsumerWidget {
-  const _Carga(this.ejercicio);
+  const _Carga(this.empresa, this.ejercicio);
 
+  final EmpresaElegida empresa;
   final EjercicioDeLaEmpresa ejercicio;
 
   @override
@@ -89,7 +99,7 @@ class _Carga extends ConsumerWidget {
     final proveedor = basesDelEjercicioProvider(ejercicio);
     return switch (ref.watch(proveedor)) {
       AsyncData(value: []) => _sinBases,
-      AsyncData(:final value) => _Lista(value),
+      AsyncData(:final value) => _Lista(value, empresa, ejercicio),
       AsyncError(:final error) => FalloDeCarga(
         titulo: 'No se pudieron cargar las bases',
         error: error,
@@ -104,21 +114,36 @@ class _Carga extends ConsumerWidget {
 }
 
 class _Lista extends StatelessWidget {
-  const _Lista(this.bases);
+  const _Lista(this.bases, this.empresa, this.ejercicio);
 
   final List<BaseDeReparto> bases;
+  final EmpresaElegida empresa;
+  final EjercicioDeLaEmpresa ejercicio;
 
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.symmetric(horizontal: MedidasMaat.margenLateral),
-    children: [for (final base in bases) _Base(base)],
+    children: [
+      for (final base in bases)
+        _Base(
+          base,
+          nuevaVersion: empresa.tienePermiso(_permisoEditar)
+              ? BotonDeNuevaVersion(
+                  base,
+                  ejercicio: ejercicio,
+                  mesAbierto: empresa.mesAbierto,
+                )
+              : null,
+        ),
+    ],
   );
 }
 
 class _Base extends StatelessWidget {
-  const _Base(this.base);
+  const _Base(this.base, {required this.nuevaVersion});
 
   final BaseDeReparto base;
+  final Widget? nuevaVersion;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -126,9 +151,16 @@ class _Base extends StatelessWidget {
     children: [
       Padding(
         padding: _rellenoDeLaBase,
-        child: Text(
-          base.nombre,
-          style: _estiloDelNombre.copyWith(color: context.tokens.texto),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                base.nombre,
+                style: _estiloDelNombre.copyWith(color: context.tokens.texto),
+              ),
+            ),
+            ?nuevaVersion,
+          ],
         ),
       ),
       for (final version in base.versiones) VersionDeLaBase(version),

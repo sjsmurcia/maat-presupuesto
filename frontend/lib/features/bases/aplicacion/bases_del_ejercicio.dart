@@ -14,3 +14,12 @@ basesDelEjercicioProvider = FutureProvider.autoDispose.family(
       .listarBases(ejercicio.empresaId, ejercicio.anio),
   retry: (_, _) => null,
 );
+
+/// Los centros que pueden entrar a una versión nueva, para escribir el
+/// valor de cada uno.
+final FutureProviderFamily<List<CentroQueRecibe>, String>
+centrosQueRecibenProvider = FutureProvider.autoDispose.family(
+  (ref, empresaId) =>
+      ref.watch(basesDeRepartoApiProvider).listarCentrosQueReciben(empresaId),
+  retry: (_, _) => null,
+);

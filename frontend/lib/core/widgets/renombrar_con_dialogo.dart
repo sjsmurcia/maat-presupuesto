@@ -11,17 +11,25 @@ const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 
 /// Pide el nombre nuevo, que empieza en el [nombre] de hoy, y lo [guardar]
 /// con el diálogo abierto, para corregirlo si la API lo rechaza. Da true
-/// solo si la API lo aceptó.
+/// solo si la API lo aceptó. Con [nombre] vacío sirve para dar un nombre
+/// nuevo, con su [verbo].
 Future<bool> renombrarConDialogo(
   BuildContext context, {
   required String titulo,
   required String nombre,
   required String nota,
   required Future<void> Function(String nombre) guardar,
+  String verbo = 'Guardar el nombre',
 }) async {
   final renombrado = await abrirDialogo<bool>(
     context,
-    _Dialogo(titulo: titulo, nombre: nombre, nota: nota, guardar: guardar),
+    _Dialogo(
+      titulo: titulo,
+      nombre: nombre,
+      nota: nota,
+      guardar: guardar,
+      verbo: verbo,
+    ),
   );
   return renombrado ?? false;
 }
@@ -32,12 +40,14 @@ class _Dialogo extends StatefulWidget {
     required this.nombre,
     required this.nota,
     required this.guardar,
+    required this.verbo,
   });
 
   final String titulo;
   final String nombre;
   final String nota;
   final Future<void> Function(String nombre) guardar;
+  final String verbo;
 
   @override
   State<_Dialogo> createState() => _EstadoDelDialogo();
@@ -74,7 +84,7 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
       ),
       if (rechazo case final rechazo?)
         MaatBanner(tono: TonoDeBanner.bloqueo, mensaje: rechazo),
-      BotonesDelDialogo(verbo: 'Guardar el nombre', alConfirmar: _guardar()),
+      BotonesDelDialogo(verbo: widget.verbo, alConfirmar: _guardar()),
     ],
   );
 

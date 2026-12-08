@@ -24,4 +24,23 @@ void main() {
       expect((reemplazada.esVigente, reemplazada.creadaPor), (false, analista));
     },
   );
+
+  test('listarCentrosQueReciben deja solo los activos que reciben', () async {
+    // Arrange
+    final api = BasesDeRepartoApi(ClienteHttpFalso(respuestasDePrueba));
+
+    // Act
+    final centros = await api.listarCentrosQueReciben('emp-demo');
+
+    // Assert
+    expect(
+      [for (final centro in centros) centro.codigo],
+      [
+        'CC-1000',
+        'CC-1100',
+        'CC-1600',
+        'CC-1990',
+      ],
+    );
+  });
 }
