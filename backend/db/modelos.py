@@ -23,7 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, MappedColumn, mapped_column
 
 NATURALEZAS = ("ACTIVO", "PASIVO", "PATRIMONIO", "INGRESO", "COSTO", "GASTO")
 TIPOS_DE_CENTRO = ("ESPECIFICO", "GENERICO", "INSTITUCIONAL", "CEBE")
@@ -41,6 +41,14 @@ def _valores_sql(valores: tuple[str, ...]) -> str:
     return ", ".join(f"'{valor}'" for valor in valores)
 
 
+def _id() -> MappedColumn[uuid.UUID]:
+    """El id lo genera Python, y la base guarda el suyo para el SQL a mano.
+
+    Si solo lo generara la base, el ORM lo leería de vuelta y mandaría un INSERT por fila.
+    """
+    return mapped_column(primary_key=True, default=uuid.uuid4, server_default=UUID_NUEVO)
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -54,7 +62,7 @@ class Empresa(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     nombre: Mapped[str] = mapped_column(String(200))
     # los de la lectura, en porcentaje de lo presupuestado (decisiones 47 y 104)
     umbral_superior: Mapped[Decimal] = mapped_column(Numeric(), server_default=text("100"))
@@ -74,7 +82,7 @@ class Area(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id"))
     codigo: Mapped[str] = mapped_column(String(30))
     nombre: Mapped[str] = mapped_column(String(200))
@@ -126,7 +134,7 @@ class Centro(Base):
 class Usuario(Base):
     __tablename__ = "usuarios"
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     # la API lo guarda en minúsculas: CITEXT pediría habilitar la extensión en Azure
     email: Mapped[str] = mapped_column(String(320), unique=True)
     hash_password: Mapped[str] = mapped_column(Text)  # Argon2id, nunca la contraseña
@@ -148,7 +156,7 @@ class Rol(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     codigo: Mapped[str] = mapped_column(String(50))
     nombre: Mapped[str] = mapped_column(String(200))
     es_sistema: Mapped[bool] = mapped_column(server_default=text("false"))
@@ -162,7 +170,7 @@ class Rol(Base):
 class Permiso(Base):
     __tablename__ = "permisos"
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     codigo: Mapped[str] = mapped_column(String(50), unique=True)
     nombre: Mapped[str] = mapped_column(String(200))
     descripcion: Mapped[str | None] = mapped_column(Text)
@@ -172,7 +180,7 @@ class RolPermiso(Base):
     __tablename__ = "roles_permisos"
     __table_args__ = (UniqueConstraint("rol_id", "permiso_id"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     rol_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id"))
     permiso_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("permisos.id"))
 
@@ -187,7 +195,7 @@ class Acceso(Base):
         UniqueConstraint("id", "empresa_id"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     usuario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuarios.id"), index=True)
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id"), index=True)
     rol_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id"))
@@ -204,7 +212,7 @@ class AccesoArea(Base):
         ForeignKeyConstraint(["empresa_id", "area_id"], ["areas.empresa_id", "areas.id"]),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     acceso_id: Mapped[uuid.UUID]
     empresa_id: Mapped[uuid.UUID]
     area_id: Mapped[uuid.UUID]
@@ -215,7 +223,7 @@ class Sesion(Base):
 
     __tablename__ = "sesiones"
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     usuario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuarios.id"), index=True)
     refresh_token_hash: Mapped[str] = mapped_column(Text)  # solo el hash, nunca el token
     emitido_en: Mapped[datetime] = mapped_column(
@@ -246,7 +254,7 @@ class Ejercicio(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id"))
     anio: Mapped[int] = mapped_column(SmallInteger)
     estado: Mapped[str] = mapped_column(String(10), server_default=text("'BORRADOR'"))
@@ -278,7 +286,7 @@ class Linea(Base):
         CheckConstraint("length(trim(descripcion)) > 0", name="ck_lineas_descripcion"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     ejercicio_id: Mapped[uuid.UUID]
     cuenta: Mapped[str] = mapped_column(String(30))
@@ -319,7 +327,7 @@ class Periodo(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     ejercicio_id: Mapped[uuid.UUID]
     mes_desde: Mapped[int] = mapped_column(SmallInteger)
@@ -343,7 +351,7 @@ class Carga(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     ejercicio_id: Mapped[uuid.UUID]
     mes: Mapped[int] = mapped_column(SmallInteger)
@@ -373,7 +381,7 @@ class MovimientoReal(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     carga_id: Mapped[uuid.UUID]
     fila: Mapped[int] = mapped_column(Integer)
@@ -410,7 +418,7 @@ class BaseDeReparto(Base):
         CheckConstraint("length(trim(nombre)) > 0", name="ck_bases_nombre"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id"))
     nombre: Mapped[str] = mapped_column(String(100))
 
@@ -432,7 +440,7 @@ class VigenciaDeBase(_Version, Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     base_id: Mapped[uuid.UUID]
 
@@ -473,7 +481,7 @@ class Regla(_Version, Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     generico: Mapped[str] = mapped_column(String(30))
     cuenta: Mapped[str] = mapped_column(String(30))
@@ -516,7 +524,7 @@ class PedazoDeRegla(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     regla_id: Mapped[uuid.UUID]
     orden: Mapped[int] = mapped_column(SmallInteger)
@@ -555,7 +563,7 @@ class Cierre(Base):
         CheckConstraint("mes BETWEEN 1 AND 12", name="ck_cierres_mes"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     ejercicio_id: Mapped[uuid.UUID]
     mes: Mapped[int] = mapped_column(SmallInteger)
@@ -598,7 +606,7 @@ class FotoDelCierre(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     cierre_id: Mapped[uuid.UUID]
     cuenta: Mapped[str] = mapped_column(String(30))
@@ -655,7 +663,7 @@ class Ajuste(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_NUEVO)
+    id: Mapped[uuid.UUID] = _id()
     empresa_id: Mapped[uuid.UUID]
     ejercicio_id: Mapped[uuid.UUID]
     tipo: Mapped[str] = mapped_column(String(10))
