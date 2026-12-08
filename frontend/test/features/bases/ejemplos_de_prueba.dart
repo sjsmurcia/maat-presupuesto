@@ -34,9 +34,20 @@ const Map<String, Object?> baseDeMetros = {
   ],
 };
 
+/// Recibiría de una regla, pero está inactivo: no entra a una versión (D86).
+const Map<String, Object?> _centroInactivo = {
+  'codigo': 'CC-1700',
+  'nombre': 'Proyectos cerrados',
+  'codigo_superior': null,
+  'tipo': 'ESPECIFICO',
+  'area_id': 'a0000000-0000-0000-0000-000000000003',
+  'activo': false,
+  'recibe_de_reglas': true,
+};
+
 /// La base de metros, los centros de la demo y el alta de una versión.
 const respuestasDePrueba = <String, Object?>{
   rutaDeLasBases: [baseDeMetros],
-  '/empresas/emp-demo/centros': centrosDemo,
+  '/empresas/emp-demo/centros': [...centrosDemo, _centroInactivo],
   rutaDeLasVigencias: null,
 };
