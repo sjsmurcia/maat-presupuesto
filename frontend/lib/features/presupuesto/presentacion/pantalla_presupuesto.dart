@@ -19,6 +19,7 @@ import 'package:maat_presupuesto/features/presupuesto/presentacion/ciclo_del_eje
 import 'package:maat_presupuesto/features/presupuesto/presentacion/importar_lineas.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/lineas_del_presupuesto.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/nombres_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/periodos_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/plantilla_del_presupuesto.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -209,6 +210,11 @@ class _EstadoDelContenido extends State<_Contenido> {
           },
         ),
         BotonDeImportar(ejercicio: ejercicio, empresa: widget.empresa),
+        BotonDePeriodos(
+          ejercicio: ejercicio,
+          periodos: vista.periodos,
+          empresa: widget.empresa,
+        ),
         BotonDeAprobar(ejercicio: ejercicio, empresa: widget.empresa),
       ],
     ];

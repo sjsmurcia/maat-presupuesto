@@ -164,6 +164,7 @@ final ejemplosPresupuesto = <String, Object?>{
   '/empresas/$idEmpresaDemo/areas': areasDemo,
   '/empresas/$idEmpresaDemo/ejercicios': _ejercicioEn('BORRADOR'),
   '$_ejercicio/aprobar': _ejercicioEn('APROBADO'),
+  '$_ejercicio/periodos': _vista['periodos'],
 };
 
 /// Lo que responden crear el ejercicio y aprobarlo, recién hechos y sin
