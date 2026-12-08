@@ -13,6 +13,7 @@ import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/presupuesto/aplicacion/presupuesto_provider.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/vista_del_presupuesto.dart';
+import 'package:maat_presupuesto/features/presupuesto/presentacion/acciones_de_la_linea.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/agregar_linea.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/ajustes_del_ejercicio.dart';
 import 'package:maat_presupuesto/features/presupuesto/presentacion/boton_de_ajuste.dart';
@@ -227,7 +228,18 @@ class _Cuerpo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LineasDelPresupuesto(lineas: vista.lineas, areas: presupuesto.areas),
+          LineasDelPresupuesto(
+            lineas: vista.lineas,
+            areas: presupuesto.areas,
+            // En el borrador, la línea se mueve y se borra (D59).
+            accionesDe: vista.estado == 'BORRADOR'
+                ? (linea) => AccionesDeLaLinea(
+                    linea,
+                    ejercicio: (empresaId: empresa.id, anio: vista.anio),
+                    empresa: empresa,
+                  )
+                : null,
+          ),
           if (veLosAjustes)
             AjustesDelEjercicio(
               ejercicio: (empresaId: empresa.id, anio: vista.anio),
