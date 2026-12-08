@@ -10,13 +10,10 @@ import 'package:maat_presupuesto/core/widgets/piezas_del_dialogo.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/definicion_de_rol.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/permiso.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/explicacion_de_permisos.dart';
 
 const _estiloTitulo = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
 const _notaDelCodigo = 'El código no cambia después de crear el rol.';
-
-/// El mismo texto que la fila de la pantalla Roles: no es un permiso, pero
-/// también dice qué ve quien tiene el rol (D131).
-const _porAreas = 'Ve solo las áreas de su acceso';
 
 /// Lo que manda el diálogo de un rol nuevo: su código y lo que lo define.
 typedef CrearRol =
@@ -130,7 +127,8 @@ class _EstadoDelDialogo extends State<_Dialogo> with EnvioDelDialogo {
       ),
     ),
     _Casilla(
-      _porAreas,
+      porAreas,
+      explicacion: explicacionDePorAreas,
       marcada: _esPorAreas,
       alMarcar: (marcada) => setState(() => _esPorAreas = marcada),
     ),
@@ -178,6 +176,7 @@ class _Permisos extends StatelessWidget {
       for (final permiso in permisos)
         _Casilla(
           permiso.nombre,
+          explicacion: explicacionDelPermiso[permiso.codigo],
           marcada: marcados.contains(permiso.codigo),
           alMarcar: (marcada) => alMarcar(permiso.codigo, marcado: marcada),
         ),
@@ -186,9 +185,17 @@ class _Permisos extends StatelessWidget {
 }
 
 class _Casilla extends StatelessWidget {
-  const _Casilla(this.texto, {required this.marcada, required this.alMarcar});
+  const _Casilla(
+    this.texto, {
+    required this.explicacion,
+    required this.marcada,
+    required this.alMarcar,
+  });
 
   final String texto;
+
+  /// Qué deja hacer; null si el permiso no está en la tabla.
+  final String? explicacion;
   final bool marcada;
   final ValueChanged<bool> alMarcar;
 
@@ -196,6 +203,13 @@ class _Casilla extends StatelessWidget {
   Widget build(BuildContext context) => CheckboxListTile(
     value: marcada,
     title: Text(texto, style: TipografiaMaat.celda),
+    subtitle: switch (explicacion) {
+      final explicacion? => Text(
+        explicacion,
+        style: TipografiaMaat.nota.copyWith(color: context.tokens.tenue),
+      ),
+      null => null,
+    },
     dense: true,
     contentPadding: EdgeInsets.zero,
     controlAffinity: ListTileControlAffinity.leading,

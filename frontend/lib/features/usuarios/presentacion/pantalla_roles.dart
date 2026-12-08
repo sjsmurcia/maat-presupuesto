@@ -13,6 +13,7 @@ import 'package:maat_presupuesto/features/usuarios/aplicacion/roles_de_la_empres
 import 'package:maat_presupuesto/features/usuarios/datos/permiso.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/rol.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/acciones_de_roles.dart';
+import 'package:maat_presupuesto/features/usuarios/presentacion/explicacion_de_permisos.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _permiso = 'usuarios.editar';
@@ -35,8 +36,13 @@ const _sinPermiso = MarcoDeEstado(
   ),
 );
 
-/// Un renglón de la matriz: qué dice y si cada rol lo lleva.
-typedef _Renglon = ({String nombre, String? codigo, bool Function(Rol) lleva});
+/// Un renglón de la matriz: qué dice, qué deja hacer y si cada rol lo lleva.
+typedef _Renglon = ({
+  String nombre,
+  String? codigo,
+  String? explicacion,
+  bool Function(Rol) lleva,
+});
 
 /// Los permisos en el orden de la API y, al final, si el rol es por áreas:
 /// no es un permiso, pero también dice qué ve quien lo tiene (D131).
@@ -45,11 +51,13 @@ List<_Renglon> _renglones(List<Permiso> permisos) => [
     (
       nombre: permiso.nombre,
       codigo: permiso.codigo,
+      explicacion: explicacionDelPermiso[permiso.codigo],
       lleva: (rol) => rol.permisos.contains(permiso.codigo),
     ),
   (
-    nombre: 'Ve solo las áreas de su acceso',
+    nombre: porAreas,
     codigo: null,
+    explicacion: explicacionDePorAreas,
     lleva: (rol) => rol.porAreas,
   ),
 ];
@@ -183,7 +191,7 @@ class _Fila extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: MedidasMaat.filaLectura,
+    height: MedidasMaat.filaDosLineas,
     decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: context.tokens.bordeVar)),
     ),
@@ -230,9 +238,30 @@ class _TituloDelRol extends StatelessWidget {
   );
 }
 
-/// El nombre del permiso y, atenuado, su código.
+/// El nombre y el código del permiso y, debajo, qué deja hacer.
 class _QueDice extends StatelessWidget {
   const _QueDice(this.renglon);
+
+  final _Renglon renglon;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _NombreYCodigo(renglon),
+      if (renglon.explicacion case final explicacion?)
+        _Truncado(
+          explicacion,
+          estilo: TipografiaMaat.nota.copyWith(color: context.tokens.tenue),
+        ),
+    ],
+  );
+}
+
+/// El nombre del permiso y, atenuado, su código.
+class _NombreYCodigo extends StatelessWidget {
+  const _NombreYCodigo(this.renglon);
 
   final _Renglon renglon;
 
