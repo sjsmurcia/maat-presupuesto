@@ -42,7 +42,7 @@ def cliente_de_prueba(cliente: TestClient) -> TestClient:
     return TestClient(app_de_prueba)
 
 
-def test_listar_empresas_del_analista_trae_su_rol_y_los_diez_permisos(cliente: TestClient) -> None:
+def test_listar_empresas_del_analista_trae_su_rol_y_los_once_permisos(cliente: TestClient) -> None:
     # Act
     respuesta = cliente.get("/api/empresas", headers=encabezado_de(ANALISTA))
     # Assert
@@ -54,7 +54,8 @@ def test_listar_empresas_del_analista_trae_su_rol_y_los_diez_permisos(cliente: T
             "permisos": [
                 "catalogo.editar", "cierre.ejecutar", "presupuesto.ajustar",
                 "presupuesto.aprobar", "presupuesto.editar", "presupuesto.ver",
-                "real.cargar", "reglas.editar", "tablero.ver", "usuarios.editar",
+                "real.cargar", "reglas.editar", "reportes.ver", "tablero.ver",
+                "usuarios.editar",
             ],
             "areas": None,
             **SIN_EJERCICIOS,
@@ -67,7 +68,7 @@ def test_listar_empresas_del_responsable_trae_sus_areas_y_solo_ver(cliente: Test
     empresas = cliente.get("/api/empresas", headers=encabezado_de(RESPONSABLE)).json()
     # Assert
     assert [(e["id"], e["permisos"], e["areas"]) for e in empresas] == [
-        (str(EMPRESA_D), ["presupuesto.ver", "tablero.ver"], [str(AREA_D)])
+        (str(EMPRESA_D), ["presupuesto.ver", "reportes.ver", "tablero.ver"], [str(AREA_D)])
     ]
 
 
