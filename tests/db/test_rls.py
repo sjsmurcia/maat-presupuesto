@@ -5,6 +5,14 @@ from sqlalchemy.exc import DBAPIError
 
 from tests.db.base_de_pruebas import EMPRESA_A, EMPRESA_B, entrar_como_la_api
 
+TABLAS_CON_POLITICA_POR_EMPRESA = {
+    "empresas", "areas", "cuentas", "centros", "roles",
+    "ejercicios", "lineas", "montos", "periodos", "cargas", "movimientos_reales",
+    "bases", "bases_vigencias", "bases_valores",
+    "reglas", "reglas_fijos", "reglas_pedazos", "reglas_destinos",
+    "cierres", "cierres_foto", "ajustes", "ajustes_movimientos",
+}
+
 
 def _codigos_de_cuentas(conexion: Connection) -> list[str]:
     return list(conexion.scalars(text("SELECT codigo FROM cuentas ORDER BY codigo")))
@@ -49,3 +57,18 @@ def test_rls_insertar_una_cuenta_de_otra_empresa_lanza_error(conexion: Connectio
         conexion.execute(insertar, {"b": EMPRESA_B})
     # el código del error no depende del idioma del servidor, el mensaje sí
     assert isinstance(error.value.orig, InsufficientPrivilege)
+
+
+def test_rls_cada_politica_por_empresa_calcula_la_empresa_en_un_select(
+    conexion: Connection,
+) -> None:
+    # Arrange: dentro de un SELECT, Postgres calcula la empresa una vez por consulta;
+    # suelta, la calcula en cada fila que lee
+    consulta = text(
+        "SELECT tablename, qual LIKE '%SELECT%' AND with_check LIKE '%SELECT%'"
+        " FROM pg_policies WHERE policyname = 'por_empresa'"
+    )
+    # Act
+    envueltas = dict(conexion.execute(consulta).all())
+    # Assert
+    assert envueltas == {tabla: True for tabla in TABLAS_CON_POLITICA_POR_EMPRESA}
