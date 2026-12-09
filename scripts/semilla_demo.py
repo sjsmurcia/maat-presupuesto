@@ -4,7 +4,8 @@ Uso, desde la raíz del repo y con DATABASE_URL:  python -m scripts.semilla_demo
 El ejercicio entra por la API con su TestClient, que pide las dependencias de desarrollo.
 Fuera de desarrollo (MP_ENTORNO distinto de dev) exige MP_SEMILLA_PERMITIR igual al
 entorno, y la contraseña de los usuarios sale solo de MP_SEMILLA_PASSWORD. Se puede
-correr dos veces: lo que ya existe no se toca, tampoco la contraseña de un usuario.
+correr dos veces: lo que ya existe no se toca, tampoco la contraseña de un usuario. La única
+excepción es una demo sin administrador: ahí el analista pasa a serlo (decisión 135).
 """
 
 import os
@@ -74,6 +75,13 @@ SQL_CENTROS = (
     "INSERT INTO centros (empresa_id, codigo, nombre, codigo_superior, tipo, area_id)"
     " VALUES (:e, :c, :n, :s, :t, :area) ON CONFLICT DO NOTHING"
 )
+SQL_SUBIR_A_ADMINISTRADOR = (
+    "UPDATE accesos SET rol_id = r.id FROM roles r"
+    " WHERE r.codigo = 'administrador' AND r.empresa_id IS NULL"
+    " AND accesos.empresa_id = :e AND accesos.usuario_id = :u"
+    " AND NOT EXISTS (SELECT 1 FROM accesos a WHERE a.empresa_id = :e AND a.rol_id = r.id)"
+    " RETURNING accesos.id"
+)
 
 
 class SemillaAbortada(Exception):
@@ -110,14 +118,27 @@ def password_de_semilla(entorno: str, argv: Sequence[str], variables: Mapping[st
 
 
 def sembrar(conexion: Connection, password: str, hasher: PasswordHash | None = None) -> None:
-    """La empresa, su catálogo, los usuarios y el ejercicio; lo que ya existe no se toca."""
+    """La empresa, su catálogo, los usuarios y el ejercicio; lo que ya existe no se toca.
+
+    La excepción es una demo sin administrador, en la que el analista pasa a serlo (135).
+    """
     _sembrar_empresa(conexion)
     hasher = hasher or crear_hasher()
     ids: dict[str, uuid.UUID] = {}
     for email, rol, area in USUARIOS:
         ids[email] = _asegurar_usuario(conexion, hasher, email, password)
         _asegurar_acceso(conexion, ids[email], rol, area)
+    _asegurar_primer_administrador(conexion, ids[ANALISTA])
     sembrar_ejercicio(conexion, EMPRESA_DEMO, ids[ANALISTA])
+
+
+def _asegurar_primer_administrador(conexion: Connection, analista_id: uuid.UUID) -> None:
+    # Una base sembrada antes de la 135 tiene al analista como analista: sin administrador,
+    # nadie crea empresas ni da ese rol. Como administrador ve todas las áreas (52).
+    datos = {"e": EMPRESA_DEMO, "u": analista_id}
+    acceso_id = conexion.scalar(text(SQL_SUBIR_A_ADMINISTRADOR), datos)
+    if acceso_id is not None:
+        conexion.execute(text("DELETE FROM accesos_areas WHERE acceso_id = :a"), {"a": acceso_id})
 
 
 def _sembrar_empresa(conexion: Connection) -> None:
