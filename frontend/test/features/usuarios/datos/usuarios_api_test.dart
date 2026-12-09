@@ -165,6 +165,29 @@ void main() {
     );
   });
 
+  test('listarPermisos lee si un permiso es solo del sistema, y sin el dato '
+      'no lo es', () async {
+    // Arrange: el segundo, como lo mandaba la API antes de la D135
+    final api = UsuariosApi(
+      ClienteHttpFalso({
+        '$_empresa/permisos': [
+          {
+            'codigo': 'empresas.crear',
+            'nombre': 'Crear empresas',
+            'es_solo_del_sistema': true,
+          },
+          {'codigo': 'tablero.ver', 'nombre': 'Ver el tablero'},
+        ],
+      }),
+    );
+
+    // Act
+    final permisos = await api.listarPermisos('emp-1');
+
+    // Assert
+    expect([for (final p in permisos) p.esSoloDelSistema], [true, false]);
+  });
+
   test(
     'darDeAlta manda por POST el correo, la contraseña, el rol y las áreas',
     () async {

@@ -45,7 +45,7 @@ void main() {
     // Assert
     expect(
       (datos.usuarios.length, datos.roles.length, datos.areas.length),
-      (3, 2, 5),
+      (3, 3, 5),
     );
   });
 

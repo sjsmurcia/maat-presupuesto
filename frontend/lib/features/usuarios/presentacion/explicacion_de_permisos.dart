@@ -1,5 +1,5 @@
 /// Qué deja hacer cada permiso, por su código: lo que hoy pide la API en sus
-/// rutas (D30, D52, D83, D87 y D131). Un permiso sin su fila se ve sin
+/// rutas (D30, D52, D83, D87, D131 y D135). Un permiso sin su fila se ve sin
 /// explicación.
 const Map<String, String> explicacionDelPermiso = {
   'catalogo.editar':
@@ -8,6 +8,9 @@ const Map<String, String> explicacionDelPermiso = {
   'cierre.ejecutar':
       'Ve el cierre del mes y lo cierra: guarda su foto, que ya no cambia, '
       'y abre el siguiente.',
+  'empresas.crear':
+      'Crea empresas nuevas desde la pantalla de elegir empresa, y queda '
+      'como su administrador.',
   'presupuesto.ajustar':
       'Registra y anula ajustes al presupuesto aprobado; los aprueba otro '
       'usuario.',

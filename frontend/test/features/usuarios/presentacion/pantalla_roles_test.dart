@@ -10,6 +10,7 @@ import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_roles.d
 import '../../../core/montar_pantalla.dart';
 
 const _empresa = '/empresas/emp-demo';
+const _administrador = 'Administrador';
 const _analista = 'Analista de presupuesto';
 const _responsable = 'Responsable de área';
 const _porAreas = 'Ve solo las áreas de su acceso';
@@ -93,14 +94,26 @@ Future<void> _escribir(WidgetTester tester, String rotulo, String texto) async {
 }
 
 void main() {
-  testWidgets('con los ejemplos, el analista lleva los diez permisos', (
+  testWidgets('con los ejemplos, el administrador lleva los once permisos', (
     tester,
   ) async {
     // Arrange y Act
     await _montar(tester);
 
     // Assert
-    expect(_marcados(tester, _analista), _permisos);
+    expect(_marcados(tester, _administrador), _permisos);
+  });
+
+  testWidgets('con los ejemplos, el analista lleva todos menos crear '
+      'empresas', (tester) async {
+    // Arrange y Act
+    await _montar(tester);
+
+    // Assert: crear empresas es solo del Administrador (D135)
+    expect(
+      _marcados(tester, _analista),
+      _permisos.where((permiso) => permiso != 'Crear empresas'),
+    );
   });
 
   testWidgets('con los ejemplos, el responsable solo ve el presupuesto y el '
@@ -185,7 +198,7 @@ void main() {
     await _montar(tester);
 
     // Assert
-    expect(find.text('2 roles'), findsOneWidget);
+    expect(find.text('3 roles'), findsOneWidget);
   });
 
   testWidgets('las casillas solo se leen', (tester) async {
@@ -194,7 +207,7 @@ void main() {
 
     // Assert
     final casillas = tester.widgetList<Checkbox>(find.byType(Checkbox));
-    expect(casillas, hasLength(22));
+    expect(casillas, hasLength(36));
     expect(casillas.where((casilla) => casilla.onChanged != null), isEmpty);
   });
 

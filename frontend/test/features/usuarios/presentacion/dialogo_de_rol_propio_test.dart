@@ -139,12 +139,23 @@ void main() {
     expect(await creado, isTrue);
   });
 
+  testWidgets('el permiso que lleva solo un rol del sistema no se ofrece', (
+    tester,
+  ) async {
+    // Act
+    await _abrir(tester);
+
+    // Assert: empresas.crear es solo del Administrador (D135)
+    expect(_casilla('Crear empresas'), findsNothing);
+    expect(_casilla('Cerrar el mes'), findsOneWidget);
+  });
+
   testWidgets('cada casilla dice qué deja hacer su permiso', (tester) async {
     // Act
     await _abrir(tester);
 
     // Assert
-    for (final permiso in _permisos) {
+    for (final permiso in _permisos.where((p) => !p.esSoloDelSistema)) {
       expect(
         find.descendant(
           of: _casilla(permiso.nombre),
