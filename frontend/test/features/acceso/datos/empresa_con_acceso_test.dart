@@ -20,11 +20,8 @@ const _delResponsable = <String, Object?>{
 void main() {
   test('desdeJson con el ejemplo del falso arma la empresa demo del '
       'analista', () {
-    // Arrange
-    final json = (ejemplosAcceso['/empresas']! as List<Object?>).single;
-
     // Act
-    final fila = EmpresaConAcceso.desdeJson(json! as Map<String, Object?>);
+    final fila = EmpresaConAcceso.desdeJson(empresaDemoDeEjemplo);
 
     // Assert
     expect(fila.empresa.rol, 'Analista de presupuesto');

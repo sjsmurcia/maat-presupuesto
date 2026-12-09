@@ -49,6 +49,16 @@ class AccesoApi {
     );
   }
 
+  /// Crea una empresa con su nombre, y quien la crea queda como su
+  /// administrador (D135). Vuelve como una más de la lista.
+  Future<EmpresaConAcceso> crearEmpresa(String nombre) async {
+    final respuesta = await _cliente.enviar(
+      '/empresas',
+      cuerpo: {'nombre': nombre},
+    );
+    return EmpresaConAcceso.desdeJson(respuesta! as Map<String, Object?>);
+  }
+
   /// Las empresas a las que el usuario tiene acceso: la base no deja ver
   /// otras (D24).
   Future<List<EmpresaConAcceso>> listarEmpresas() async {
