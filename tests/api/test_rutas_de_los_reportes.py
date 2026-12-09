@@ -1,5 +1,5 @@
-"""La ejecución por área de los reportes: el total, la serie y las cuentas de un área con sus
-sub-áreas, de enero al mes elegido (decisiones 105 a 109, 113 y 136)."""
+"""La ejecución por área de los reportes: el total, la serie, las mayores variaciones y las
+cuentas de un área con sus sub-áreas, de enero al mes elegido (decisiones 105 a 109 y 136)."""
 
 import uuid
 from typing import Any
@@ -105,6 +105,37 @@ def test_reporte_trae_cada_cuenta_con_su_mes_y_su_acumulado(con_el_tablero: Test
             "acumulado": _celda("60.00", "0.00", "-60.00", "0.00", "SUBEJECUCION"),
         },
     ]
+
+
+def test_reporte_trae_las_mayores_variaciones_del_mes_y_no_las_del_acumulado(
+    con_el_tablero: TestClient,
+) -> None:
+    # Act
+    gastos = _de(_ver(con_el_tablero).json(), "GASTO")
+    # Assert: en marzo las dos se apartaron L 60.00 y desempata el código; en el acumulado,
+    # la 5210 (−60.00) iría antes que la 5204 (−5.00) (136)
+    assert gastos["mayores_variaciones"] == [
+        {
+            "cuenta": "5204", "nombre": "Servicios en la nube",
+            **_celda("240.00", "300.00", "60.00", "125.00", "SOBREGIRO"),
+        },
+        {
+            "cuenta": "5210", "nombre": "Viáticos",
+            **_celda("60.00", "0.00", "-60.00", "0.00", "SUBEJECUCION"),
+        },
+    ]
+
+
+def test_reporte_trae_las_mayores_variaciones_de_cada_naturaleza_por_separado(
+    con_el_tablero: TestClient,
+) -> None:
+    # Act
+    reporte = _ver(con_el_tablero, area=VENTAS).json()
+    # Assert: el ingreso no compite con el gasto (107)
+    assert [
+        [cuenta["cuenta"] for cuenta in bloque["mayores_variaciones"]]
+        for bloque in reporte["naturalezas"]
+    ] == [["4101"], ["5204"]]
 
 
 def test_reporte_de_un_area_con_ingresos_y_gastos_trae_un_bloque_por_naturaleza(
