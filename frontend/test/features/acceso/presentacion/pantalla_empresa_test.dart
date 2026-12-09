@@ -19,6 +19,44 @@ const _correo = 'analista@ejemplo.edu';
 
 const _vencida = ErrorDeApi(401, 'La sesión venció. Vuelve a entrar.');
 
+/// La empresa demo vista por su administrador, que puede crear otras (D135).
+/// No es `const`: un mapa constante no puede repetir las claves del spread.
+final Map<String, Object?> _delAdministrador = {
+  ...empresaDemoDeEjemplo,
+  'rol': {'codigo': 'administrador', 'nombre': 'Administrador'},
+  'permisos': ['empresas.crear', 'tablero.ver'],
+};
+
+/// Un falso con la lista que crece al crear una empresa, como la API; o que
+/// rechaza la empresa nueva con [rechazo].
+ClienteHttpFalso _falsoQueCrea({ErrorDeApi? rechazo}) {
+  final empresas = <Object?>[_delAdministrador];
+  return ClienteHttpFalso({
+    '/empresas': (Object? cuerpo) {
+      if (cuerpo == null) return [...empresas];
+      if (rechazo != null) return rechazo;
+      final nombre = (cuerpo as Map<String, Object?>)['nombre'];
+      final nueva = {..._delAdministrador, 'id': 'emp-nueva', 'nombre': nombre};
+      empresas.add(nueva);
+      return nueva;
+    },
+  });
+}
+
+/// Abre «Nueva empresa», escribe el nombre y toca el verbo del diálogo.
+Future<void> _crearEmpresa(WidgetTester tester, String nombre) async {
+  await tester.tap(find.text('Nueva empresa'));
+  await tester.pumpAndSettle();
+  final campo = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.byType(TextField),
+  );
+  await tester.enterText(campo, nombre);
+  await tester.pump();
+  await tester.tap(find.text('Crear la empresa'));
+  await tester.pumpAndSettle();
+}
+
 /// Cuenta los pedidos: Riverpod reintenta solo lo que falla, salvo que el
 /// provider diga otra cosa.
 class _FalsoQueCuenta extends ClienteHttpFalso {
@@ -90,8 +128,8 @@ void main() {
     tester,
   ) async {
     // Arrange
-    final demo = (ejemplosAcceso['/empresas']! as List<Object?>).single;
-    final otra = {...demo! as Map<String, Object?>, 'id': 'emp-otra'};
+    const demo = empresaDemoDeEjemplo;
+    final otra = {...demo, 'id': 'emp-otra'};
 
     // Act
     await _abrirEmpresa(
@@ -155,7 +193,7 @@ void main() {
     // Arrange: el falso lee el mapa en cada llamada.
     final respuestas = <String, Object?>{'/empresas': _vencida};
     await _abrirEmpresa(tester, ClienteHttpFalso(respuestas));
-    respuestas['/empresas'] = ejemplosAcceso['/empresas'];
+    respuestas['/empresas'] = [empresaDemoDeEjemplo];
 
     // Act
     await tester.tap(find.text('Reintentar'));
@@ -182,11 +220,8 @@ void main() {
     tester,
   ) async {
     // Arrange
-    final demo = (ejemplosAcceso['/empresas']! as List<Object?>).single;
-    final otra = {
-      ...demo! as Map<String, Object?>,
-      'nombre': 'Instituto Ejemplo',
-    };
+    const demo = empresaDemoDeEjemplo;
+    final otra = {...demo, 'nombre': 'Instituto Ejemplo'};
     await _abrirEmpresa(
       tester,
       ClienteHttpFalso({
@@ -219,5 +254,60 @@ void main() {
     expect((enviado.metodo, enviado.ruta), ('POST', '/auth/logout'));
     expect(contenedor.read(sesionProvider), isNull);
     expect(find.text('login'), findsOneWidget);
+  });
+
+  testWidgets('sin empresas.crear en ninguna empresa no se ve «Nueva '
+      'empresa»', (tester) async {
+    // Arrange y Act: el analista de la demo no es administrador
+    await _abrirEmpresa(tester, ClienteHttpFalso(ejemplosAcceso));
+
+    // Assert
+    expect(find.text('Nueva empresa'), findsNothing);
+  });
+
+  testWidgets('con empresas.crear en alguna empresa se ve «Nueva empresa»', (
+    tester,
+  ) async {
+    // Arrange y Act
+    await _abrirEmpresa(tester, _falsoQueCrea());
+
+    // Assert
+    expect(find.text('Nueva empresa'), findsOneWidget);
+  });
+
+  testWidgets('crear una empresa manda su nombre sin espacios y vuelve a '
+      'pedir la lista, que ya la trae', (tester) async {
+    // Arrange
+    final cliente = _falsoQueCrea();
+    await _abrirEmpresa(tester, cliente);
+
+    // Act
+    await _crearEmpresa(tester, '  Empresa Nueva ');
+
+    // Assert
+    final enviado = cliente.enviados.single;
+    expect((enviado.metodo, enviado.ruta), ('POST', '/empresas'));
+    expect(enviado.cuerpo, {'nombre': 'Empresa Nueva'});
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('2 empresas con acceso para $_correo'), findsOneWidget);
+    expect(find.text('Empresa Nueva'), findsOneWidget);
+  });
+
+  testWidgets('si la API rechaza la empresa, su mensaje se lee en el '
+      'diálogo, que sigue abierto', (tester) async {
+    // Arrange
+    const rechazo = ErrorDeApi(
+      403,
+      'Te falta el permiso empresas.crear: solo un administrador crea '
+      'empresas',
+    );
+    await _abrirEmpresa(tester, _falsoQueCrea(rechazo: rechazo));
+
+    // Act
+    await _crearEmpresa(tester, 'Empresa Nueva');
+
+    // Assert
+    expect(find.text(rechazo.mensaje), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
   });
 }

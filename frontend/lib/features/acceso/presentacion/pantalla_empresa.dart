@@ -12,6 +12,7 @@ import 'package:maat_presupuesto/core/widgets/maat_estado.dart';
 import 'package:maat_presupuesto/features/acceso/aplicacion/cerrar_sesion.dart';
 import 'package:maat_presupuesto/features/acceso/aplicacion/empresas_provider.dart';
 import 'package:maat_presupuesto/features/acceso/datos/empresa_con_acceso.dart';
+import 'package:maat_presupuesto/features/acceso/presentacion/boton_de_nueva_empresa.dart';
 import 'package:maat_presupuesto/features/acceso/presentacion/ejercicio_en_palabras.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -29,6 +30,7 @@ const _esquinas = BorderRadius.all(Radius.circular(MedidasMaat.radio));
 const _estiloNombre = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
 const _estiloIniciales = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
 const _estiloDetalle = TextStyle(fontSize: 12);
+const _creaEmpresas = 'empresas.crear';
 const _sinRespuesta =
     'El servidor no respondió. Vuelve a intentarlo en un momento.';
 
@@ -120,9 +122,11 @@ class _EstadoLista extends ConsumerState<_Lista> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '$cantidad con acceso para $correo',
-          style: _estiloDetalle.copyWith(color: context.tokens.tenue),
+        _Cabecera(
+          texto: '$cantidad con acceso para $correo',
+          puedeCrear: empresas.any(
+            (fila) => fila.empresa.permisos.contains(_creaEmpresas),
+          ),
         ),
         _Busqueda(
           alCambiar: (texto) => setState(() => _busqueda = texto.toLowerCase()),
@@ -133,6 +137,29 @@ class _EstadoLista extends ConsumerState<_Lista> {
       ],
     );
   }
+}
+
+/// Cuántas empresas tiene y, si alguno de sus accesos crea empresas,
+/// «Nueva empresa» (D135).
+class _Cabecera extends StatelessWidget {
+  const _Cabecera({required this.texto, required this.puedeCrear});
+
+  final String texto;
+  final bool puedeCrear;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: _separacion,
+    children: [
+      Expanded(
+        child: Text(
+          texto,
+          style: _estiloDetalle.copyWith(color: context.tokens.tenue),
+        ),
+      ),
+      if (puedeCrear) const BotonDeNuevaEmpresa(),
+    ],
+  );
 }
 
 class _Busqueda extends StatelessWidget {
