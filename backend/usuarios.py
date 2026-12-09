@@ -23,8 +23,11 @@ CREA_EMPRESAS = "empresas.crear"  # solo lo lleva el rol Administrador (decisió
 UsuariosEditar = Annotated[Session, Depends(requiere_permiso(ADMINISTRA))]
 Hasher = Annotated[PasswordHash, Depends(hasher_de_la_api)]
 INICIAL_CORTA = f"La contraseña inicial necesita {LARGO_MINIMO_DE_LA_PASSWORD} caracteres o más."
-# El rol que crea empresas solo lo da quien también las crea en esta empresa (135).
+# El rol que crea empresas lo da, lo quita o lo inactiva solo quien también las crea (135).
 SOLO_UN_ADMINISTRADOR = "Solo un administrador da el rol {}"
+SOLO_UN_ADMINISTRADOR_LO_CAMBIA = (
+    "Solo un administrador le cambia el rol o inactiva a quien tiene el rol {}"
+)
 ULTIMO_QUE_ADMINISTRA = (
     "Es el último que administra los usuarios de esta empresa: dale el permiso a otro antes"
 )
@@ -143,6 +146,7 @@ def cambiar_rol_y_areas(
     """Cambia el acceso a la empresa; el usuario y su contraseña no se tocan."""
     acceso = _acceso_de(sesion, empresa_id, usuario_id)
     rol = validar_rol_y_areas(sesion, empresa_id, datos)
+    exigir_quien_cambia_al_que_lo_tiene(sesion, empresa_id, usuario_actual, acceso)
     exigir_quien_da_el_rol(sesion, empresa_id, usuario_actual, rol)
     otros = Acceso.id != acceso.id
     rol_nuevo_administra = rol_tiene(sesion, rol.id, ADMINISTRA)
@@ -157,11 +161,13 @@ def cambiar_rol_y_areas(
 
 @rutas_de_usuarios.post("/{usuario_id}/inactivar")
 def inactivar(
-    empresa_id: uuid.UUID, usuario_id: uuid.UUID, sesion: UsuariosEditar
+    empresa_id: uuid.UUID, usuario_id: uuid.UUID, sesion: UsuariosEditar,
+    usuario_actual: UsuarioActual,
 ) -> dict[str, Any]:
     """Ya no entra a esta empresa. Su rol y sus áreas se quedan en el acceso, y su cuenta
     también, porque puede entrar a otras."""
     acceso = _acceso_de(sesion, empresa_id, usuario_id)
+    exigir_quien_cambia_al_que_lo_tiene(sesion, empresa_id, usuario_actual, acceso)
     if not queda_quien_administre(sesion, empresa_id, Acceso.id != acceso.id):
         raise ErrorDeLaApi(409, ULTIMO_QUE_ADMINISTRA)
     acceso.activo = False
@@ -171,11 +177,13 @@ def inactivar(
 
 @rutas_de_usuarios.post("/{usuario_id}/reactivar")
 def reactivar(
-    empresa_id: uuid.UUID, usuario_id: uuid.UUID, sesion: UsuariosEditar
+    empresa_id: uuid.UUID, usuario_id: uuid.UUID, sesion: UsuariosEditar,
+    usuario_actual: UsuarioActual,
 ) -> dict[str, Any]:
     """Vuelve a entrar a esta empresa con el rol y las áreas que tenía, que se quedaron en el
-    acceso (complemento de la 131, Jira MP-1)."""
+    acceso (complemento de la 131, Jira MP-1). Volver con su rol es darle ese rol otra vez."""
     acceso = _acceso_de(sesion, empresa_id, usuario_id)
+    exigir_quien_da_el_rol(sesion, empresa_id, usuario_actual, sesion.get_one(Rol, acceso.rol_id))
     acceso.activo = True
     sesion.flush()
     return _acceso_a_json(sesion, acceso)
@@ -218,10 +226,24 @@ def exigir_quien_da_el_rol(
 ) -> None:
     """El rol que crea empresas lo da solo quien las crea con su acceso a esta empresa: los
     roles viven en cada empresa (decisiones 30 y 135)."""
+    _exigir_administrador(sesion, empresa_id, usuario_id, rol, SOLO_UN_ADMINISTRADOR)
+
+
+def exigir_quien_cambia_al_que_lo_tiene(
+    sesion: Session, empresa_id: uuid.UUID, usuario_id: uuid.UUID, acceso: Acceso
+) -> None:
+    """Y a quien lo tiene, solo otro administrador le cambia el rol o lo inactiva (135)."""
+    rol = sesion.get_one(Rol, acceso.rol_id)
+    _exigir_administrador(sesion, empresa_id, usuario_id, rol, SOLO_UN_ADMINISTRADOR_LO_CAMBIA)
+
+
+def _exigir_administrador(
+    sesion: Session, empresa_id: uuid.UUID, usuario_id: uuid.UUID, rol: Rol, mensaje: str
+) -> None:
     if not rol_tiene(sesion, rol.id, CREA_EMPRESAS):
         return
     if not tiene_permiso(sesion, usuario_id, empresa_id, (CREA_EMPRESAS,)):
-        raise ErrorDeLaApi(403, SOLO_UN_ADMINISTRADOR.format(rol.nombre))
+        raise ErrorDeLaApi(403, mensaje.format(rol.nombre))
 
 
 def queda_quien_administre(

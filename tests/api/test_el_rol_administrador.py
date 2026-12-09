@@ -1,4 +1,4 @@
-"""El rol Administrador crea empresas, y dos reglas lo protegen (decisión 135)."""
+"""El rol Administrador crea empresas, y las reglas de la decisión 135 lo protegen."""
 
 import uuid
 from typing import Any
@@ -16,6 +16,7 @@ from tests.api.datos_de_prueba import (
     ROL_DE_C,
     SEGUNDO_ANALISTA,
     crear_rol_propio,
+    ejecutar_sql,
     encabezado_de,
     hacer_administrador,
 )
@@ -25,6 +26,9 @@ SOLO_DEL_SISTEMA = (
     "El permiso empresas.crear es solo del rol Administrador: un rol propio no lo lleva"
 )
 SOLO_UN_ADMINISTRADOR = "Solo un administrador da el rol Administrador"
+SOLO_UN_ADMINISTRADOR_LO_CAMBIA = (
+    "Solo un administrador le cambia el rol o inactiva a quien tiene el rol Administrador"
+)
 
 
 def _get(cliente: TestClient, ruta: str) -> Any:
@@ -143,3 +147,73 @@ def test_dar_el_rol_administrador_siendo_administrador_lo_da(
     respuesta = dar_el_rol(cliente)
     # Assert
     assert (respuesta.status_code, respuesta.json()["rol"]["codigo"]) == (esperado, "administrador")
+
+
+def _inactivar(cliente: TestClient, usuario: uuid.UUID) -> Response:
+    ruta = f"{RUTA_C}/usuarios/{usuario}/inactivar"
+    return cliente.post(ruta, headers=encabezado_de(ANALISTA))
+
+
+def _bajar_a_analista(cliente: TestClient, usuario: uuid.UUID) -> Response:
+    analista = next(rol["id"] for rol in _get(cliente, "roles") if rol["codigo"] == "analista")
+    cuerpo = {"rol_id": analista, "areas": []}
+    return cliente.patch(
+        f"{RUTA_C}/usuarios/{usuario}", json=cuerpo, headers=encabezado_de(ANALISTA)
+    )
+
+
+def _usuario(cliente: TestClient, usuario: uuid.UUID) -> tuple[str, bool]:
+    fila = next(u for u in _get(cliente, "usuarios") if u["id"] == str(usuario))
+    return fila["rol"]["codigo"], fila["activo"]
+
+
+@pytest.mark.parametrize(
+    "cambiar", [_inactivar, _bajar_a_analista], ids=["inactivar", "quitarle el rol"]
+)
+def test_cambiar_a_un_administrador_sin_serlo_devuelve_403_y_no_lo_cambia(
+    cliente: TestClient, motor: Engine, cambiar: Any
+) -> None:
+    # Arrange: el segundo analista es el administrador de C; el analista de C no lo es
+    hacer_administrador(motor, SEGUNDO_ANALISTA, EMPRESA_C)
+    # Act
+    respuesta = cambiar(cliente, SEGUNDO_ANALISTA)
+    # Assert
+    esperado = (403, {"mensaje": SOLO_UN_ADMINISTRADOR_LO_CAMBIA})
+    assert (respuesta.status_code, respuesta.json()) == esperado
+    assert _usuario(cliente, SEGUNDO_ANALISTA) == ("administrador", True)
+
+
+def test_reactivar_a_un_administrador_sin_serlo_devuelve_403_y_lo_deja_inactivo(
+    cliente: TestClient, motor: Engine
+) -> None:
+    # Arrange: volver a entrar con el rol que tenía es darle el rol otra vez
+    hacer_administrador(motor, SEGUNDO_ANALISTA, EMPRESA_C)
+    ejecutar_sql(
+        motor, "UPDATE accesos SET activo = false WHERE usuario_id = :u AND empresa_id = :e",
+        u=SEGUNDO_ANALISTA, e=EMPRESA_C,
+    )
+    # Act
+    respuesta = cliente.post(
+        f"{RUTA_C}/usuarios/{SEGUNDO_ANALISTA}/reactivar", headers=encabezado_de(ANALISTA)
+    )
+    # Assert
+    assert (respuesta.status_code, respuesta.json()) == (403, {"mensaje": SOLO_UN_ADMINISTRADOR})
+    assert _usuario(cliente, SEGUNDO_ANALISTA) == ("administrador", False)
+
+
+@pytest.mark.parametrize(
+    ("cambiar", "esperado"),
+    [(_inactivar, ("administrador", False)), (_bajar_a_analista, ("analista", True))],
+    ids=["inactivar", "quitarle el rol"],
+)
+def test_cambiar_a_un_administrador_siendo_administrador_lo_cambia(
+    cliente: TestClient, motor: Engine, cambiar: Any, esperado: tuple[str, bool]
+) -> None:
+    # Arrange
+    hacer_administrador(motor, SEGUNDO_ANALISTA, EMPRESA_C)
+    hacer_administrador(motor, ANALISTA, EMPRESA_C)
+    # Act
+    respuesta = cambiar(cliente, SEGUNDO_ANALISTA)
+    # Assert
+    assert respuesta.status_code == 200
+    assert _usuario(cliente, SEGUNDO_ANALISTA) == esperado
