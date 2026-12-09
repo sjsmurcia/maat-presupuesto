@@ -44,6 +44,15 @@ def test_usuarios_el_analista_tiene_los_diez_permisos(conexion: Connection) -> N
     ]
 
 
+def test_usuarios_el_administrador_tiene_los_del_analista_y_crear_empresas(
+    conexion: Connection,
+) -> None:
+    # Act
+    permisos = _permisos_del_rol(conexion, "administrador")
+    # Assert: el único que crea empresas (decisión 135)
+    assert permisos == sorted([*_permisos_del_rol(conexion, "analista"), "empresas.crear"])
+
+
 def test_usuarios_el_responsable_solo_ve_presupuesto_y_tablero(conexion: Connection) -> None:
     # Act
     permisos = _permisos_del_rol(conexion, "responsable")
@@ -56,7 +65,7 @@ def test_usuarios_solo_el_responsable_es_por_areas(conexion: Connection) -> None
     consulta = text("SELECT codigo, por_areas FROM roles ORDER BY codigo")
     roles = [tuple(fila) for fila in conexion.execute(consulta)]
     # Assert
-    assert roles == [("analista", False), ("responsable", True)]
+    assert roles == [("administrador", False), ("analista", False), ("responsable", True)]
 
 
 def test_usuarios_area_de_otra_empresa_en_un_acceso_lanza_error(conexion: Connection) -> None:
@@ -109,7 +118,7 @@ def test_roles_con_la_empresa_a_en_la_sesion_ve_los_del_sistema_y_los_de_a(
     # Act
     codigos = _codigos_de_roles(conexion)
     # Assert
-    assert codigos == ["analista", "auditor_a", "responsable"]
+    assert codigos == ["administrador", "analista", "auditor_a", "responsable"]
 
 
 def test_roles_sin_empresa_en_la_sesion_solo_ve_los_del_sistema(conexion: Connection) -> None:
@@ -119,7 +128,7 @@ def test_roles_sin_empresa_en_la_sesion_solo_ve_los_del_sistema(conexion: Connec
     # Act
     codigos = _codigos_de_roles(conexion)
     # Assert
-    assert codigos == ["analista", "responsable"]
+    assert codigos == ["administrador", "analista", "responsable"]
 
 
 @pytest.mark.parametrize("empresa", [EMPRESA_B, None], ids=["de otra empresa", "del sistema"])
@@ -150,10 +159,12 @@ def test_roles_el_mismo_codigo_en_dos_empresas_queda_en_las_dos(conexion: Connec
     # Act
     _crear_rol(conexion, "auditor", EMPRESA_B)
     # Assert
-    assert _codigos_de_roles(conexion) == ["analista", "auditor", "auditor", "responsable"]
+    assert _codigos_de_roles(conexion) == [
+        "administrador", "analista", "auditor", "auditor", "responsable"
+    ]
 
 
-@pytest.mark.parametrize("codigo", ["analista", "responsable"])
+@pytest.mark.parametrize("codigo", ["analista", "responsable", "administrador"])
 def test_roles_uno_propio_con_el_codigo_de_uno_del_sistema_lanza_error(
     conexion: Connection, codigo: str
 ) -> None:
@@ -183,4 +194,4 @@ def test_roles_con_el_usuario_en_la_sesion_ve_los_de_sus_accesos(conexion: Conne
     # Act
     codigos = _codigos_de_roles(conexion)
     # Assert: los del sistema y el de su acceso, no el de B
-    assert codigos == ["analista", "auditor_a", "responsable"]
+    assert codigos == ["administrador", "analista", "auditor_a", "responsable"]
