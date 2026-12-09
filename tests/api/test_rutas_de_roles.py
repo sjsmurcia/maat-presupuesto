@@ -24,9 +24,10 @@ from tests.api.datos_de_prueba import (
 RUTA_C = f"/api/empresas/{EMPRESA_C}/roles"
 DEL_ANALISTA = [
     "catalogo.editar", "cierre.ejecutar", "presupuesto.ajustar", "presupuesto.aprobar",
-    "presupuesto.editar", "presupuesto.ver", "real.cargar", "reglas.editar", "tablero.ver",
-    "usuarios.editar",
+    "presupuesto.editar", "presupuesto.ver", "real.cargar", "reglas.editar", "reportes.ver",
+    "tablero.ver", "usuarios.editar",
 ]
+DEL_RESPONSABLE = ["presupuesto.ver", "reportes.ver", "tablero.ver"]
 DEL_ADMINISTRADOR = sorted([*DEL_ANALISTA, "empresas.crear"])  # decisión 135
 
 
@@ -50,7 +51,7 @@ def test_listar_roles_trae_los_tres_del_sistema_con_sus_permisos(cliente: TestCl
     ] == [
         ("administrador", "Administrador", True, False, DEL_ADMINISTRADOR),
         ("analista", "Analista de presupuesto", True, False, DEL_ANALISTA),
-        ("responsable", "Responsable de área", True, True, ["presupuesto.ver", "tablero.ver"]),
+        ("responsable", "Responsable de área", True, True, DEL_RESPONSABLE),
     ]
 
 
@@ -74,7 +75,7 @@ def test_listar_roles_trae_los_del_sistema_y_los_propios_de_la_empresa(
         ("Administrador", True, DEL_ADMINISTRADOR),
         ("Analista de presupuesto", True, DEL_ANALISTA),
         ("Auditor de C", False, ["tablero.ver"]),
-        ("Responsable de área", True, ["presupuesto.ver", "tablero.ver"]),
+        ("Responsable de área", True, DEL_RESPONSABLE),
     ]
 
 
@@ -102,7 +103,7 @@ def test_listar_roles_sin_usuarios_editar_devuelve_403(cliente: TestClient) -> N
     assert respuesta.json() == {"mensaje": "Te falta el permiso usuarios.editar en esta empresa"}
 
 
-def test_listar_permisos_trae_los_once_por_codigo_con_su_nombre(cliente: TestClient) -> None:
+def test_listar_permisos_trae_los_doce_por_codigo_con_su_nombre(cliente: TestClient) -> None:
     # Act
     permisos = cliente.get(
         f"/api/empresas/{EMPRESA_C}/permisos", headers=encabezado_de(ANALISTA)
@@ -304,7 +305,7 @@ def test_editar_rol_guarda_los_permisos_que_entran_y_borra_los_que_salen(
         ("administrador", DEL_ADMINISTRADOR),
         ("analista", DEL_ANALISTA),
         ("auditor_de_c", ["cierre.ejecutar", "tablero.ver"]),
-        ("responsable", ["presupuesto.ver", "tablero.ver"]),
+        ("responsable", DEL_RESPONSABLE),
     ]
 
 

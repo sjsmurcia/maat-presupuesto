@@ -33,14 +33,14 @@ def _dar_acceso(conexion: Connection, empresa_id: uuid.UUID) -> uuid.UUID:
     )
 
 
-def test_usuarios_el_analista_tiene_los_diez_permisos(conexion: Connection) -> None:
+def test_usuarios_el_analista_tiene_los_once_permisos(conexion: Connection) -> None:
     # Act
     permisos = _permisos_del_rol(conexion, "analista")
     # Assert
     assert permisos == [
         "catalogo.editar", "cierre.ejecutar", "presupuesto.ajustar", "presupuesto.aprobar",
-        "presupuesto.editar", "presupuesto.ver", "real.cargar", "reglas.editar", "tablero.ver",
-        "usuarios.editar",
+        "presupuesto.editar", "presupuesto.ver", "real.cargar", "reglas.editar", "reportes.ver",
+        "tablero.ver", "usuarios.editar",
     ]
 
 
@@ -53,11 +53,13 @@ def test_usuarios_el_administrador_tiene_los_del_analista_y_crear_empresas(
     assert permisos == sorted([*_permisos_del_rol(conexion, "analista"), "empresas.crear"])
 
 
-def test_usuarios_el_responsable_solo_ve_presupuesto_y_tablero(conexion: Connection) -> None:
+def test_usuarios_el_responsable_solo_ve_presupuesto_tablero_y_reportes(
+    conexion: Connection,
+) -> None:
     # Act
     permisos = _permisos_del_rol(conexion, "responsable")
     # Assert
-    assert permisos == ["presupuesto.ver", "tablero.ver"]
+    assert permisos == ["presupuesto.ver", "reportes.ver", "tablero.ver"]
 
 
 def test_usuarios_solo_el_responsable_es_por_areas(conexion: Connection) -> None:
