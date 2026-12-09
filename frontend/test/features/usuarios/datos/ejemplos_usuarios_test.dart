@@ -68,7 +68,7 @@ void main() {
   });
 
   test(
-    'los permisos de ejemplo son los que lleva el analista de la demo',
+    'los permisos de ejemplo son los que lleva el administrador de la demo',
     () async {
       // Arrange
       final api = UsuariosApi(ClienteHttpFalso(ejemplosUsuarios));
@@ -78,10 +78,12 @@ void main() {
       final roles = await api.listarRoles(idEmpresaDemo);
 
       // Assert
-      final analista = roles.firstWhere((rol) => rol.codigo == 'analista');
+      final administrador = roles.firstWhere(
+        (rol) => rol.codigo == 'administrador',
+      );
       expect({
         for (final permiso in permisos) permiso.codigo,
-      }, analista.permisos);
+      }, administrador.permisos);
     },
   );
 }

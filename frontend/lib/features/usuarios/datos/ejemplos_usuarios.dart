@@ -1,6 +1,11 @@
 import 'package:maat_presupuesto/core/http/empresa_demo.dart';
 
 const _empresa = '/empresas/$idEmpresaDemo';
+const _administrador = {
+  'id': 'rol-administrador',
+  'codigo': 'administrador',
+  'nombre': 'Administrador',
+};
 const _analista = {
   'id': 'rol-analista',
   'codigo': 'analista',
@@ -53,8 +58,8 @@ Object _listarODarDeAlta(Object? cuerpo) => switch (cuerpo) {
 
 /// Las respuestas de ejemplo de esta funcionalidad para `MP_CLIENTE=falso`:
 /// los usuarios de la semilla de la demo (`scripts/semilla_demo.py`), los
-/// dos roles del sistema con sus permisos y los nombres de los permisos de
-/// las migraciones (D52 y D131). Cambiar el rol, dar de alta, inactivar
+/// tres roles del sistema con sus permisos y los nombres de los permisos de
+/// las migraciones (D52, D131 y D135). Cambiar el rol, dar de alta, inactivar
 /// y reactivar siempre funcionan, pero la lista de ejemplo no cambia.
 const ejemplosUsuarios = <String, Object?>{
   '$_empresa/usuarios/usr-analista': null,
@@ -71,6 +76,11 @@ const ejemplosUsuarios = <String, Object?>{
     {'codigo': 'catalogo.editar', 'nombre': 'Editar los catálogos'},
     {'codigo': 'cierre.ejecutar', 'nombre': 'Cerrar el mes'},
     {
+      'codigo': 'empresas.crear',
+      'nombre': 'Crear empresas',
+      'es_solo_del_sistema': true,
+    },
+    {
       'codigo': 'presupuesto.ajustar',
       'nombre': 'Ajustar el presupuesto aprobado',
     },
@@ -86,6 +96,24 @@ const ejemplosUsuarios = <String, Object?>{
     },
   ],
   '$_empresa/roles': [
+    {
+      ..._administrador,
+      'es_sistema': true,
+      'por_areas': false,
+      'permisos': [
+        'catalogo.editar',
+        'cierre.ejecutar',
+        'empresas.crear',
+        'presupuesto.ajustar',
+        'presupuesto.aprobar',
+        'presupuesto.editar',
+        'presupuesto.ver',
+        'real.cargar',
+        'reglas.editar',
+        'tablero.ver',
+        'usuarios.editar',
+      ],
+    },
     {
       ..._analista,
       'es_sistema': true,

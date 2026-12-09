@@ -173,7 +173,7 @@ class _Permisos extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final permiso in permisos)
+      for (final permiso in permisos.where((p) => !p.esSoloDelSistema))
         _Casilla(
           permiso.nombre,
           explicacion: explicacionDelPermiso[permiso.codigo],

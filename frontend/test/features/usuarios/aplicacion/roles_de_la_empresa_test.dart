@@ -25,7 +25,7 @@ Future<RolesDeLaEmpresa> _leer(Map<String, Object?> respuestas) async {
 }
 
 void main() {
-  test('con los ejemplos trae los dos roles y los diez permisos', () async {
+  test('con los ejemplos trae los tres roles y los once permisos', () async {
     // Act
     final datos = await _leer({});
 
@@ -33,11 +33,12 @@ void main() {
     expect(
       [for (final rol in datos.roles) rol.codigo],
       [
+        'administrador',
         'analista',
         'responsable',
       ],
     );
-    expect(datos.permisos, hasLength(10));
+    expect(datos.permisos, hasLength(11));
   });
 
   test('si la API falla al pedir los permisos, sube el ErrorDeApi con su '
