@@ -1,4 +1,4 @@
-"""La ejecución por área: el total del mes y del acumulado, la serie y las cuentas.
+"""La ejecución por área: el total, la serie, las mayores variaciones y las cuentas.
 
 Lee las mismas fotos y arma las mismas celdas que el tablero (decisiones 105 a 109 y 136).
 """
@@ -20,10 +20,11 @@ from backend.lineas import dinero_a_texto
 from backend.permisos import requiere_permiso
 from backend.reglas import agrupar
 from backend.tablero import (
-    NATURALEZAS, Catalogo, Columnas, Fotos, Suma, areas_que_ve, catalogo_de, celdas,
+    NATURALEZAS, Catalogo, Columnas, Fotos, Suma, areas_que_ve, catalogo_de, celda, celdas,
     cuenta_de, exigir_aprobado_hasta, fotos_hasta, sub_areas, sumar_por, totales,
 )
 from presupuesto.cuentas import Naturaleza
+from presupuesto.variaciones import elegir_mayores_variaciones
 
 ReportesVer = Annotated[Session, Depends(requiere_permiso("reportes.ver"))]
 Arboles = Mapping[uuid.UUID, set[uuid.UUID]]  # cada área con todas sus sub-áreas
@@ -116,15 +117,22 @@ def _naturaleza_a_json(
     naturaleza: Naturaleza, por_cuenta: Mapping[str, Columnas], serie: Mapping[int, Suma],
     catalogo: Catalogo,
 ) -> dict[str, Any]:
+    """Las mayores variaciones son las del mes elegido, no las del acumulado (decisión 136)."""
     cuentas = {
         codigo: columnas for codigo, columnas in sorted(por_cuenta.items())
         if catalogo.naturaleza(codigo) == naturaleza
     }
     (total,) = totales(cuentas.items(), catalogo)
+    del_mes = {codigo: columnas["mes"] for codigo, columnas in cuentas.items()}
+    mayores = elegir_mayores_variaciones({c: suma.variacion for c, suma in del_mes.items()})
     return {
         "naturaleza": naturaleza,
         "total": {columna: total[columna] for columna in catalogo.rangos},
         "serie": [_mes_a_json(mes, suma) for mes, suma in serie.items()],
+        "mayores_variaciones": [
+            {**_cuenta_a_json(c, catalogo), **celda(naturaleza, del_mes[c], catalogo.umbrales)}
+            for c in mayores
+        ],
         "cuentas": [
             {**_cuenta_a_json(c, catalogo), **celdas(naturaleza, columnas, catalogo)}
             for c, columnas in cuentas.items()
