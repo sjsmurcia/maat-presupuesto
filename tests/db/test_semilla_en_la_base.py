@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import Connection, Engine, text
 
 from backend.seguridad import crear_hasher, verificar_password
-from scripts.semilla_demo import EMPRESA_DEMO, sembrar
+from scripts.semilla_demo import EMPRESA_DEMO, TI, sembrar
 
 # Argon2 barato: los parámetros de verdad pagan 64 MiB por hash.
 HASHER = crear_hasher(tiempo=1, memoria_kib=8, paralelismo=1)
@@ -38,6 +38,19 @@ SQL_ROL_Y_AREAS = (
     " LEFT JOIN accesos_areas aa ON aa.acceso_id = a.id"
     " WHERE u.email = :m GROUP BY r.codigo"
 )
+SQL_DAR_ROL = (
+    "UPDATE accesos SET rol_id = (SELECT id FROM roles WHERE codigo = :rol AND empresa_id IS NULL)"
+    " WHERE empresa_id = :e AND usuario_id = (SELECT id FROM usuarios WHERE email = :m)"
+)
+SQL_DAR_AREA = (
+    "INSERT INTO accesos_areas (acceso_id, empresa_id, area_id) SELECT a.id, :e, :area"
+    " FROM accesos a JOIN usuarios u ON u.id = a.usuario_id WHERE a.empresa_id = :e"
+    " AND u.email = :m"
+)
+
+
+def _dar_rol(conexion: Connection, email: str, rol: str) -> None:
+    conexion.execute(text(SQL_DAR_ROL), {"e": EMPRESA_DEMO, "m": email, "rol": rol})
 
 
 @pytest.fixture
@@ -140,3 +153,33 @@ def test_semilla_deja_al_analista_demo_como_el_primer_administrador_sin_areas(
     accesos = transaccion.execute(text(SQL_ROL_Y_AREAS), {"m": "analista@ejemplo.edu"})
     # Assert: crea empresas (decisión 135) y ve todas las áreas (52)
     assert [tuple(acceso) for acceso in accesos] == [("administrador", 0)]
+
+
+def test_semilla_sube_al_analista_demo_a_administrador_si_la_demo_no_tiene_ninguno(
+    transaccion: Connection,
+) -> None:
+    # Arrange: una base sembrada antes de la decisión 135, con el analista en un área
+    sembrar(transaccion, PASSWORD, HASHER)
+    _dar_rol(transaccion, "analista@ejemplo.edu", "analista")
+    transaccion.execute(
+        text(SQL_DAR_AREA), {"e": EMPRESA_DEMO, "m": "analista@ejemplo.edu", "area": TI}
+    )
+    # Act
+    sembrar(transaccion, PASSWORD, HASHER)
+    # Assert: el primer administrador lo pone la semilla (135) y ve todas las áreas (52)
+    accesos = transaccion.execute(text(SQL_ROL_Y_AREAS), {"m": "analista@ejemplo.edu"})
+    assert [tuple(acceso) for acceso in accesos] == [("administrador", 0)]
+
+
+def test_semilla_no_toca_al_analista_demo_si_la_demo_ya_tiene_administrador(
+    transaccion: Connection,
+) -> None:
+    # Arrange: el administrador de la demo ya es otro
+    sembrar(transaccion, PASSWORD, HASHER)
+    _dar_rol(transaccion, "segundo.analista@ejemplo.edu", "administrador")
+    _dar_rol(transaccion, "analista@ejemplo.edu", "analista")
+    # Act
+    sembrar(transaccion, PASSWORD, HASHER)
+    # Assert: lo que ya existe no se toca
+    accesos = transaccion.execute(text(SQL_ROL_Y_AREAS), {"m": "analista@ejemplo.edu"})
+    assert [tuple(acceso) for acceso in accesos] == [("analista", 0)]
