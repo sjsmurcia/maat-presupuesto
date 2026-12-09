@@ -1,4 +1,4 @@
-"""Semilla de la demo: la Empresa Demo con su catálogo, dos usuarios y su ejercicio (decisión 53).
+"""Semilla de la demo: la Empresa Demo con su catálogo, tres usuarios y su ejercicio (decisión 53).
 
 Uso, desde la raíz del repo y con DATABASE_URL:  python -m scripts.semilla_demo
 El ejercicio entra por la API con su TestClient, que pide las dependencias de desarrollo.
@@ -57,7 +57,7 @@ CENTROS = (
 ANALISTA = "analista@ejemplo.edu"  # el que arma el ejercicio por la API
 # (email, rol, área que ve): sin área, el acceso ve todas (decisión 52).
 USUARIOS = (
-    (ANALISTA, "analista", None),
+    (ANALISTA, "administrador", None),  # el primer administrador, que crea empresas (135)
     ("segundo.analista@ejemplo.edu", "analista", None),  # aprueba los ajustes del otro (116)
     ("responsable@ejemplo.edu", "responsable", TI),
 )

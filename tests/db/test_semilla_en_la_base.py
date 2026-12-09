@@ -32,6 +32,13 @@ SQL_REAL_VIGENTE = (
     " WHERE g.empresa_id = :e AND g.reemplazada_en IS NULL GROUP BY g.id ORDER BY g.mes"
 )
 
+SQL_ROL_Y_AREAS = (
+    "SELECT r.codigo, count(aa.area_id) FROM usuarios u"
+    " JOIN accesos a ON a.usuario_id = u.id JOIN roles r ON r.id = a.rol_id"
+    " LEFT JOIN accesos_areas aa ON aa.acceso_id = a.id"
+    " WHERE u.email = :m GROUP BY r.codigo"
+)
+
 
 @pytest.fixture
 def transaccion(motor: Engine) -> Iterator[Connection]:
@@ -118,13 +125,18 @@ def test_semilla_trae_un_segundo_analista_que_aprueba_los_ajustes_del_primero(
 ) -> None:
     # Arrange
     sembrar(transaccion, PASSWORD, HASHER)
-    consulta = text(
-        "SELECT r.codigo, count(aa.area_id) FROM usuarios u"
-        " JOIN accesos a ON a.usuario_id = u.id JOIN roles r ON r.id = a.rol_id"
-        " LEFT JOIN accesos_areas aa ON aa.acceso_id = a.id"
-        " WHERE u.email = 'segundo.analista@ejemplo.edu' GROUP BY r.codigo"
-    )
     # Act
-    accesos = transaccion.execute(consulta).all()
+    accesos = transaccion.execute(text(SQL_ROL_Y_AREAS), {"m": "segundo.analista@ejemplo.edu"})
     # Assert: quien registra un ajuste no lo aprueba (decisión 116); ve todas las áreas (52)
     assert [tuple(acceso) for acceso in accesos] == [("analista", 0)]
+
+
+def test_semilla_deja_al_analista_demo_como_el_primer_administrador_sin_areas(
+    transaccion: Connection,
+) -> None:
+    # Arrange
+    sembrar(transaccion, PASSWORD, HASHER)
+    # Act
+    accesos = transaccion.execute(text(SQL_ROL_Y_AREAS), {"m": "analista@ejemplo.edu"})
+    # Assert: crea empresas (decisión 135) y ve todas las áreas (52)
+    assert [tuple(acceso) for acceso in accesos] == [("administrador", 0)]
