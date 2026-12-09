@@ -25,6 +25,12 @@ enum Destino {
     '/tablero',
     GrupoDeMenu.control,
   ),
+  reportes(
+    'Reportes',
+    Symbols.bar_chart,
+    '/reportes',
+    GrupoDeMenu.control,
+  ),
   presupuesto(
     'Presupuesto',
     Symbols.savings,

@@ -14,6 +14,7 @@ import 'package:maat_presupuesto/features/cuentas/presentacion/pantalla_cuentas.
 import 'package:maat_presupuesto/features/presupuesto/presentacion/pantalla_presupuesto.dart';
 import 'package:maat_presupuesto/features/real/presentacion/pantalla_real.dart';
 import 'package:maat_presupuesto/features/reglas/presentacion/pantalla_reglas.dart';
+import 'package:maat_presupuesto/features/reportes/presentacion/pantalla_reportes.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/pantalla_tablero.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_roles.dart';
 import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_usuarios.dart';
@@ -21,6 +22,7 @@ import 'package:maat_presupuesto/features/usuarios/presentacion/pantalla_usuario
 /// La pantalla de cada destino de la barra lateral.
 const _pantallas = <Destino, Widget>{
   Destino.tablero: PantallaTablero(),
+  Destino.reportes: PantallaReportes(),
   Destino.presupuesto: PantallaPresupuesto(),
   Destino.real: PantallaReal(),
   Destino.cierre: PantallaCierre(),
