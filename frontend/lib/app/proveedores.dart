@@ -11,6 +11,7 @@ import 'package:maat_presupuesto/features/cuentas/datos/ejemplos_cuentas.dart';
 import 'package:maat_presupuesto/features/presupuesto/datos/ejemplos_presupuesto.dart';
 import 'package:maat_presupuesto/features/real/datos/ejemplos_real.dart';
 import 'package:maat_presupuesto/features/reglas/datos/ejemplos_reglas.dart';
+import 'package:maat_presupuesto/features/reportes/datos/ejemplos_reportes.dart';
 import 'package:maat_presupuesto/features/tablero/datos/ejemplos_tablero.dart';
 import 'package:maat_presupuesto/features/usuarios/datos/ejemplos_usuarios.dart';
 
@@ -48,6 +49,7 @@ final List<Map<String, Object?>> _ejemplos = [
   ejemplosReal,
   ejemplosCierre,
   ejemplosTablero,
+  ejemplosReportes,
   ejemplosUsuarios,
 ];
 

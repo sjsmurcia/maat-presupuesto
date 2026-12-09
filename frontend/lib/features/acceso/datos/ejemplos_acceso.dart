@@ -10,6 +10,7 @@ const _permisosDelAnalista = [
   'presupuesto.ver',
   'real.cargar',
   'reglas.editar',
+  'reportes.ver',
   'tablero.ver',
   'usuarios.editar',
 ];

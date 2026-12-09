@@ -9,7 +9,7 @@ import 'package:maat_presupuesto/core/sesion/sesion_provider.dart';
 import 'package:maat_presupuesto/core/tema/tema_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 
-/// Los diez permisos del analista de presupuesto (D52 y D131).
+/// Los once permisos del analista de presupuesto (D52, D131 y D136).
 const permisosDelAnalista = {
   'catalogo.editar',
   'reglas.editar',
@@ -20,6 +20,7 @@ const permisosDelAnalista = {
   'real.cargar',
   'cierre.ejecutar',
   'tablero.ver',
+  'reportes.ver',
   'usuarios.editar',
 };
 

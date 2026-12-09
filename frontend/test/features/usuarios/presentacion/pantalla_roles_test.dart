@@ -94,7 +94,7 @@ Future<void> _escribir(WidgetTester tester, String rotulo, String texto) async {
 }
 
 void main() {
-  testWidgets('con los ejemplos, el administrador lleva los once permisos', (
+  testWidgets('con los ejemplos, el administrador lleva los doce permisos', (
     tester,
   ) async {
     // Arrange y Act
@@ -116,14 +116,15 @@ void main() {
     );
   });
 
-  testWidgets('con los ejemplos, el responsable solo ve el presupuesto y el '
-      'tablero', (tester) async {
+  testWidgets('con los ejemplos, el responsable solo ve el presupuesto, los '
+      'reportes y el tablero', (tester) async {
     // Arrange y Act
     await _montar(tester);
 
     // Assert
     expect(_marcados(tester, _responsable), [
       'Ver el presupuesto',
+      'Ver los reportes',
       'Ver el tablero',
     ]);
   });
@@ -207,7 +208,7 @@ void main() {
 
     // Assert
     final casillas = tester.widgetList<Checkbox>(find.byType(Checkbox));
-    expect(casillas, hasLength(36));
+    expect(casillas, hasLength(39));
     expect(casillas.where((casilla) => casilla.onChanged != null), isEmpty);
   });
 
