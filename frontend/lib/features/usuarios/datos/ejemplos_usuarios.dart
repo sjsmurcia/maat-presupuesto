@@ -89,6 +89,7 @@ const ejemplosUsuarios = <String, Object?>{
     {'codigo': 'presupuesto.ver', 'nombre': 'Ver el presupuesto'},
     {'codigo': 'real.cargar', 'nombre': 'Cargar lo real'},
     {'codigo': 'reglas.editar', 'nombre': 'Editar las reglas y las bases'},
+    {'codigo': 'reportes.ver', 'nombre': 'Ver los reportes'},
     {'codigo': 'tablero.ver', 'nombre': 'Ver el tablero'},
     {
       'codigo': 'usuarios.editar',
@@ -110,6 +111,7 @@ const ejemplosUsuarios = <String, Object?>{
         'presupuesto.ver',
         'real.cargar',
         'reglas.editar',
+        'reportes.ver',
         'tablero.ver',
         'usuarios.editar',
       ],
@@ -127,6 +129,7 @@ const ejemplosUsuarios = <String, Object?>{
         'presupuesto.ver',
         'real.cargar',
         'reglas.editar',
+        'reportes.ver',
         'tablero.ver',
         'usuarios.editar',
       ],
@@ -135,7 +138,7 @@ const ejemplosUsuarios = <String, Object?>{
       ..._responsable,
       'es_sistema': true,
       'por_areas': true,
-      'permisos': ['presupuesto.ver', 'tablero.ver'],
+      'permisos': ['presupuesto.ver', 'reportes.ver', 'tablero.ver'],
     },
   ],
 };

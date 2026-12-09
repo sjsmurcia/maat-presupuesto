@@ -27,6 +27,7 @@ const Map<String, String> explicacionDelPermiso = {
       'anterior.',
   'reglas.editar':
       'Ve, crea y carga por archivo las reglas de distribución y sus bases.',
+  'reportes.ver': 'Ve los reportes de la ejecución por área.',
   'tablero.ver':
       'Ve el tablero y las reglas y bases que les reparten algo a sus áreas.',
   'usuarios.editar':
