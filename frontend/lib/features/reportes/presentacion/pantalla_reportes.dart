@@ -14,6 +14,7 @@ import 'package:maat_presupuesto/features/reportes/aplicacion/reportes_provider.
 import 'package:maat_presupuesto/features/reportes/datos/ejecucion_por_area.dart';
 import 'package:maat_presupuesto/features/reportes/datos/reportes_api.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/estados_de_los_reportes.dart';
+import 'package:maat_presupuesto/features/reportes/presentacion/grafica_de_la_serie.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/mayores_variaciones.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/resumen_del_acumulado.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/tabla_de_cuentas.dart';
@@ -229,6 +230,7 @@ class _ConDatos extends StatelessWidget {
         spacing: _separacion,
         children: [
           ResumenDelAcumulado(naturaleza.total, mes: consulta.mes),
+          GraficaDeLaSerie(naturaleza.serie),
           MayoresVariaciones(
             naturaleza.mayoresVariaciones,
             mes: consulta.mes,
