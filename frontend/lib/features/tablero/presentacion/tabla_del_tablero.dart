@@ -2,12 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:maat_presupuesto/core/avisos/motivos.dart';
+import 'package:maat_presupuesto/core/ejecucion/celda.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/celda_monto.dart';
+import 'package:maat_presupuesto/core/widgets/chip_de_lectura.dart';
 import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
-import 'package:maat_presupuesto/features/tablero/presentacion/chip_de_lectura.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/meses.dart';
 
 const _anchoMinimoDeCuenta = 240.0;

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maat_presupuesto/core/ejecucion/celda.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
-import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
-import 'package:maat_presupuesto/features/tablero/presentacion/chip_de_lectura.dart';
+import 'package:maat_presupuesto/core/widgets/chip_de_lectura.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../../../core/widgets/montar.dart';
+import 'montar.dart';
 
 const TokensMaat _t = TokensMaat.claro;
 

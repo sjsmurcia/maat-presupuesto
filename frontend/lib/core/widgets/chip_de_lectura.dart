@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:maat_presupuesto/core/ejecucion/celda.dart';
 import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
-import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 const _relleno = EdgeInsets.symmetric(horizontal: 6, vertical: 1);

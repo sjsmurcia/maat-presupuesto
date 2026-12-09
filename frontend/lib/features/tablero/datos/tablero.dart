@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:maat_presupuesto/core/ejecucion/celda.dart';
 import 'package:maat_presupuesto/core/montos/montos.dart';
 
 /// Lo que mide el tablero (D105). Su nombre es la llave del JSON.
@@ -6,34 +7,6 @@ enum Rango { mes, periodo, acumulado }
 
 /// Los meses que suma un rango, de `desde` a `hasta`.
 typedef MesesDelRango = ({int desde, int hasta});
-
-/// Lo real contra lo presupuestado en un rango. La variación, el porcentaje
-/// y la lectura los calcula la API (D100, D101 y D106): aquí solo se leen.
-class Celda {
-  const Celda({
-    required this.presupuesto,
-    required this.real,
-    required this.variacion,
-    required this.porcentaje,
-    required this.lectura,
-  });
-
-  factory Celda.desdeJson(Map<String, Object?> json) => Celda(
-    presupuesto: montoDesdeJson(json['presupuesto']),
-    real: montoDesdeJson(json['real']),
-    variacion: montoDesdeJson(json['variacion']),
-    porcentaje: json['porcentaje'] as String?,
-    lectura: json['lectura']! as String,
-  );
-
-  final Decimal presupuesto;
-  final Decimal real;
-  final Decimal variacion;
-
-  /// Como lo manda la API, con 2 decimales; null con presupuesto cero.
-  final String? porcentaje;
-  final String lectura;
-}
 
 /// Una cuenta, o el total de una naturaleza (D107), con una celda por rango.
 class FilaDelTablero {

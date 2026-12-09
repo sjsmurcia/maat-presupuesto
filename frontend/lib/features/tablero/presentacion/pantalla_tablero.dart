@@ -6,13 +6,13 @@ import 'package:maat_presupuesto/core/tema/medidas_maat.dart';
 import 'package:maat_presupuesto/core/tema/tipografia_maat.dart';
 import 'package:maat_presupuesto/core/tema/tokens_maat.dart';
 import 'package:maat_presupuesto/core/widgets/con_empresa.dart';
+import 'package:maat_presupuesto/core/widgets/filtro_de_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_cabecera.dart';
 import 'package:maat_presupuesto/core/widgets/maat_chip.dart';
 import 'package:maat_presupuesto/features/tablero/aplicacion/tablero_provider.dart';
 import 'package:maat_presupuesto/features/tablero/datos/tablero.dart';
 import 'package:maat_presupuesto/features/tablero/datos/tablero_api.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/estados_del_tablero.dart';
-import 'package:maat_presupuesto/features/tablero/presentacion/filtro_de_cabecera.dart';
 import 'package:maat_presupuesto/features/tablero/presentacion/tabla_del_tablero.dart';
 
 const _separacion = 12.0;

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maat_presupuesto/features/tablero/presentacion/filtro_de_cabecera.dart';
+import 'package:maat_presupuesto/core/widgets/filtro_de_cabecera.dart';
 
-import '../../../core/widgets/montar.dart';
+import 'montar.dart';
 
 Future<void> _montarMes(WidgetTester tester, void Function(int) alElegir) =>
     montar(
