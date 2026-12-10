@@ -16,6 +16,7 @@ import 'package:maat_presupuesto/features/reportes/datos/reportes_api.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/estados_de_los_reportes.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/mayores_variaciones.dart';
 import 'package:maat_presupuesto/features/reportes/presentacion/resumen_del_acumulado.dart';
+import 'package:maat_presupuesto/features/reportes/presentacion/tabla_de_cuentas.dart';
 
 const _separacion = 20.0;
 const _anchoDelArea = 230.0;
@@ -232,6 +233,7 @@ class _ConDatos extends StatelessWidget {
             naturaleza.mayoresVariaciones,
             mes: consulta.mes,
           ),
+          TablaDeCuentas(naturaleza.cuentas, mes: consulta.mes),
           Text(
             _nota,
             style: TipografiaMaat.nota.copyWith(color: context.tokens.tenue),
