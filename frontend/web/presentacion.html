@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maat Presupuesto · Presentación del producto</title>
+<meta name="description" content="Presupuesto por cuenta contable y mes, con su ejecución contra lo real por área, para firmas contables y sus clientes pymes.">
+<style>
+  :root {
+    --chrome: #EDE9E6; --surface: #FBFAF9; --texto: #5C4F4A; --tenue: #8B807A;
+    --accion: #5C766D; --on-accion: #FFFFFF; --acento: #C9996B; --borde: #D8D2CC;
+    --dentro: #356B44; --dentro-fondo: #E2EDE4; --sobregiro: #B3403C; --sobregiro-fondo: #F8E9E8;
+    --subejecucion: #8A6116; --subejecucion-fondo: #F6EDDB;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --chrome: #262220; --surface: #1D1A18; --texto: #E5DFDA; --tenue: #9A8F89;
+      --accion: #8FA89E; --on-accion: #14201B; --borde: #413B37;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--chrome); color: var(--texto); line-height: 1.6;
+    font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: #2F3E39; color: #F4F1EE; padding: 48px 20px 36px; }
+  .ancho { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 2.4rem; margin: 0 0 8px; }
+  .lema { font-size: 1.2rem; margin: 0 0 24px; color: #DCD5CF; }
+  .botones a { display: inline-block; margin: 0 10px 10px 0; padding: 10px 18px; border-radius: 3px;
+    background: var(--acento); color: #2B211C; font-weight: 600; text-decoration: none; }
+  .botones a.secundario { background: transparent; color: #F4F1EE; border: 1px solid #8FA89E; }
+  nav { background: var(--surface); border-bottom: 1px solid var(--borde); position: sticky; top: 0; }
+  nav .ancho { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 20px; font-size: .95rem; }
+  nav a { color: var(--accion); text-decoration: none; }
+  main { padding: 8px 20px 48px; }
+  section { background: var(--surface); border: 1px solid var(--borde); border-radius: 3px;
+    padding: 24px; margin: 24px 0; }
+  h2 { margin: 0 0 12px; font-size: 1.5rem; color: var(--accion); }
+  li { margin-bottom: 6px; }
+  figure { margin: 20px 0 4px; }
+  figcaption { font-size: .9rem; color: var(--tenue); margin-top: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: inherit; fill: var(--texto); }
+  .caja { fill: var(--chrome); stroke: var(--borde); }
+  .clave { fill: var(--accion); } .sobre-clave { fill: var(--on-accion); }
+  .tenue { fill: var(--tenue); } .linea { stroke: var(--tenue); stroke-width: 2; fill: none; }
+  code { background: var(--chrome); padding: 1px 6px; border-radius: 3px; }
+  .codigo { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; }
+  footer { text-align: center; color: var(--tenue); font-size: .9rem; padding: 0 20px 32px; }
+  @media (max-width: 600px) { h1 { font-size: 1.9rem; } section { padding: 18px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="ancho">
+    <h1>Maat Presupuesto</h1>
+    <p class="lema">Cada área sabe, cada mes, cuánto gastó contra lo que presupuestó.</p>
+    <div class="botones">
+      <a href="https://maat-presupuesto.vercel.app">Probar el producto en vivo</a>
+      <a class="secundario" href="https://github.com/sjsmurcia/maat-presupuesto">Ver el repositorio</a>
+    </div>
+  </div>
+</header>
+<nav aria-label="Secciones">
+  <div class="ancho">
+    <a href="#problema">Problema</a><a href="#solucion">Solución</a><a href="#funcionalidades">Funcionalidades</a>
+    <a href="#arquitectura">Arquitectura</a><a href="#tecnologias">Tecnologías</a><a href="#manual">Manual de uso</a>
+    <a href="#cliente">Cliente</a><a href="#autor">Autor</a>
+  </div>
+</nav>
+<main class="ancho">
+
+<section id="problema">
+  <h2>Problema</h2>
+  <p>En una pyme, el presupuesto se hace en enero y se olvida en febrero. La contabilidad registra cada gasto una sola vez, en una línea con su centro de costo, así que la energía, el alquiler o la vigilancia de todo el edificio caen en un solo centro. Para saber cuánto le toca a cada área, alguien reparte esos montos a mano en una hoja de cálculo, cada mes, con fórmulas que nadie revisa.</p>
+  <p>El resultado es un control que llega tarde o nunca llega. Un mes ya cerrado se puede reescribir sin dejar rastro, y cuando un gasto se dispara nadie responde por él, porque no estaba asignado a nadie. Los sistemas grandes, como SAP, sí resuelven esto, pero piden llevar toda la contabilidad a su sistema, algo que una pyme no puede pagar ni sostener.</p>
+</section>
+
+<section id="solucion">
+  <h2>Solución</h2>
+  <p>Maat Presupuesto controla el presupuesto por cuenta contable y por área, mes a mes, sin cambiar la contabilidad de la empresa: basta con el archivo que ya exporta. Trabaja en cuatro pasos. Cada área presupuesta sus cuentas. La contabilidad sube el archivo de lo real del mes. Las reglas de distribución reparten lo compartido entre las áreas sin perder ni inventar un centavo. Y cada área ve su semáforo: dentro, subejecución o sobregiro.</p>
+  <p>Al cerrar el mes se guarda una foto de lo distribuido, y esa foto ya no cambia, aunque después cambie una regla. El presupuesto controla, pero no bloquea: un gasto se registra igual, y el sobregiro queda a la vista para que su dueño lo explique.</p>
+  <figure>
+    <svg viewBox="0 0 680 120" role="img" aria-labelledby="t-flujo">
+      <title id="t-flujo">Los cuatro pasos: presupuestar, cargar lo real, repartir, y medir y cerrar</title>
+      <defs><marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="clave"/></marker></defs>
+      <rect x="4" y="20" width="140" height="80" rx="3" class="clave"/><text x="74" y="55" text-anchor="middle" class="sobre-clave" font-weight="700">1 · Presupuestar</text><text x="74" y="78" text-anchor="middle" class="sobre-clave" font-size="12">por cuenta y mes</text>
+      <rect x="182" y="20" width="140" height="80" rx="3" class="caja"/><text x="252" y="55" text-anchor="middle" font-weight="700">2 · Cargar lo real</text><text x="252" y="78" text-anchor="middle" font-size="12">el archivo del mes</text>
+      <rect x="360" y="20" width="140" height="80" rx="3" class="caja"/><text x="430" y="55" text-anchor="middle" font-weight="700">3 · Repartir</text><text x="430" y="78" text-anchor="middle" font-size="12">con reglas, al centavo</text>
+      <rect x="538" y="20" width="138" height="80" rx="3" class="clave"/><text x="607" y="55" text-anchor="middle" class="sobre-clave" font-weight="700">4 · Medir y cerrar</text><text x="607" y="78" text-anchor="middle" class="sobre-clave" font-size="12">semáforo y foto</text>
+      <path d="M146 60H178" class="linea" marker-end="url(#flecha)"/><path d="M324 60H356" class="linea" marker-end="url(#flecha)"/><path d="M502 60H534" class="linea" marker-end="url(#flecha)"/>
+    </svg>
+    <figcaption>Figura 1. El ciclo de cada mes.</figcaption>
+  </figure>
+</section>
+
+<section id="funcionalidades">
+  <h2>Funcionalidades</h2>
+  <ul>
+    <li><strong>Catálogos:</strong> cuentas contables, centros de costo y áreas en varios niveles, a mano o por archivo.</li>
+    <li><strong>Presupuesto:</strong> por cuenta, línea de detalle, área responsable y mes. Se escribe el total del año y el sistema lo reparte en los doce meses, o se sube una plantilla.</li>
+    <li><strong>Aprobación y ajustes:</strong> el presupuesto se aprueba, y después se ajusta con traslados, aumentos y rebajas que aprueba una persona distinta de quien los registró.</li>
+    <li><strong>Carga del real:</strong> un archivo Excel o CSV que entra entero o no entra, para que siempre cuadre con el libro.</li>
+    <li><strong>Reglas de distribución y bases de reparto:</strong> montos fijos, porcentajes y bases como los metros cuadrados o los empleados, con versiones que valen desde un mes.</li>
+    <li><strong>Cierre del mes:</strong> avisa lo que quedó sin repartir y guarda una foto que no se modifica.</li>
+    <li><strong>Tablero por área y reportes:</strong> lo real contra lo presupuestado por mes, período y acumulado, con gráfica y las mayores variaciones.</li>
+    <li><strong>Varias empresas y permisos:</strong> cada empresa separada en la base de datos, con usuarios, roles y permisos por acción.</li>
+    <li><strong>App instalable:</strong> es una PWA; abre sin conexión y avisa que falta la red.</li>
+  </ul>
+  <figure>
+    <svg viewBox="0 0 680 170" role="img" aria-labelledby="t-tablero">
+      <title id="t-tablero">Tablero de marzo con tres áreas: Ventas dentro, Tecnología en sobregiro y Administración en subejecución</title>
+      <rect x="4" y="4" width="212" height="160" rx="3" style="fill:var(--dentro-fondo)"/><text x="20" y="36" font-weight="700" font-size="17" style="fill:#2B211C">Ventas</text><rect x="20" y="48" width="74" height="22" rx="3" style="fill:var(--dentro)"/><text x="57" y="64" text-anchor="middle" font-size="12" style="fill:#FFFFFF">DENTRO</text><text x="20" y="100" font-size="13" style="fill:#2B211C">Presupuesto 120,000.00</text><text x="20" y="122" font-size="13" style="fill:#2B211C">Real 118,450.00</text><rect x="20" y="138" width="180" height="8" rx="3" fill="#FFFFFF"/><rect x="20" y="138" width="178" height="8" rx="3" style="fill:var(--dentro)"/>
+      <rect x="234" y="4" width="212" height="160" rx="3" style="fill:var(--sobregiro-fondo)"/><text x="250" y="36" font-weight="700" font-size="17" style="fill:#2B211C">Tecnología</text><rect x="250" y="48" width="96" height="22" rx="3" style="fill:var(--sobregiro)"/><text x="298" y="64" text-anchor="middle" font-size="12" style="fill:#FFFFFF">SOBREGIRO</text><text x="250" y="100" font-size="13" style="fill:#2B211C">Presupuesto 80,000.00</text><text x="250" y="122" font-size="13" style="fill:#2B211C">Real 91,300.00</text><rect x="250" y="138" width="180" height="8" rx="3" style="fill:var(--sobregiro)"/>
+      <rect x="464" y="4" width="212" height="160" rx="3" style="fill:var(--subejecucion-fondo)"/><text x="480" y="36" font-weight="700" font-size="17" style="fill:#2B211C">Administración</text><rect x="480" y="48" width="118" height="22" rx="3" style="fill:var(--subejecucion)"/><text x="539" y="64" text-anchor="middle" font-size="12" style="fill:#FFFFFF">SUBEJECUCIÓN</text><text x="480" y="100" font-size="13" style="fill:#2B211C">Presupuesto 60,000.00</text><text x="480" y="122" font-size="13" style="fill:#2B211C">Real 41,200.00</text><rect x="480" y="138" width="180" height="8" rx="3" fill="#FFFFFF"/><rect x="480" y="138" width="124" height="8" rx="3" style="fill:var(--subejecucion)"/>
+    </svg>
+    <figcaption>Figura 2. El tablero por área, con gastos del mes en lempiras. Los datos son de ejemplo.</figcaption>
+  </figure>
+</section>
+
+<section id="arquitectura">
+  <h2>Arquitectura</h2>
+  <p>Usamos capas limpias. En el centro está el dominio, el paquete <code>presupuesto/</code>, con las reglas de negocio como funciones puras: no importa FastAPI, ni la base de datos, ni HTTP, y un test falla si alguna vez lo hace. Los casos de uso orquestan el dominio, y la API, la base y el lector del archivo del real son adaptadores del borde que dependen hacia adentro.</p>
+  <p>Mientras el mes está abierto, lo calculado no se guarda: la ejecución y el tablero se calculan desde el presupuesto, lo real y las reglas. Al cerrar, se guarda la foto del cierre. Cada empresa está separada en PostgreSQL con seguridad por filas, así que una empresa no ve las filas de otra aunque la API tuviera un error. Las 136 decisiones de negocio están en <code>docs/decisiones.md</code>, y el modelo C4 con sus ADR, en <code>practica-6/</code>.</p>
+  <figure>
+    <svg viewBox="0 0 680 200" role="img" aria-labelledby="t-arq">
+      <title id="t-arq">Contenedores: el navegador con la PWA llama a la API, que usa el dominio puro y PostgreSQL con RLS</title>
+      <defs><marker id="flecha2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="clave"/></marker></defs>
+      <rect x="4" y="60" width="150" height="80" rx="3" class="caja"/><text x="79" y="94" text-anchor="middle" font-weight="700">Navegador</text><text x="79" y="116" text-anchor="middle" font-size="12">Flutter web (PWA)</text>
+      <rect x="226" y="60" width="160" height="80" rx="3" class="clave"/><text x="306" y="94" text-anchor="middle" class="sobre-clave" font-weight="700">API · FastAPI</text><text x="306" y="116" text-anchor="middle" class="sobre-clave" font-size="12">función en Vercel</text>
+      <rect x="470" y="8" width="206" height="76" rx="3" class="caja"/><text x="573" y="40" text-anchor="middle" font-weight="700">Dominio puro</text><text x="573" y="62" text-anchor="middle" font-size="12">presupuesto/ · sin borde</text>
+      <rect x="470" y="116" width="206" height="76" rx="3" class="caja"/><text x="573" y="148" text-anchor="middle" font-weight="700">PostgreSQL · Azure</text><text x="573" y="170" text-anchor="middle" font-size="12">una empresa por fila (RLS)</text>
+      <path d="M156 100H222" class="linea" marker-end="url(#flecha2)"/><text x="189" y="90" text-anchor="middle" font-size="11" class="tenue">HTTPS</text>
+      <path d="M388 88L466 50" class="linea" marker-end="url(#flecha2)"/><path d="M388 112L466 150" class="linea" marker-end="url(#flecha2)"/>
+    </svg>
+    <figcaption>Figura 3. Los contenedores del sistema. Las flechas apuntan hacia lo que cada parte usa.</figcaption>
+  </figure>
+</section>
+
+<section id="tecnologias">
+  <h2>Tecnologías</h2>
+  <ul>
+    <li><strong>Backend:</strong> Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PyJWT, Argon2 y openpyxl.</li>
+    <li><strong>Base de datos:</strong> PostgreSQL gestionado en Azure, con seguridad por filas.</li>
+    <li><strong>Frontend:</strong> Flutter web como PWA, con Riverpod, go_router, Dio y Decimal.</li>
+    <li><strong>Despliegue:</strong> Vercel sirve el sitio y la API en el mismo dominio.</li>
+    <li><strong>Calidad:</strong> TDD con pytest (más de 1,100 pruebas), integración continua en GitHub Actions, cobertura y SonarCloud.</li>
+    <li><strong>Dinero:</strong> siempre en <code>Decimal</code> con dos decimales, nunca en coma flotante.</li>
+  </ul>
+</section>
+
+<section id="manual">
+  <h2>Manual de uso paso a paso</h2>
+  <ol>
+    <li>Entra en <a href="https://maat-presupuesto.vercel.app">maat-presupuesto.vercel.app</a> con tu correo y tu contraseña.</li>
+    <li>Elige la empresa con la que vas a trabajar: una firma contable lleva varias.</li>
+    <li>En <strong>Catálogos</strong>, carga las cuentas y los centros y áreas, a mano o con su archivo.</li>
+    <li>En <strong>Presupuesto</strong>, escribe el total del año de cada línea de detalle o sube la plantilla, y aprueba el presupuesto.</li>
+    <li>En <strong>Reglas de distribución</strong> y <strong>Bases de reparto</strong>, define cómo se reparte cada gasto compartido: un monto fijo, porcentajes o una base, como los metros cuadrados.</li>
+    <li>Cada mes, en <strong>Carga del real</strong>, sube el archivo de la contabilidad, revisa la vista previa y confirma.</li>
+    <li>En <strong>Cierre del mes</strong>, revisa los avisos, como un gasto que no tiene regla, y cierra el mes. Un mes cerrado no se reabre.</li>
+    <li>En el <strong>Tablero por área</strong> y en <strong>Reportes</strong>, cada área compara lo real contra lo presupuestado. Si hace falta mover presupuesto, registra un ajuste y otra persona lo aprueba.</li>
+  </ol>
+</section>
+
+<section id="cliente">
+  <h2>Cliente</h2>
+  <p>Nuestro cliente es una firma de contadores públicos de San Pedro Sula que lleva la contabilidad, la auditoría y los reportes de pymes. Hoy prepara en Excel la información de los cierres de sus clientes, empresas que no pueden pagar un ERP completo. Con Maat Presupuesto, la firma ofrece el control presupuestario como un servicio más: carga el real de cada cliente con su archivo, reparte lo compartido con reglas y les entrega el tablero por área.</p>
+  <p>Por eso el modelo de negocio es una suscripción mensual por cada empresa cliente, que paga la firma. El repositorio es público, así que aquí no publicamos el nombre de la firma; está en el entregable 1 del curso.</p>
+</section>
+
+<section id="autor">
+  <h2>Autor</h2>
+  <p>Grupo #3 de Ingeniería de Software II, CEUTEC, 2026. Proyecto final, presentado en INNOVACODE Q4 2026. El código está en <a href="https://github.com/sjsmurcia/maat-presupuesto">github.com/sjsmurcia/maat-presupuesto</a> y el producto, en <a href="https://maat-presupuesto.vercel.app">maat-presupuesto.vercel.app</a>.</p>
+  <p>Código de verificación: <span class="codigo">LEARN-CAP-D1D54FCE</span></p>
+</section>
+
+</main>
+<footer>Maat Presupuesto · Los datos que se ven aquí son ficticios.</footer>
+</body>
+</html>
